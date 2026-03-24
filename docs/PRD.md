@@ -1181,8 +1181,8 @@ to pages and actions is gated by the authenticated user's role.
 
 #### Practice Settings (Admin only)
 
-- Instance display name shown in admin nav and portal header
-- Logo upload for portal branding
+- Practice name shown in admin nav and portal header
+- Logo upload for portal branding (displayed in portal header)
 
 ### General Admin UX Requirements
 
@@ -1412,11 +1412,7 @@ its SCSS is imported into the project build to allow theme customization.
 ### Customization
 
 A Bootstrap theme file (`src/styles/_theme.scss`) overrides Bootstrap's CSS custom
-properties to match the practice's branding. At minimum, the following are
-configurable via Practice Settings and injected as CSS variables at runtime:
-
-- `--bs-primary` — primary action color
-- `--bs-body-font-family` — base font family
+properties. Theming is defined at build time and is not configurable at runtime.
 
 ### Component Usage Guidelines
 
