@@ -1356,12 +1356,6 @@ the authenticated `User._id` must match `Client.portal_user_id` of the requested
 patient's client. Requests for other clients' records return HTTP 403 regardless of
 authentication status.
 
-### Password Policy
-
-Passwords must be at least 12 characters and contain at least one uppercase letter,
-one lowercase letter, one number, and one special character. This is enforced on
-registration and any password change.
-
 ---
 
 ## 11. Accessibility — WCAG 2.1 AA
