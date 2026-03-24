@@ -12,6 +12,7 @@ import locationRoutes from "./routes/locationRoutes.js";
 import clientRoutes from "./routes/clientRoutes.js";
 import patientRoutes from "./routes/patientRoutes.js";
 import appointmentRoutes from "./routes/appointmentRoutes.js";
+import visitRoutes from "./routes/visitRoutes.js";
 
 const app = express();
 
@@ -86,6 +87,9 @@ app.use("/api/v1/patients", patientRoutes);
 
 // Routes - Appointments
 app.use("/api/v1/appointments", appointmentRoutes);
+
+// Routes - Visits
+app.use("/api/v1/visits", visitRoutes);
 
 // Error handling
 app.use(notFound);
