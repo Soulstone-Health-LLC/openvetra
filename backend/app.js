@@ -7,6 +7,7 @@ import configurePassport from "./middleware/passportConfig.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import logger from "./utils/logger.js";
 import userRoutes from "./routes/userRoutes.js";
+import personRoutes from "./routes/personRoutes.js";
 
 const app = express();
 
@@ -66,6 +67,9 @@ app.get("/health", (_req, res) => {
 
 // Routes - Users
 app.use("/api/v1/users", userRoutes);
+
+// Routes - Persons
+app.use("/api/v1/persons", personRoutes);
 
 // Error handling
 app.use(notFound);
