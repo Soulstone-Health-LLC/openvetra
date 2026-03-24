@@ -20,6 +20,7 @@ import labResultRoutes from "./routes/labResultRoutes.js";
 import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import paymentAllocationRoutes from "./routes/paymentAllocationRoutes.js";
 
 const app = express();
 
@@ -118,6 +119,9 @@ app.use("/api/v1/codes", codeCatalogRoutes);
 
 // Routes - Payments
 app.use("/api/v1/payments", paymentRoutes);
+
+// Routes - Payment Allocations
+app.use("/api/v1/allocations", paymentAllocationRoutes);
 
 // Error handling
 app.use(notFound);
