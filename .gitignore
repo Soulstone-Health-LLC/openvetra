@@ -42,6 +42,9 @@ build/Release
 node_modules/
 jspm_packages/
 
+# Uploaded files (local storage — not committed to version control)
+backend/uploads/
+
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
 

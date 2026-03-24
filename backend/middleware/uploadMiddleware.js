@@ -1,0 +1,54 @@
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Storage directory — relative to this file: backend/uploads/documents/
+const UPLOAD_DIR = path.join(__dirname, "..", "uploads", "documents");
+
+// Ensure the directory exists at startup
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const ALLOWED_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
+
+  // Store with a collision-resistant generated name; preserve the file extension.
+  // The original filename is kept in req.file.originalname for DB storage.
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    cb(null, `${unique}${ext}`);
+  },
+});
+
+const fileFilter = (_req, file, cb) => {
+  if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    // Pass an error — multer will forward it to Express error handling
+    cb(new Error("Only PDF, JPEG, and PNG files are allowed"), false);
+  }
+};
+
+// Single-file upload under the field name "file". 20 MB limit per PRD §8.
+// Wraps multer in a callback so that ALL upload errors (field limit, invalid
+// type) have their HTTP status normalised to 400 before reaching the global
+// error handler.
+const _multerUpload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: 20 * 1024 * 1024 },
+}).single("file");
+
+export const uploadDocument = (req, res, next) => {
+  _multerUpload(req, res, (err) => {
+    if (!err) return next();
+    res.status(400);
+    next(err);
+  });
+};

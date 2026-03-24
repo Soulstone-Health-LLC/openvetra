@@ -3,6 +3,11 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import passport from "passport";
 import mongoose from "mongoose";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import configurePassport from "./middleware/passportConfig.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import logger from "./utils/logger.js";
@@ -21,6 +26,7 @@ import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import paymentAllocationRoutes from "./routes/paymentAllocationRoutes.js";
+import documentRoutes from "./routes/documentRoutes.js";
 
 const app = express();
 
@@ -122,6 +128,12 @@ app.use("/api/v1/payments", paymentRoutes);
 
 // Routes - Payment Allocations
 app.use("/api/v1/allocations", paymentAllocationRoutes);
+
+// Routes - Documents
+app.use("/api/v1/documents", documentRoutes);
+
+// Uploaded files — served statically at /uploads/*
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Error handling
 app.use(notFound);

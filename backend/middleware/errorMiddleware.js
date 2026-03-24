@@ -1,3 +1,4 @@
+import multer from "multer";
 import logger from "../utils/logger.js";
 
 // ─── NOT FOUND HANDLER ────────────────────────────────────────────────────────
@@ -17,6 +18,14 @@ const notFound = (req, res, next) => {
 const errorHandler = (err, req, res, next) => {
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   let message = err.message;
+
+  if (err instanceof multer.MulterError) {
+    statusCode = 400;
+    message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "File too large. Maximum allowed size is 20 MB"
+        : err.message;
+  }
 
   if (err.name === "CastError" && err.kind === "ObjectId") {
     statusCode = 404;
