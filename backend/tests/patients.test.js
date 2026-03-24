@@ -5,6 +5,12 @@ import { createUserInDB } from "./setup.js";
 const BASE = "/api/v1/patients";
 const USERS = "/api/v1/users";
 const CLIENTS = "/api/v1/clients";
+const LOCATIONS = "/api/v1/locations";
+const VISITS = "/api/v1/visits";
+const VACCINATIONS = "/api/v1/vaccinations";
+const PRESCRIPTIONS = "/api/v1/prescriptions";
+const DIAGNOSES = "/api/v1/diagnoses";
+const LAB_RESULTS = "/api/v1/lab-results";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -520,6 +526,7 @@ describe("GET /api/v1/patients/:id/timeline", () => {
   let vetToken;
   let receptionistToken;
   let patientId;
+  let locationId;
 
   beforeEach(async () => {
     adminToken = await seedAndAuth("tl.pt.admin@example.com", "admin");
@@ -535,6 +542,18 @@ describe("GET /api/v1/patients/:id/timeline", () => {
       name: "TimelinePatient",
     });
     patientId = res.body._id;
+
+    const locRes = await request(app)
+      .post(LOCATIONS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Timeline Clinic",
+        address_line1: "1 Main St",
+        city: "Anytown",
+        state: "TX",
+        zip_code: "75001",
+      });
+    locationId = locRes.body._id;
   });
 
   it("returns 200 with timeline structure for admin", async () => {
@@ -549,6 +568,7 @@ describe("GET /api/v1/patients/:id/timeline", () => {
     expect(Array.isArray(res.body.prescriptions)).toBe(true);
     expect(Array.isArray(res.body.diagnoses)).toBe(true);
     expect(Array.isArray(res.body.lab_results)).toBe(true);
+    expect(Array.isArray(res.body.timeline)).toBe(true);
   });
 
   it("returns 200 for veterinarian", async () => {
@@ -578,6 +598,184 @@ describe("GET /api/v1/patients/:id/timeline", () => {
   it("returns 401 with no token", async () => {
     const res = await request(app).get(`${BASE}/${patientId}/timeline`);
     expect(res.status).toBe(401);
+  });
+
+  it("populates visits when clinical records exist", async () => {
+    await request(app)
+      .post(VISITS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        location_id: locationId,
+        visit_date: new Date().toISOString(),
+        chief_complaint: "Check-up",
+        status: "completed",
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.visits.length).toBe(1);
+    expect(res.body.visits[0].chief_complaint).toBe("Check-up");
+  });
+
+  it("populates vaccinations when clinical records exist", async () => {
+    await request(app)
+      .post(VACCINATIONS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        location_id: locationId,
+        vaccine_name: "Rabies",
+        administered_at: new Date().toISOString(),
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.vaccinations.length).toBe(1);
+    expect(res.body.vaccinations[0].vaccine_name).toBe("Rabies");
+  });
+
+  it("populates prescriptions when clinical records exist", async () => {
+    await request(app)
+      .post(PRESCRIPTIONS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        location_id: locationId,
+        medication_name: "Amoxicillin",
+        dosage: "10 mg/kg",
+        frequency: "twice daily",
+        quantity: "14 tablets",
+        start_date: new Date().toISOString(),
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.prescriptions.length).toBe(1);
+    expect(res.body.prescriptions[0].medication_name).toBe("Amoxicillin");
+  });
+
+  it("populates diagnoses when clinical records exist", async () => {
+    await request(app)
+      .post(DIAGNOSES)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        description: "Upper respiratory infection",
+        diagnosed_at: new Date().toISOString(),
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.diagnoses.length).toBe(1);
+    expect(res.body.diagnoses[0].description).toBe(
+      "Upper respiratory infection",
+    );
+  });
+
+  it("populates lab_results when clinical records exist", async () => {
+    await request(app)
+      .post(LAB_RESULTS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        location_id: locationId,
+        test_name: "CBC",
+        result_value: "Normal",
+        collected_at: new Date().toISOString(),
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.lab_results.length).toBe(1);
+    expect(res.body.lab_results[0].test_name).toBe("CBC");
+  });
+
+  it("merged timeline includes all record types and is sorted newest-first", async () => {
+    const t1 = new Date("2026-01-01T10:00:00Z").toISOString();
+    const t2 = new Date("2026-02-01T10:00:00Z").toISOString();
+    const t3 = new Date("2026-03-01T10:00:00Z").toISOString();
+
+    await Promise.all([
+      request(app)
+        .post(VISITS)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          patient_id: patientId,
+          location_id: locationId,
+          visit_date: t1,
+          status: "completed",
+        }),
+      request(app)
+        .post(VACCINATIONS)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          patient_id: patientId,
+          location_id: locationId,
+          vaccine_name: "FVRCP",
+          administered_at: t3,
+        }),
+      request(app)
+        .post(DIAGNOSES)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          patient_id: patientId,
+          description: "Mild anemia",
+          diagnosed_at: t2,
+        }),
+    ]);
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.timeline.length).toBe(3);
+    // Should be newest first: t3, t2, t1
+    expect(res.body.timeline[0].type).toBe("vaccination");
+    expect(res.body.timeline[1].type).toBe("diagnosis");
+    expect(res.body.timeline[2].type).toBe("visit");
+    // Each entry has the expected shape
+    res.body.timeline.forEach((entry) => {
+      expect(entry).toHaveProperty("type");
+      expect(entry).toHaveProperty("date");
+      expect(entry).toHaveProperty("record");
+    });
+  });
+
+  it("only returns records belonging to the requested patient", async () => {
+    // Create a second patient and add records to it
+    const clientId2 = await createClient(adminToken);
+    const other = await createPatient(adminToken, {
+      ...validPatient(clientId2),
+      name: "OtherPatient",
+    });
+    await request(app)
+      .post(VISITS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: other.body._id,
+        location_id: locationId,
+        visit_date: new Date().toISOString(),
+        status: "completed",
+      });
+
+    const res = await request(app)
+      .get(`${BASE}/${patientId}/timeline`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.body.visits.length).toBe(0);
+    expect(res.body.timeline.length).toBe(0);
   });
 });
 

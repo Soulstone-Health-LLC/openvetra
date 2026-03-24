@@ -1,5 +1,10 @@
 import asyncHandler from "express-async-handler";
 import Patient from "../models/patientModel.js";
+import Visit from "../models/visitModel.js";
+import Vaccination from "../models/vaccinationModel.js";
+import Prescription from "../models/prescriptionModel.js";
+import Diagnosis from "../models/diagnosisModel.js";
+import LabResult from "../models/labResultModel.js";
 
 // ─── CREATE PATIENT ───────────────────────────────────────────────────────────
 // @desc    Create a new patient record
@@ -170,15 +175,50 @@ const getTimeline = asyncHandler(async (req, res) => {
     throw new Error("Patient not found");
   }
 
-  // Placeholder — populated when visits, vaccinations, prescriptions,
-  // diagnoses, and lab results are implemented.
+  const filter = { patient_id: patient._id };
+
+  const [visits, vaccinations, prescriptions, diagnoses, lab_results] =
+    await Promise.all([
+      Visit.find(filter).sort({ visit_date: -1 }).lean(),
+      Vaccination.find(filter).sort({ administered_at: -1 }).lean(),
+      Prescription.find(filter).sort({ start_date: -1 }).lean(),
+      Diagnosis.find(filter).sort({ diagnosed_at: -1 }).lean(),
+      LabResult.find(filter).sort({ collected_at: -1, createdAt: -1 }).lean(),
+    ]);
+
+  // Merge into a single reverse-chronological timeline
+  const entries = [
+    ...visits.map((r) => ({ type: "visit", date: r.visit_date, record: r })),
+    ...vaccinations.map((r) => ({
+      type: "vaccination",
+      date: r.administered_at,
+      record: r,
+    })),
+    ...prescriptions.map((r) => ({
+      type: "prescription",
+      date: r.start_date,
+      record: r,
+    })),
+    ...diagnoses.map((r) => ({
+      type: "diagnosis",
+      date: r.diagnosed_at,
+      record: r,
+    })),
+    ...lab_results.map((r) => ({
+      type: "lab_result",
+      date: r.collected_at ?? r.createdAt,
+      record: r,
+    })),
+  ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
   res.json({
     patient_id: patient._id,
-    visits: [],
-    vaccinations: [],
-    prescriptions: [],
-    diagnoses: [],
-    lab_results: [],
+    visits,
+    vaccinations,
+    prescriptions,
+    diagnoses,
+    lab_results,
+    timeline: entries,
   });
 });
 
