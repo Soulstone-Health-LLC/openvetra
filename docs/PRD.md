@@ -62,8 +62,8 @@ under one unified platform.
 - Provide role-based access control (RBAC) aligned with real veterinary staff roles
 - Provide an authenticated pet owner portal for clients to view their pets' health
   records, upcoming appointments, vaccination status, and visit summaries
-- Track services rendered per visit for operational reporting (without payment
-  processing)
+- Track services rendered per visit for operational reporting
+- Generate invoices from service items and record client payments to track outstanding balances
 - Be self-hostable via Docker Compose with a single command
 - Meet WCAG 2.1 AA accessibility standards throughout
 - Maintain a clean, auditable open-source codebase under AGPL-3.0
@@ -71,7 +71,7 @@ under one unified platform.
 
 ### Non-Goals
 
-- Payment processing, billing, or insurance claim submission
+- Third-party payment processing (Stripe, PayPal, Shopify, etc.) and insurance claim submission
 - Telemedicine or video consultation features
 - Native mobile applications (the portal and admin interface must be mobile-responsive
   but are web-based)
@@ -192,8 +192,10 @@ A client of the veterinary practice who has registered for the pet owner portal.
 │  /api/v1/visits       /api/v1/vaccinations                   │
 │  /api/v1/prescriptions /api/v1/diagnoses                     │
 │  /api/v1/lab-results  /api/v1/services                       │
-│  /api/v1/codes        /api/v1/documents                      │
-│  /api/v1/reports      /api/v1/portal                         │
+│  /api/v1/invoices     /api/v1/payments                       │
+│  /api/v1/allocations  /api/v1/codes                          │
+│  /api/v1/documents    /api/v1/reports                        │
+│  /api/v1/portal                                              │
 └───────────────────────────┬─────────────────────────────────┘
                             │ Mongoose ODM
                             ▼
@@ -478,45 +480,54 @@ Represents a clinical diagnosis recorded during a visit.
 Represents a single laboratory test result associated with a patient, optionally
 linked to a visit.
 
-| Field           | Type     | Notes                                                            |
-| --------------- | -------- | ---------------------------------------------------------------- |
-| patient_id      | ObjectId | Ref: Patient, required                                           |
-| visit_id        | ObjectId | Ref: Visit, optional                                             |
-| location_id     | ObjectId | Ref: Location, required                                          |
-| test_name       | String   | Required, max 200 — e.g., "CBC", "Chemistry Panel", "Urinalysis" |
-| result_value    | String   | Required — numeric or descriptive result                         |
-| unit            | String   | Optional — e.g., "g/dL", "cells/µL"                              |
-| reference_range | String   | Optional — e.g., "3.8–5.4 g/dL"                                  |
-| status          | String   | Enum: `pending` \| `final` \| `corrected`, default `pending`     |
-| collected_at    | Date     | Optional                                                         |
-| resulted_at     | Date     | Optional                                                         |
-| notes           | String   | Optional — interpretation or follow-up notes                     |
-| created_by      | ObjectId | Ref: User                                                        |
-| updated_by      | ObjectId | Ref: User                                                        |
-| createdAt       | Date     | Auto (timestamps)                                                |
-| updatedAt       | Date     | Auto (timestamps)                                                |
+| Field           | Type     | Notes                                                                      |
+| --------------- | -------- | -------------------------------------------------------------------------- |
+| patient_id      | ObjectId | Ref: Patient, required                                                     |
+| visit_id        | ObjectId | Ref: Visit, optional                                                       |
+| location_id     | ObjectId | Ref: Location, required                                                    |
+| test_name       | String   | Required, max 200 — e.g., "CBC", "Chemistry Panel", "Urinalysis"           |
+| result_value    | String   | Required — numeric or descriptive result                                   |
+| unit            | String   | Optional — e.g., "g/dL", "cells/µL"                                        |
+| reference_range | String   | Optional — e.g., "3.8–5.4 g/dL"                                            |
+| status          | String   | Enum: `pending` \| `final` \| `corrected` \| `in error`, default `pending` |
+| collected_at    | Date     | Optional                                                                   |
+| resulted_at     | Date     | Optional                                                                   |
+| notes           | String   | Optional — interpretation or follow-up notes                               |
+| created_by      | ObjectId | Ref: User                                                                  |
+| updated_by      | ObjectId | Ref: User                                                                  |
+| createdAt       | Date     | Auto (timestamps)                                                          |
+| updatedAt       | Date     | Auto (timestamps)                                                          |
 
 ---
 
 ### ServiceItem
 
-Represents a service rendered during a visit for operational tracking. No payment
-processing is performed — `ServiceItem` exists solely to record what was done for
-reporting and audit purposes.
+Represents a billable charge posted to a client's account. Functions as the primary
+ledger charge entry — what service was rendered, at what price, and whether it carries
+tax. Charges can be posted from the Code Catalog (pre-populating price and tax rate)
+or entered freehand. The client (owner/responsible party) is the billing entity;
+patient and visit are for clinical context.
 
-| Field        | Type     | Notes                                                               |
-| ------------ | -------- | ------------------------------------------------------------------- |
-| patient_id   | ObjectId | Ref: Patient, required                                              |
-| visit_id     | ObjectId | Ref: Visit, required                                                |
-| location_id  | ObjectId | Ref: Location, required                                             |
-| service_name | String   | Required, max 200                                                   |
-| quantity     | Number   | Default 1                                                           |
-| unit_price   | Number   | Optional — for informational display only; no totaling or invoicing |
-| notes        | String   | Optional                                                            |
-| created_by   | ObjectId | Ref: User                                                           |
-| updated_by   | ObjectId | Ref: User                                                           |
-| createdAt    | Date     | Auto (timestamps)                                                   |
-| updatedAt    | Date     | Auto (timestamps)                                                   |
+| Field           | Type     | Notes                                                                                                      |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| client_id       | ObjectId | Ref: Client, required — the billing party                                                                  |
+| patient_id      | ObjectId | Ref: Patient, required                                                                                     |
+| visit_id        | ObjectId | Ref: Visit, optional — charges may be posted outside a formal visit                                        |
+| location_id     | ObjectId | Ref: Location, required                                                                                    |
+| code_catalog_id | ObjectId | Ref: CodeCatalog, optional — when set, pre-populates service_name, unit_price, and tax_rate                |
+| service_name    | String   | Required, max 200 — defaults from CodeCatalog.description when code_catalog_id is set                      |
+| quantity        | Number   | Default 1                                                                                                  |
+| unit_price      | Number   | Required — per-unit charge amount; defaults from CodeCatalog.amount when set                               |
+| is_taxable      | Boolean  | Default false — whether this charge carries tax                                                            |
+| tax_rate        | Number   | Default 0 — percentage (e.g., 8.5); defaults from CodeCatalog.tax_rate; ignored when `is_taxable` is false |
+| tax_amount      | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0                             |
+| total_amount    | Number   | Computed: `quantity × unit_price + tax_amount`                                                             |
+| status          | String   | Enum: `recorded` \| `in error`, default `recorded`                                                         |
+| notes           | String   | Optional                                                                                                   |
+| created_by      | ObjectId | Ref: User                                                                                                  |
+| updated_by      | ObjectId | Ref: User                                                                                                  |
+| createdAt       | Date     | Auto (timestamps)                                                                                          |
+| updatedAt       | Date     | Auto (timestamps)                                                                                          |
 
 ---
 
@@ -528,21 +539,85 @@ can be used to pre-populate fields such as `Diagnosis.code`, `ServiceItem.servic
 and improving consistency across encounter documentation. Codes may follow standard
 systems (ICD-10, VeNom, CPT, AVMA) or be practice-defined internal codes.
 
-| Field       | Type     | Notes                                                                                |
-| ----------- | -------- | ------------------------------------------------------------------------------------ |
-| code_type   | String   | Required — enum: `diagnosis` \| `service` \| `vaccine` \| `lab-test` \| `medication` |
-| code        | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332" |
-| system      | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                |
-| description | String   | Required, max 500 — human-readable name or description                               |
-| is_active   | Boolean  | Default true — inactive entries are hidden from lookup dropdowns but not deleted     |
-| created_by  | ObjectId | Ref: User                                                                            |
-| updated_by  | ObjectId | Ref: User                                                                            |
-| createdAt   | Date     | Auto (timestamps)                                                                    |
-| updatedAt   | Date     | Auto (timestamps)                                                                    |
+| Field       | Type     | Notes                                                                                                |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| code_type   | String   | Required — enum: `diagnosis` \| `service` \| `vaccine` \| `lab-test` \| `medication`                 |
+| code        | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332"                 |
+| system      | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                                |
+| description | String   | Required, max 500 — human-readable name or description                                               |
+| amount      | Number   | Optional — default unit price for this code when posting a ServiceItem                               |
+| tax_rate    | Number   | Default 0 — default tax rate percentage (e.g., 8.5) copied to ServiceItem on posting; 0 means no tax |
+| is_active   | Boolean  | Default true — inactive entries are hidden from lookup dropdowns but not deleted                     |
+| created_by  | ObjectId | Ref: User                                                                                            |
+| updated_by  | ObjectId | Ref: User                                                                                            |
+| createdAt   | Date     | Auto (timestamps)                                                                                    |
+| updatedAt   | Date     | Auto (timestamps)                                                                                    |
 
 > The combination of `code + code_type + system` must be unique to prevent duplicate
 > entries for the same code within the same coding system. Codes can be bulk-imported
 > by an admin via CSV (future enhancement).
+
+---
+
+### Payment
+
+Records a single payment received from a client. Payments belong to a client (the
+billing party) and are not tied to a specific invoice. Balance is derived at query
+time as `sum(recorded ServiceItems) − sum(recorded Payments)` for a given client or
+patient scope. No payment processing integration — payments are entered manually.
+
+| Field          | Type     | Notes                                                                              |
+| -------------- | -------- | ---------------------------------------------------------------------------------- |
+| client_id      | ObjectId | Ref: Client, required — the paying party                                           |
+| patient_id     | ObjectId | Ref: Patient, optional (denormalized for context)                                  |
+| location_id    | ObjectId | Ref: Location, required                                                            |
+| amount         | Number   | Required — amount of this payment                                                  |
+| payment_method | String   | Enum: `cash` \| `check` \| `credit card` \| `debit card` \| `other`, required      |
+| payment_date   | Date     | Required                                                                           |
+| check_number   | String   | Optional — check number when `payment_method` is `check`                           |
+| card_last_four | String   | Optional — last four digits when `payment_method` is `credit card` or `debit card` |
+| received_by    | ObjectId | Ref: User                                                                          |
+| notes          | String   | Optional                                                                           |
+| status         | String   | Enum: `recorded` \| `voided` \| `in error`, default `recorded`                     |
+| created_by     | ObjectId | Ref: User                                                                          |
+| updated_by     | ObjectId | Ref: User                                                                          |
+| createdAt      | Date     | Auto (timestamps)                                                                  |
+| updatedAt      | Date     | Auto (timestamps)                                                                  |
+
+> When a payment is voided (`status → voided`), no stored aggregate is updated.
+> The next generated invoice or balance query will automatically exclude voided
+> payments from the `total_payments` and `balance_due` computations.
+> No DELETE endpoint — voiding is the only removal mechanism.
+
+---
+
+### PaymentAllocation
+
+Links a specific `Payment` to a specific `ServiceItem` (charge), recording how much
+of a payment was applied to a given charge. Enables per-charge allocation tracking
+for scenarios such as insurance payments, split payments, or partial charge coverage.
+A single payment may be split across multiple charges; a single charge may receive
+allocations from multiple payments.
+
+| Field           | Type     | Notes                                                    |
+| --------------- | -------- | -------------------------------------------------------- |
+| payment_id      | ObjectId | Ref: Payment, required                                   |
+| service_item_id | ObjectId | Ref: ServiceItem, required — the charge being paid down  |
+| client_id       | ObjectId | Ref: Client, required — denormalized for query speed     |
+| amount          | Number   | Required — portion of the payment applied to this charge |
+| notes           | String   | Optional — e.g., "insurance EOB", "partial payment"      |
+| allocated_by    | ObjectId | Ref: User                                                |
+| allocated_at    | Date     | Default: now                                             |
+| created_by      | ObjectId | Ref: User                                                |
+| updated_by      | ObjectId | Ref: User                                                |
+| createdAt       | Date     | Auto (timestamps)                                        |
+| updatedAt       | Date     | Auto (timestamps)                                        |
+
+> The sum of all `PaymentAllocation.amount` values for a given `service_item_id`
+> represents the allocated balance against that charge. The `balance` for a charge
+> is `ServiceItem.total_amount − sum(allocations)`. Allocations against a voided
+> payment are excluded from balance computations. No DELETE endpoint — allocations
+> are corrected by creating a reversing allocation entry with a negative `amount`.
 
 ---
 
@@ -632,6 +707,8 @@ The plugin is applied to the following schemas:
 - `LabResult`
 - `ServiceItem`
 - `CodeCatalog`
+- `Payment`
+- `PaymentAllocation`
 
 Applying it to a schema requires a single line:
 
@@ -829,6 +906,57 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ---
 
+### Invoices — `/api/v1/invoices`
+
+Invoices are generated on-the-fly from the charge and payment ledger. No invoice
+documents are stored — every request reflects the current ledger state.
+
+| Method | Path                    | Auth                                          | Description                                                    |
+| ------ | ----------------------- | --------------------------------------------- | -------------------------------------------------------------- |
+| GET    | /client/:clientId       | Admin, Super User, Veterinarian, Receptionist | Generate current statement for a client (all charges/payments) |
+| GET    | /client/:clientId/pdf   | Admin, Super User, Veterinarian, Receptionist | Generate and stream a PDF statement for a client               |
+| GET    | /patient/:patientId     | Admin, Super User, Veterinarian, Receptionist | Generate statement scoped to a single patient                  |
+| GET    | /patient/:patientId/pdf | Admin, Super User, Veterinarian, Receptionist | Generate and stream a PDF statement scoped to a patient        |
+
+> Responses include all `recorded` charges and payments, computed subtotals, tax
+> totals, and current balance. No data is written to the database by these endpoints.
+
+---
+
+### Payments — `/api/v1/payments`
+
+| Method | Path              | Auth                            | Description                   |
+| ------ | ----------------- | ------------------------------- | ----------------------------- |
+| POST   | /                 | Admin, Super User, Receptionist | Record a payment              |
+| GET    | /                 | Admin, Super User, Receptionist | List all payments             |
+| GET    | /:id              | Admin, Super User, Receptionist | Get payment by ID             |
+| PUT    | /:id              | Admin, Super User               | Update a payment (notes only) |
+| PUT    | /:id/void         | Admin, Super User               | Void a payment                |
+| GET    | /client/:clientId | Admin, Super User, Receptionist | List payments by client       |
+
+> No DELETE endpoint. Voiding a payment (`status → voided`) excludes it from all
+> balance computations. The live balance is always derived at query time.
+
+---
+
+### Payment Allocations — `/api/v1/allocations`
+
+| Method | Path                         | Auth                            | Description                                            |
+| ------ | ---------------------------- | ------------------------------- | ------------------------------------------------------ |
+| POST   | /                            | Admin, Super User, Receptionist | Create an allocation (link a payment to a charge)      |
+| GET    | /payment/:paymentId          | Admin, Super User, Receptionist | List allocations for a payment                         |
+| GET    | /service-item/:serviceItemId | Admin, Super User, Receptionist | List allocations against a charge                      |
+| GET    | /client/:clientId            | Admin, Super User, Receptionist | List all allocations for a client                      |
+| GET    | /:id                         | Admin, Super User, Receptionist | Get allocation by ID                                   |
+| DELETE | /:id                         | Admin, Super User               | Delete an allocation (data-correction only — see note) |
+
+> Allocations cannot cross clients — `payment.client_id` must equal
+> `service_item.client_id`. Deletion is available for data-correction by Admin
+> and Super User only; the preferred correction mechanism is a reversing entry
+> with a negative `amount`.
+
+---
+
 ### Code Catalog — `/api/v1/codes`
 
 A lookup resource for clinical and administrative codes. Clinical staff use `GET /`
@@ -873,6 +1001,7 @@ coding system), `q` (keyword search across `code` and `description`),
 | GET    | /vaccinations-due  | Admin, Super User, Veterinarian, Vet Tech | Patients with vaccinations due or overdue                                    |
 | GET    | /patient-activity  | Admin, Super User, Veterinarian           | Patient visit frequency and last visit date                                  |
 | GET    | /services-rendered | Admin, Super User                         | Service items rendered by type over a date range                             |
+| GET    | /revenue-summary   | Admin, Super User                         | Total charges, payments received, and outstanding balances over a date range |
 | GET    | /top-diagnoses     | Admin, Super User, Veterinarian           | Most frequent diagnoses over a date range                                    |
 | GET    | /audit-log         | Admin                                     | Full audit log across all resources                                          |
 
@@ -1002,13 +1131,31 @@ to pages and actions is gated by the authenticated user's role.
 - List view filterable by patient, test name, status, and date range
 - Create / edit form with test name, result value, units, reference range, status,
   and dates
-- Status workflow: pending → final → corrected
+- Status workflow: pending → final → corrected; `in error` available at any stage to flag an erroneously recorded result
 
 #### Service Items
 
 - Accessible from within the visit record form and the patient detail view
-- Create / edit form with service name, quantity, and optional unit price
-- List view shows services by visit with totals for informational display only
+- Create / edit form with service name, quantity, unit price, taxable flag, and tax rate
+- Optional Code Catalog lookup to pre-populate service name, unit price, and tax rate
+- List view shows charges by client/patient with computed totals per charge
+- Status workflow: `in error` available at any stage to flag an erroneously recorded charge
+
+#### Invoices (Statements)
+
+- No stored invoice records — statements are generated on-demand from the live ledger
+- "Generate Statement" action available from the client record and patient record
+- Statement view shows all recorded charges, all recorded payments, computed subtotal, tax total, total charges, total payments, and current balance
+- PDF export streams the statement directly; no file is saved to the server
+- Scoping: full client statement (all patients) or single-patient statement
+
+#### Payments
+
+- Payments are recorded at the client level, not tied to a specific invoice
+- Record payment form: client, amount, payment method, date, optional check number or card last four, and notes
+- Multiple payments per client are supported; current balance is derived at query time
+- Void payment action (Admin and Super User only) with confirmation
+- Payment history tab on client record showing all payments with current balance
 
 #### Documents
 
