@@ -1,0 +1,183 @@
+import asyncHandler from "express-async-handler";
+import Client from "../models/clientModel.js";
+
+// ─── CREATE CLIENT ────────────────────────────────────────────────────────────
+// @desc    Create a new client record
+// @route   POST /api/v1/clients/
+// @access  Admin, Super User, Receptionist
+const createClient = asyncHandler(async (req, res) => {
+  const {
+    first_name,
+    last_name,
+    email,
+    phone,
+    address_line1,
+    address_line2,
+    city,
+    state,
+    zip_code,
+    notes,
+  } = req.body;
+
+  const client = new Client({
+    first_name,
+    last_name,
+    email,
+    phone,
+    address_line1,
+    address_line2,
+    city,
+    state,
+    zip_code,
+    notes,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+  });
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.status(201).json(client);
+});
+
+// ─── LIST ALL CLIENTS ─────────────────────────────────────────────────────────
+// @desc    Get all client records
+// @route   GET /api/v1/clients/
+// @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
+const getClients = asyncHandler(async (req, res) => {
+  const clients = await Client.find({}).sort({ last_name: 1, first_name: 1 });
+  res.json(clients);
+});
+
+// ─── GET CLIENT BY ID ─────────────────────────────────────────────────────────
+// @desc    Get a single client record by ID
+// @route   GET /api/v1/clients/:id
+// @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
+const getClientById = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+
+  res.json(client);
+});
+
+// ─── UPDATE CLIENT ────────────────────────────────────────────────────────────
+// @desc    Update a client record
+// @route   PUT /api/v1/clients/:id
+// @access  Admin, Super User, Receptionist
+const updateClient = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+
+  const {
+    first_name,
+    last_name,
+    email,
+    phone,
+    address_line1,
+    address_line2,
+    city,
+    state,
+    zip_code,
+    notes,
+  } = req.body;
+
+  if (first_name !== undefined) client.first_name = first_name;
+  if (last_name !== undefined) client.last_name = last_name;
+  if (email !== undefined) client.email = email || undefined;
+  if (phone !== undefined) client.phone = phone || undefined;
+  if (address_line1 !== undefined)
+    client.address_line1 = address_line1 || undefined;
+  if (address_line2 !== undefined)
+    client.address_line2 = address_line2 || undefined;
+  if (city !== undefined) client.city = city || undefined;
+  if (state !== undefined) client.state = state || undefined;
+  if (zip_code !== undefined) client.zip_code = zip_code || undefined;
+  if (notes !== undefined) client.notes = notes || undefined;
+
+  client.updated_by = req.user._id;
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.json(client);
+});
+
+// ─── ACTIVATE CLIENT ──────────────────────────────────────────────────────────
+// @desc    Activate a client record
+// @route   PUT /api/v1/clients/:id/activate
+// @access  Admin
+const activateClient = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+
+  client.is_active = true;
+  client.updated_by = req.user._id;
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.json(client);
+});
+
+// ─── DEACTIVATE CLIENT ────────────────────────────────────────────────────────
+// @desc    Deactivate a client record
+// @route   PUT /api/v1/clients/:id/deactivate
+// @access  Admin
+const deactivateClient = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+
+  client.is_active = false;
+  client.updated_by = req.user._id;
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.json(client);
+});
+
+// ─── INVITE PORTAL ────────────────────────────────────────────────────────────
+// @desc    Send pet owner portal invite to client email
+// @route   POST /api/v1/clients/:id/invite-portal
+// @access  Admin, Super User
+const invitePortal = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+
+  if (!client.email) {
+    res.status(400);
+    throw new Error("Client does not have an email address on file");
+  }
+
+  // Email delivery is not yet implemented; stub returns the target address.
+  res.json({
+    message: `Portal invite would be sent to ${client.email}`,
+    email: client.email,
+  });
+});
+
+export {
+  createClient,
+  getClients,
+  getClientById,
+  updateClient,
+  activateClient,
+  deactivateClient,
+  invitePortal,
+};

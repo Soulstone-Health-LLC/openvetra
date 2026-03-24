@@ -9,6 +9,7 @@ import logger from "./utils/logger.js";
 import userRoutes from "./routes/userRoutes.js";
 import personRoutes from "./routes/personRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
+import clientRoutes from "./routes/clientRoutes.js";
 
 const app = express();
 
@@ -74,6 +75,9 @@ app.use("/api/v1/persons", personRoutes);
 
 // Routes - Locations
 app.use("/api/v1/locations", locationRoutes);
+
+// Routes - Clients
+app.use("/api/v1/clients", clientRoutes);
 
 // Error handling
 app.use(notFound);
