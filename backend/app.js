@@ -27,7 +27,9 @@ import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import paymentAllocationRoutes from "./routes/paymentAllocationRoutes.js";
 import documentRoutes from "./routes/documentRoutes.js";
+import invoiceRoutes from "./routes/invoiceRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import portalRoutes from "./routes/portalRoutes.js";
 
 const app = express();
 
@@ -133,11 +135,17 @@ app.use("/api/v1/allocations", paymentAllocationRoutes);
 // Routes - Documents
 app.use("/api/v1/documents", documentRoutes);
 
+// Routes - Invoices
+app.use("/api/v1/invoices", invoiceRoutes);
+
 // Uploaded files — served statically at /uploads/*
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Routes - Reports
 app.use("/api/v1/reports", reportRoutes);
+
+// Routes - Pet Owner Portal
+app.use("/api/v1/portal", portalRoutes);
 
 // Error handling
 app.use(notFound);
