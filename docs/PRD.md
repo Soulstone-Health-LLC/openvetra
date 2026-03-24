@@ -540,23 +540,30 @@ No foreign key to CodeCatalog is stored on any clinical or billing record; the d
 copied as a snapshot at the time of entry. Codes may follow standard systems
 (ICD-10, VeNom, CPT, AVMA) or be practice-defined internal codes.
 
-| Field       | Type     | Notes                                                                                                |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| code_type   | String   | Required — enum: `diagnosis` \| `service` \| `vaccine` \| `lab-test` \| `medication`                 |
-| code        | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332"                 |
-| system      | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                                |
-| description | String   | Required, max 500 — human-readable name or description                                               |
-| amount      | Number   | Optional — default unit price for this code when posting a ServiceItem                               |
-| tax_rate    | Number   | Default 0 — default tax rate percentage (e.g., 8.5) copied to ServiceItem on posting; 0 means no tax |
-| is_active   | Boolean  | Default true — inactive entries are hidden from lookup dropdowns but not deleted                     |
-| created_by  | ObjectId | Ref: User                                                                                            |
-| updated_by  | ObjectId | Ref: User                                                                                            |
-| createdAt   | Date     | Auto (timestamps)                                                                                    |
-| updatedAt   | Date     | Auto (timestamps)                                                                                    |
+| Field          | Type     | Notes                                                                                                |
+| -------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| code_type      | String   | Required — enum: `diagnosis` \| `service` \| `vaccine` \| `lab-test` \| `medication`                 |
+| code           | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332"                 |
+| system         | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                                |
+| description    | String   | Required, max 500 — human-readable name or description                                               |
+| amount         | Number   | Optional — default unit price for this code when posting a ServiceItem                               |
+| tax_rate       | Number   | Default 0 — default tax rate percentage (e.g., 8.5) copied to ServiceItem on posting; 0 means no tax |
+| effective_from | Date     | Optional — date the code becomes valid; if unset, the code is valid from creation                    |
+| effective_to   | Date     | Optional — date the code is retired; if unset, the code has no expiry                                |
+| is_active      | Boolean  | Default true — inactive entries are hidden from lookup dropdowns but not deleted                     |
+| created_by     | ObjectId | Ref: User                                                                                            |
+| updated_by     | ObjectId | Ref: User                                                                                            |
+| createdAt      | Date     | Auto (timestamps)                                                                                    |
+| updatedAt      | Date     | Auto (timestamps)                                                                                    |
 
 > The combination of `code + code_type + system` must be unique to prevent duplicate
 > entries for the same code within the same coding system. Codes can be bulk-imported
 > by an admin via CSV (future enhancement).
+>
+> A code is considered **currently effective** when `effective_from` is unset or ≤ today
+> AND `effective_to` is unset or ≥ today. The `GET /` endpoint accepts an `as_of` query
+> parameter (ISO date, default: today) to filter the results to only currently effective
+> codes. Setting `as_of=all` bypasses the date filter entirely.
 
 ---
 
@@ -968,7 +975,8 @@ super users manage the catalog content.
 
 **Query parameters for `GET /`:** `code_type` (filter by type), `system` (filter by
 coding system), `q` (keyword search across `code` and `description`),
-`is_active` (default `true`).
+`is_active` (default `true`), `as_of` (ISO date — return only codes effective on that
+date; default: today; pass `all` to skip the date filter).
 
 | Method | Path            | Auth                                                    | Description                        |
 | ------ | --------------- | ------------------------------------------------------- | ---------------------------------- |
