@@ -896,14 +896,16 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Service Items — `/api/v1/services`
 
-| Method | Path            | Auth                                      | Description                 |
-| ------ | --------------- | ----------------------------------------- | --------------------------- |
-| POST   | /               | Admin, Super User, Veterinarian, Vet Tech | Record a service item       |
-| GET    | /               | Admin, Super User, Veterinarian, Vet Tech | List all service items      |
-| GET    | /:id            | Admin, Super User, Veterinarian, Vet Tech | Get service item by ID      |
-| PUT    | /:id            | Admin, Super User, Veterinarian, Vet Tech | Update a service item       |
-| DELETE | /:id            | Admin, Super User                         | Delete a service item       |
-| GET    | /visit/:visitId | Admin, Super User, Veterinarian, Vet Tech | List service items by visit |
+| Method | Path                | Auth                                      | Description                   |
+| ------ | ------------------- | ----------------------------------------- | ----------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a service item         |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all service items        |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get service item by ID        |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a service item         |
+| DELETE | /:id                | Admin, Super User                         | Delete a service item         |
+| GET    | /client/:clientId   | Admin, Super User, Veterinarian, Vet Tech | List service items by client  |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List service items by patient |
+| GET    | /visit/:visitId     | Admin, Super User, Veterinarian, Vet Tech | List service items by visit   |
 
 ---
 
