@@ -1,0 +1,95 @@
+services:
+  # Caddy reverse proxy — handles TLS and routes traffic to frontend/backend
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      CADDY_TLS_EMAIL: ${CADDY_TLS_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - react-express
+    depends_on:
+      - frontend
+      - backend
+
+  # Frontend service
+  frontend:
+    build:
+      context: frontend
+    container_name: frontend
+    # No direct port binding — traffic comes through Caddy only
+    volumes:
+      - ./frontend:/usr/src/app
+      - /usr/src/app/node_modules
+    networks:
+      - react-express
+    depends_on:
+      - backend
+
+  # Backend service
+  backend:
+    build:
+      context: backend
+    container_name: backend
+    # No direct port binding — traffic comes through Caddy only
+    environment:
+      MONGO_HOST: mongodb
+      MONGO_USERNAME: ${MONGO_USERNAME}
+      MONGO_PASSWORD: ${MONGO_PASSWORD}
+      MONGO_DATABASE: ${MONGO_DATABASE}
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3001}
+      FRONTEND_URL: ${FRONTEND_URL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_FIRST_NAME: ${ADMIN_FIRST_NAME:-Admin}
+      ADMIN_LAST_NAME: ${ADMIN_LAST_NAME:-User}
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+    networks:
+      - express-mongo
+      - react-express
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  # MongoDB service
+  mongodb:
+    image: mongo:8
+    container_name: mongo
+    restart: unless-stopped
+    # No direct port binding — not accessible outside Docker in production
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - express-mongo
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+# Networks
+networks:
+  express-mongo:
+  react-express:
+
+# Volumes
+volumes:
+  mongo_data:
+  caddy_data:
+  caddy_config:
