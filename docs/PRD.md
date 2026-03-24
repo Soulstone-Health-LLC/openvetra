@@ -1,0 +1,1433 @@
+# Product Requirements Document — OpenVetra
+
+Version: 1.0
+Date: March 24, 2026
+License: AGPL-3.0-only
+Stack: MongoDB · Express · React · Node.js (MERN)
+
+---
+
+## Table of Contents
+
+1. [Purpose and Scope](#1-purpose-and-scope)
+2. [Goals and Non-Goals](#2-goals-and-non-goals)
+3. [Users and Roles](#3-users-and-roles)
+4. [Architecture Overview](#4-architecture-overview)
+5. [Data Models](#5-data-models)
+6. [API Specification](#6-api-specification)
+7. [Practice Admin Interface](#7-practice-admin-interface)
+8. [Pet Owner Portal](#8-pet-owner-portal)
+9. [Reporting](#9-reporting)
+10. [Authentication and Authorization](#10-authentication-and-authorization)
+11. [Accessibility — WCAG 2.1 AA](#11-accessibility--wcag-21-aa)
+12. [UI Framework — Bootstrap 5](#12-ui-framework--bootstrap-5)
+13. [Testing Strategy](#13-testing-strategy)
+14. [Deployment](#14-deployment)
+15. [Open Source and Licensing](#15-open-source-and-licensing)
+16. [Out of Scope / Future Phases](#16-out-of-scope--future-phases)
+
+---
+
+## 1. Purpose and Scope
+
+OpenVetra is an open-source, self-hostable veterinary electronic health record (EHR)
+platform designed to modernize veterinary practice management, clinical workflows,
+and client engagement. It is free to use, deploy, and extend — giving veterinary
+practices of any size access to a modern EHR without the cost or lock-in of
+proprietary software.
+
+This PRD covers:
+
+- The REST API backend (Node.js, Express, MongoDB)
+- The practice admin interface (React, Bootstrap 5)
+- The pet owner portal (React, Bootstrap 5) for authenticated clients
+- Reporting functionality for practice staff
+- Testing, accessibility, and deployment requirements
+
+OpenVetra is designed for single-instance self-hosting. Each deployment serves one
+veterinary practice, which may operate across multiple locations. The application
+manages patient (animal) records, clinical encounters, vaccination tracking,
+prescriptions, lab results, appointment scheduling, and client engagement — all
+under one unified platform.
+
+---
+
+## 2. Goals and Non-Goals
+
+### Goals
+
+- Provide a full veterinary EHR for managing patients (animals), clients (pet owners),
+  appointments, clinical visits, vaccinations, prescriptions, lab results, and documents
+- Support multi-location veterinary practices with location-scoped staff access
+- Provide role-based access control (RBAC) aligned with real veterinary staff roles
+- Provide an authenticated pet owner portal for clients to view their pets' health
+  records, upcoming appointments, vaccination status, and visit summaries
+- Track services rendered per visit for operational reporting (without payment
+  processing)
+- Be self-hostable via Docker Compose with a single command
+- Meet WCAG 2.1 AA accessibility standards throughout
+- Maintain a clean, auditable open-source codebase under AGPL-3.0
+- Be API-first so that third-party integrations and community extensions are possible
+
+### Non-Goals
+
+- Payment processing, billing, or insurance claim submission
+- Telemedicine or video consultation features
+- Native mobile applications (the portal and admin interface must be mobile-responsive
+  but are web-based)
+- DICOM medical imaging or built-in radiology viewers
+- Direct integration with third-party laboratory systems (lab results are entered
+  manually or via document upload)
+- Multi-tenant or SaaS-hosted architecture (each deployment is one practice instance)
+- Prescription e-prescribing or controlled substance DEA reporting
+- Real-time notifications or push messaging
+
+---
+
+## 3. Users and Roles
+
+### Veterinarian (Authenticated)
+
+The licensed clinician who sees patients, records clinical encounters, and signs off
+on diagnoses and prescriptions.
+
+- Full CRUD on patients, visits, diagnoses, prescriptions, vaccinations, lab results
+- Create, view, and update appointments
+- View client records and documents
+- Access to all reports
+- Cannot manage user accounts or practice settings
+
+### Veterinary Technician (Authenticated)
+
+Clinical support staff who perform intake, record vitals, administer vaccines, and
+assist the veterinarian.
+
+- Create and edit visit records (vitals, SOAP notes)
+- Record vaccinations and lab results
+- View and update patient records
+- View appointments
+- Cannot create or delete prescriptions or diagnoses
+- Cannot manage user accounts or practice settings
+
+### Receptionist (Authenticated)
+
+Front-desk staff who manage scheduling and client communication.
+
+- Full CRUD on appointments
+- Create and update client records
+- View patient records (read-only on clinical data)
+- Upload documents
+- Cannot access clinical notes, prescriptions, diagnoses, or reports
+
+### Admin (Authenticated)
+
+Practice manager with full access to staff management and system configuration.
+
+- All Veterinarian capabilities
+- User management: create, view, edit, activate, and deactivate user accounts
+- Location management: create and configure practice locations
+- Practice settings: instance name, branding
+- Access to all reports including audit log
+
+### Super User (Authenticated)
+
+Multi-location operations staff or senior manager with full clinical and content
+access but without user management rights.
+
+- All Veterinarian capabilities
+- Access to all reports
+- Cannot manage user accounts or practice settings
+
+### Pet Owner (Authenticated — Portal)
+
+A client of the veterinary practice who has registered for the pet owner portal.
+
+- View their own pet (patient) profiles and health summaries
+- View upcoming and past appointments for their pets
+- View vaccination records and due dates
+- View visit summaries (no raw SOAP notes)
+- View active prescriptions
+- Cannot create or modify any clinical records
+
+### Role Summary Table
+
+| Permission                  | Admin | Super User | Veterinarian | Vet Tech | Receptionist | Pet Owner    |
+| --------------------------- | ----- | ---------- | ------------ | -------- | ------------ | ------------ |
+| View patient records        | ✓     | ✓          | ✓            | ✓        | ✓ (limited)  | ✓ (own pets) |
+| Create/edit patient records | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
+| Create/edit visit records   | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
+| Create/sign prescriptions   | ✓     | ✓          | ✓            | ✗        | ✗            | ✗            |
+| Record vaccinations         | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
+| Record lab results          | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
+| Create/edit appointments    | ✓     | ✓          | ✓            | ✗        | ✓            | ✗            |
+| Manage clients              | ✓     | ✓          | ✓            | ✗        | ✓            | ✗            |
+| Upload documents            | ✓     | ✓          | ✓            | ✓        | ✓            | ✗            |
+| View reports                | ✓     | ✓          | ✓            | ✗        | ✗            | ✗            |
+| Manage user accounts        | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
+| Manage locations            | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
+| Practice settings           | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
+| View audit log              | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
+
+---
+
+## 4. Architecture Overview
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                        React Frontend                        │
+│                                                              │
+│  ┌─────────────────────────┐  ┌──────────────────────────┐  │
+│  │   Practice Admin        │  │   Pet Owner Portal        │  │
+│  │   (protected, RBAC)     │  │   (protected, portal)     │  │
+│  └────────────┬────────────┘  └─────────────┬────────────┘  │
+└───────────────┼──────────────────────────────┼──────────────┘
+                │ REST API                      │ REST API (portal)
+                ▼                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                  Node.js / Express API (v1)                  │
+│                                                              │
+│  /api/v1/users        /api/v1/persons                        │
+│  /api/v1/locations    /api/v1/clients                        │
+│  /api/v1/patients     /api/v1/appointments                   │
+│  /api/v1/visits       /api/v1/vaccinations                   │
+│  /api/v1/prescriptions /api/v1/diagnoses                     │
+│  /api/v1/lab-results  /api/v1/services                       │
+│  /api/v1/documents    /api/v1/reports                        │
+│  /api/v1/portal                                              │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ Mongoose ODM
+                            ▼
+                  ┌──────────────────┐
+                  │    MongoDB       │
+                  └──────────────────┘
+```
+
+### Multi-Location Design
+
+Each practice location is represented as a `Location` document. Staff accounts are
+assigned a home location but may be granted access to multiple locations by an admin.
+Clinical records (appointments, visits, patients) are associated with a location to
+support location-scoped filtering and reporting. There is no data isolation between
+locations — staff with appropriate roles can view and act on records across all
+locations.
+
+### Key Conventions
+
+- All API routes are versioned under `/api/v1/`
+- Authentication uses JWT delivered as an `httpOnly` cookie
+- Passport.js with `passport-jwt` handles token verification
+- `express-async-handler` wraps all async controller functions
+- In-memory MongoDB (`mongodb-memory-server`) is used for all tests
+- ES Modules (`"type": "module"`) throughout the backend
+- Node.js ≥ 24.0.0 required
+
+---
+
+## 5. Data Models
+
+### User
+
+| Field         | Type    | Notes                                                                                    |
+| ------------- | ------- | ---------------------------------------------------------------------------------------- |
+| email         | String  | Required, unique, lowercase                                                              |
+| password_hash | String  | bcryptjs, 10 rounds                                                                      |
+| is_active     | Boolean | Default true                                                                             |
+| user_role     | String  | `veterinarian` \| `vet tech` \| `receptionist` \| `super user` \| `admin` \| `pet owner` |
+| createdAt     | Date    | Auto (timestamps)                                                                        |
+| updatedAt     | Date    | Auto (timestamps)                                                                        |
+
+> `createdAt` and `updatedAt` are Mongoose auto-timestamps. They are not duplicates
+> of the AuditLog — they serve different purposes. `createdAt`/`updatedAt` answer
+> "when?" at a glance from the document itself; the AuditLog answers "who changed
+> what and how?" via a richer separate record.
+
+---
+
+### Person (User Profile)
+
+Separated from `User` for security. A Person profile is created for every staff
+user account. Pet owner client records use the `Client` model instead.
+
+| Field       | Type     | Notes                                              |
+| ----------- | -------- | -------------------------------------------------- |
+| user_id     | ObjectId | Ref: User, required, unique                        |
+| first_name  | String   | Required, max 50                                   |
+| middle_name | String   | Optional, max 50                                   |
+| last_name   | String   | Required, max 50                                   |
+| suffix      | String   | Enum: Jr., Sr., II, III, IV, V, DVM, VMD, CVT, RVT |
+| is_active   | Boolean  | Default true                                       |
+| created_by  | ObjectId | Ref: User                                          |
+| updated_by  | ObjectId | Ref: User                                          |
+| createdAt   | Date     | Auto (timestamps)                                  |
+| updatedAt   | Date     | Auto (timestamps)                                  |
+| Virtuals    |          | `full_name`, `display_name`                        |
+
+---
+
+### Location
+
+Represents a physical practice location (clinic, hospital, or satellite office).
+
+| Field         | Type     | Notes                                   |
+| ------------- | -------- | --------------------------------------- |
+| name          | String   | Required, unique, max 100               |
+| address_line1 | String   | Required, max 100                       |
+| address_line2 | String   | Optional, max 100                       |
+| city          | String   | Required, max 100                       |
+| state         | String   | Required, max 2 (US state abbreviation) |
+| zip_code      | String   | Required, max 10                        |
+| phone         | String   | Optional                                |
+| email         | String   | Optional                                |
+| is_active     | Boolean  | Default true                            |
+| created_by    | ObjectId | Ref: User                               |
+| updated_by    | ObjectId | Ref: User                               |
+| createdAt     | Date     | Auto (timestamps)                       |
+| updatedAt     | Date     | Auto (timestamps)                       |
+
+---
+
+### Client
+
+Represents a pet owner (the human client of the practice). Optionally linked to a
+`User` account for pet owner portal access.
+
+| Field          | Type     | Notes                                                          |
+| -------------- | -------- | -------------------------------------------------------------- |
+| first_name     | String   | Required, max 50                                               |
+| last_name      | String   | Required, max 50                                               |
+| email          | String   | Optional, used for portal invitation                           |
+| phone          | String   | Optional                                                       |
+| address_line1  | String   | Optional                                                       |
+| address_line2  | String   | Optional                                                       |
+| city           | String   | Optional                                                       |
+| state          | String   | Optional                                                       |
+| zip_code       | String   | Optional                                                       |
+| portal_user_id | ObjectId | Ref: User, optional — set when client activates portal account |
+| is_active      | Boolean  | Default true                                                   |
+| notes          | String   | Optional, internal practice notes                              |
+| created_by     | ObjectId | Ref: User                                                      |
+| updated_by     | ObjectId | Ref: User                                                      |
+| createdAt      | Date     | Auto (timestamps)                                              |
+| updatedAt      | Date     | Auto (timestamps)                                              |
+
+---
+
+### Patient
+
+Represents an animal under the care of the practice.
+
+| Field            | Type     | Notes                                                                              |
+| ---------------- | -------- | ---------------------------------------------------------------------------------- |
+| name             | String   | Required, max 50                                                                   |
+| species          | String   | Required, enum: `canine` \| `feline` \| `avian` \| `exotic` \| `equine` \| `other` |
+| breed            | String   | Optional, max 100                                                                  |
+| sex              | String   | Enum: `male` \| `female` \| `male neutered` \| `female spayed` \| `unknown`        |
+| date_of_birth    | Date     | Optional                                                                           |
+| approximate_age  | String   | Optional — used when DOB is unknown, e.g., "3 years"                               |
+| color            | String   | Optional, max 100                                                                  |
+| microchip_number | String   | Optional, unique when present                                                      |
+| client_id        | ObjectId | Ref: Client, required                                                              |
+| location_id      | ObjectId | Ref: Location — primary location of care                                           |
+| is_active        | Boolean  | Default true                                                                       |
+| is_deceased      | Boolean  | Default false                                                                      |
+| deceased_date    | Date     | Optional — set when `is_deceased` is true                                          |
+| notes            | String   | Optional, general clinical notes                                                   |
+| created_by       | ObjectId | Ref: User                                                                          |
+| updated_by       | ObjectId | Ref: User                                                                          |
+| createdAt        | Date     | Auto (timestamps)                                                                  |
+| updatedAt        | Date     | Auto (timestamps)                                                                  |
+
+---
+
+### Appointment
+
+Represents a scheduled visit at a practice location.
+
+| Field            | Type     | Notes                                                                                                                              |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| patient_id       | ObjectId | Ref: Patient, required                                                                                                             |
+| client_id        | ObjectId | Ref: Client, required (denormalized for query speed)                                                                               |
+| location_id      | ObjectId | Ref: Location, required                                                                                                            |
+| provider_id      | ObjectId | Ref: User — the assigned veterinarian or technician                                                                                |
+| scheduled_at     | Date     | Required — appointment date and time                                                                                               |
+| duration_minutes | Number   | Default 30                                                                                                                         |
+| appointment_type | String   | Enum: `wellness` \| `sick` \| `surgery` \| `dental` \| `follow-up` \| `vaccine` \| `other`                                         |
+| status           | String   | Enum: `scheduled` \| `confirmed` \| `checked-in` \| `in-progress` \| `completed` \| `cancelled` \| `no-show` — default `scheduled` |
+| reason           | String   | Optional — chief complaint or reason for visit                                                                                     |
+| notes            | String   | Optional — internal scheduling notes                                                                                               |
+| created_by       | ObjectId | Ref: User                                                                                                                          |
+| updated_by       | ObjectId | Ref: User                                                                                                                          |
+| createdAt        | Date     | Auto (timestamps)                                                                                                                  |
+| updatedAt        | Date     | Auto (timestamps)                                                                                                                  |
+
+---
+
+### Visit (Encounter)
+
+Represents a completed clinical encounter. A Visit is created when an appointment
+is marked `in-progress` or `completed`, or as a walk-in encounter without a
+prior appointment.
+
+| Field            | Type     | Notes                                                          |
+| ---------------- | -------- | -------------------------------------------------------------- |
+| patient_id       | ObjectId | Ref: Patient, required                                         |
+| appointment_id   | ObjectId | Ref: Appointment, optional                                     |
+| location_id      | ObjectId | Ref: Location, required                                        |
+| provider_id      | ObjectId | Ref: User — the attending veterinarian                         |
+| visit_date       | Date     | Required                                                       |
+| chief_complaint  | String   | Optional — reason presented for this visit                     |
+| weight_kg        | Number   | Optional — body weight in kilograms                            |
+| temperature_c    | Number   | Optional — rectal temperature in Celsius                       |
+| heart_rate_bpm   | Number   | Optional — heart rate in beats per minute                      |
+| respiratory_rate | Number   | Optional — respiratory rate in breaths per minute              |
+| subjective       | String   | Optional — SOAP subjective: history and owner's account        |
+| objective        | String   | Optional — SOAP objective: physical exam findings              |
+| assessment       | String   | Optional — SOAP assessment: clinical interpretation            |
+| plan             | String   | Optional — SOAP plan: treatment approach and instructions      |
+| additional_notes | String   | Optional — free-form clinical notes outside the SOAP structure |
+| status           | String   | Enum: `in-progress` \| `completed`, default `in-progress`      |
+| created_by       | ObjectId | Ref: User                                                      |
+| updated_by       | ObjectId | Ref: User                                                      |
+| createdAt        | Date     | Auto (timestamps)                                              |
+| updatedAt        | Date     | Auto (timestamps)                                              |
+
+> The SOAP fields (`subjective`, `objective`, `assessment`, `plan`) are all optional
+> strings. `additional_notes` captures free-form clinical observations that do not fit
+> within the SOAP structure. Both are stored as plain text to preserve flexibility.
+
+---
+
+### VaccinationRecord
+
+Represents a single vaccine administered to a patient.
+
+| Field           | Type     | Notes                                             |
+| --------------- | -------- | ------------------------------------------------- |
+| patient_id      | ObjectId | Ref: Patient, required                            |
+| visit_id        | ObjectId | Ref: Visit, optional                              |
+| location_id     | ObjectId | Ref: Location, required                           |
+| vaccine_name    | String   | Required, max 100 — e.g., "Rabies 1-Year", "DHPP" |
+| manufacturer    | String   | Optional, max 100                                 |
+| lot_number      | String   | Optional                                          |
+| serial_number   | String   | Optional                                          |
+| administered_at | Date     | Required                                          |
+| expiration_date | Date     | Optional — vaccine vial expiration date           |
+| due_date        | Date     | Optional — when the next booster is due           |
+| administered_by | ObjectId | Ref: User                                         |
+| notes           | String   | Optional                                          |
+| created_by      | ObjectId | Ref: User                                         |
+| updated_by      | ObjectId | Ref: User                                         |
+| createdAt       | Date     | Auto (timestamps)                                 |
+| updatedAt       | Date     | Auto (timestamps)                                 |
+
+---
+
+### Prescription
+
+Represents a medication prescribed to a patient during or following a visit.
+
+| Field           | Type     | Notes                                                                          |
+| --------------- | -------- | ------------------------------------------------------------------------------ |
+| patient_id      | ObjectId | Ref: Patient, required                                                         |
+| visit_id        | ObjectId | Ref: Visit, optional                                                           |
+| location_id     | ObjectId | Ref: Location, required                                                        |
+| medication_name | String   | Required, max 200                                                              |
+| dosage          | String   | Required — e.g., "10 mg/kg"                                                    |
+| frequency       | String   | Required — e.g., "twice daily"                                                 |
+| route           | String   | Enum: `oral` \| `topical` \| `injectable` \| `ophthalmic` \| `otic` \| `other` |
+| quantity        | String   | Required — e.g., "30 tablets"                                                  |
+| refills         | Number   | Default 0                                                                      |
+| start_date      | Date     | Required                                                                       |
+| end_date        | Date     | Optional                                                                       |
+| prescribed_by   | ObjectId | Ref: User — must hold role `veterinarian`, `super user`, or `admin`            |
+| notes           | String   | Optional — instructions or clinical rationale                                  |
+| status          | String   | Enum: `active` \| `completed` \| `discontinued`, default `active`              |
+| created_by      | ObjectId | Ref: User                                                                      |
+| updated_by      | ObjectId | Ref: User                                                                      |
+| createdAt       | Date     | Auto (timestamps)                                                              |
+| updatedAt       | Date     | Auto (timestamps)                                                              |
+
+---
+
+### Diagnosis
+
+Represents a clinical diagnosis recorded during a visit.
+
+| Field        | Type     | Notes                                                           |
+| ------------ | -------- | --------------------------------------------------------------- |
+| patient_id   | ObjectId | Ref: Patient, required                                          |
+| visit_id     | ObjectId | Ref: Visit, optional                                            |
+| description  | String   | Required — plain-language diagnosis description                 |
+| code         | String   | Optional — ICD-10 or VeNom code if applicable                   |
+| status       | String   | Enum: `working` \| `confirmed` \| `resolved`, default `working` |
+| diagnosed_at | Date     | Required                                                        |
+| resolved_at  | Date     | Optional — set when status changes to `resolved`                |
+| diagnosed_by | ObjectId | Ref: User                                                       |
+| notes        | String   | Optional                                                        |
+| created_by   | ObjectId | Ref: User                                                       |
+| updated_by   | ObjectId | Ref: User                                                       |
+| createdAt    | Date     | Auto (timestamps)                                               |
+| updatedAt    | Date     | Auto (timestamps)                                               |
+
+---
+
+### LabResult
+
+Represents a single laboratory test result associated with a patient, optionally
+linked to a visit.
+
+| Field           | Type     | Notes                                                            |
+| --------------- | -------- | ---------------------------------------------------------------- |
+| patient_id      | ObjectId | Ref: Patient, required                                           |
+| visit_id        | ObjectId | Ref: Visit, optional                                             |
+| location_id     | ObjectId | Ref: Location, required                                          |
+| test_name       | String   | Required, max 200 — e.g., "CBC", "Chemistry Panel", "Urinalysis" |
+| result_value    | String   | Required — numeric or descriptive result                         |
+| unit            | String   | Optional — e.g., "g/dL", "cells/µL"                              |
+| reference_range | String   | Optional — e.g., "3.8–5.4 g/dL"                                  |
+| status          | String   | Enum: `pending` \| `final` \| `corrected`, default `pending`     |
+| collected_at    | Date     | Optional                                                         |
+| resulted_at     | Date     | Optional                                                         |
+| notes           | String   | Optional — interpretation or follow-up notes                     |
+| created_by      | ObjectId | Ref: User                                                        |
+| updated_by      | ObjectId | Ref: User                                                        |
+| createdAt       | Date     | Auto (timestamps)                                                |
+| updatedAt       | Date     | Auto (timestamps)                                                |
+
+---
+
+### ServiceItem
+
+Represents a service rendered during a visit for operational tracking. No payment
+processing is performed — `ServiceItem` exists solely to record what was done for
+reporting and audit purposes.
+
+| Field        | Type     | Notes                                                               |
+| ------------ | -------- | ------------------------------------------------------------------- |
+| patient_id   | ObjectId | Ref: Patient, required                                              |
+| visit_id     | ObjectId | Ref: Visit, required                                                |
+| location_id  | ObjectId | Ref: Location, required                                             |
+| service_name | String   | Required, max 200                                                   |
+| quantity     | Number   | Default 1                                                           |
+| unit_price   | Number   | Optional — for informational display only; no totaling or invoicing |
+| notes        | String   | Optional                                                            |
+| created_by   | ObjectId | Ref: User                                                           |
+| updated_by   | ObjectId | Ref: User                                                           |
+| createdAt    | Date     | Auto (timestamps)                                                   |
+| updatedAt    | Date     | Auto (timestamps)                                                   |
+
+---
+
+### Document
+
+Represents an uploaded file attached to a patient or client record (e.g., referral
+letters, consent forms, prior records, imaging reports).
+
+| Field       | Type     | Notes                                                                                                                      |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| patient_id  | ObjectId | Ref: Patient, optional                                                                                                     |
+| client_id   | ObjectId | Ref: Client, optional                                                                                                      |
+| visit_id    | ObjectId | Ref: Visit, optional                                                                                                       |
+| location_id | ObjectId | Ref: Location, required                                                                                                    |
+| file_name   | String   | Required — original file name                                                                                              |
+| file_type   | String   | Required — MIME type, e.g., "application/pdf", "image/jpeg"                                                                |
+| file_url    | String   | Required — storage path or URL                                                                                             |
+| category    | String   | Enum: `consent form` \| `referral` \| `lab report` \| `imaging` \| `vaccination certificate` \| `prior records` \| `other` |
+| notes       | String   | Optional                                                                                                                   |
+| uploaded_by | ObjectId | Ref: User                                                                                                                  |
+| created_by  | ObjectId | Ref: User                                                                                                                  |
+| updated_by  | ObjectId | Ref: User                                                                                                                  |
+| createdAt   | Date     | Auto (timestamps)                                                                                                          |
+| updatedAt   | Date     | Auto (timestamps)                                                                                                          |
+
+> At least one of `patient_id` or `client_id` must be present. Documents with a
+> `patient_id` appear in the patient record. Documents with only a `client_id` appear
+> on the client record (e.g., a signed general consent form).
+
+---
+
+### AuditLog
+
+An append-only record of every create, update, and delete action taken on managed
+resources. Written automatically by a shared Mongoose plugin — not manually in
+individual controllers. No PHI beyond identifiers is stored in the AuditLog.
+
+| Field       | Type     | Notes                                                             |
+| ----------- | -------- | ----------------------------------------------------------------- |
+| resource    | String   | Model name, e.g., "Patient", "Visit", "Prescription"              |
+| resource_id | ObjectId | The document that was changed                                     |
+| action      | String   | `create` \| `update` \| `delete`                                  |
+| changed_by  | ObjectId | Ref: User                                                         |
+| changed_at  | Date     | Default: now                                                      |
+| changes     | [Object] | Array of `{ field, old_value, new_value }` — populated on updates |
+
+No `updatedAt` — this collection is append-only. Indexed on `{ resource, resource_id }`
+for efficient per-document history queries, on `{ changed_by }` for per-user activity
+queries, and on `{ changed_at: -1 }` for chronological reporting.
+
+---
+
+### Audit Log Plugin
+
+A single reusable Mongoose plugin (`auditLogPlugin`) handles audit logging as a
+cross-cutting concern — no audit logic lives in individual controllers. The plugin
+is located at `backend/utils/auditLogPlugin.js` and hooks into the following Mongoose
+lifecycle events:
+
+- `pre('save')` / `post('save')` — covers `Model.create()` and `doc.save()`. Captures
+  a `create` entry with no field diffs on new documents; captures an `update` entry
+  with field-level diffs on existing documents.
+- `pre('findOneAndUpdate')` / `post('findOneAndUpdate')` — covers `findByIdAndUpdate()`.
+  Fetches the original document before the update, then diffs old vs. new field values
+  post-update.
+- `pre('findOneAndDelete')` / `post('findOneAndDelete')` — covers `findByIdAndDelete()`.
+  Captures a `delete` entry with no changes array.
+
+Fields prefixed with `_` and internal Mongoose fields (`__v`, `createdAt`, `updatedAt`)
+are excluded from diffs.
+
+Plugin errors are caught and logged — they never interrupt the originating database
+operation.
+
+The plugin is applied to the following schemas:
+
+- `User`
+- `Person`
+- `Location`
+- `Client`
+- `Patient`
+- `Appointment`
+- `Visit`
+- `VaccinationRecord`
+- `Prescription`
+- `Diagnosis`
+- `LabResult`
+- `ServiceItem`
+
+Applying it to a schema requires a single line:
+
+```js
+patientSchema.plugin(auditLogPlugin);
+```
+
+Passing `changed_by`:
+
+- For document save operations: set `doc._changedBy = req.user._id` before calling
+  `doc.save()`
+- For query operations: pass `_changedBy: req.user._id` in the options object passed
+  to `findByIdAndUpdate()` or `findByIdAndDelete()`
+- For public endpoints where no authenticated user exists: `changed_by` is recorded
+  as `null`
+
+Controllers are responsible for supplying the user ID; the plugin is responsible for
+recording it.
+
+---
+
+## 6. API Specification
+
+All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
+`Authorization: Bearer <token>` header or the `jwt` httpOnly cookie.
+
+### Health Check
+
+| Method | Path    | Auth   | Description                             |
+| ------ | ------- | ------ | --------------------------------------- |
+| GET    | /health | Public | Returns `{ status: "ok" }` and HTTP 200 |
+
+---
+
+### Users — `/api/v1/users`
+
+| Method | Path            | Auth    | Description                         |
+| ------ | --------------- | ------- | ----------------------------------- |
+| POST   | /register       | Public  | Register a new user account         |
+| POST   | /auth           | Public  | Authenticate and receive JWT cookie |
+| POST   | /logout         | Private | Clear JWT cookie                    |
+| GET    | /profile        | Private | Get authenticated user's account    |
+| PUT    | /auth/password  | Private | Change own password                 |
+| GET    | /               | Admin   | List all users                      |
+| GET    | /:id            | Admin   | Get user by ID                      |
+| PUT    | /:id            | Admin   | Update user account                 |
+| PUT    | /:id/activate   | Admin   | Activate a user account             |
+| PUT    | /:id/deactivate | Admin   | Deactivate a user account           |
+| PUT    | /:id/password   | Admin   | Admin password reset                |
+
+---
+
+### Persons — `/api/v1/persons`
+
+| Method | Path          | Auth              | Description               |
+| ------ | ------------- | ----------------- | ------------------------- |
+| POST   | /             | Private           | Create a person profile   |
+| GET    | /profile      | Private           | Get own person profile    |
+| PUT    | /profile      | Private           | Update own person profile |
+| GET    | /user/:userId | Private           | Get person by user ID     |
+| GET    | /             | Admin, Super User | List all persons          |
+| GET    | /:id          | Admin, Super User | Get person by ID          |
+| PUT    | /:id          | Admin             | Update a person profile   |
+
+---
+
+### Locations — `/api/v1/locations`
+
+| Method | Path            | Auth    | Description           |
+| ------ | --------------- | ------- | --------------------- |
+| POST   | /               | Admin   | Create a location     |
+| GET    | /               | Private | List all locations    |
+| GET    | /:id            | Private | Get location by ID    |
+| PUT    | /:id            | Admin   | Update a location     |
+| PUT    | /:id/activate   | Admin   | Activate a location   |
+| PUT    | /:id/deactivate | Admin   | Deactivate a location |
+
+---
+
+### Clients — `/api/v1/clients`
+
+| Method | Path               | Auth                                                    | Description                                  |
+| ------ | ------------------ | ------------------------------------------------------- | -------------------------------------------- |
+| POST   | /                  | Admin, Super User, Receptionist                         | Create a client record                       |
+| GET    | /                  | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all clients                             |
+| GET    | /:id               | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get client by ID                             |
+| PUT    | /:id               | Admin, Super User, Receptionist                         | Update a client record                       |
+| PUT    | /:id/activate      | Admin                                                   | Activate a client record                     |
+| PUT    | /:id/deactivate    | Admin                                                   | Deactivate a client record                   |
+| POST   | /:id/invite-portal | Admin, Super User                                       | Send pet owner portal invite to client email |
+
+---
+
+### Patients — `/api/v1/patients`
+
+| Method | Path              | Auth                                                    | Description                              |
+| ------ | ----------------- | ------------------------------------------------------- | ---------------------------------------- |
+| POST   | /                 | Admin, Super User, Veterinarian, Vet Tech               | Create a patient record                  |
+| GET    | /                 | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all patients                        |
+| GET    | /:id              | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get patient by ID                        |
+| PUT    | /:id              | Admin, Super User, Veterinarian, Vet Tech               | Update a patient record                  |
+| PUT    | /:id/deceased     | Admin, Super User, Veterinarian                         | Mark patient as deceased                 |
+| GET    | /:id/timeline     | Admin, Super User, Veterinarian, Vet Tech               | Get full clinical timeline for a patient |
+| GET    | /client/:clientId | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List patients by client                  |
+
+---
+
+### Appointments — `/api/v1/appointments`
+
+| Method | Path                | Auth                                                    | Description                  |
+| ------ | ------------------- | ------------------------------------------------------- | ---------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Receptionist           | Create an appointment        |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all appointments        |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get appointment by ID        |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Receptionist           | Update an appointment        |
+| PUT    | /:id/status         | Admin, Super User, Veterinarian, Receptionist           | Update appointment status    |
+| DELETE | /:id                | Admin, Super User                                       | Delete an appointment        |
+| GET    | /patient/:patientId | Private                                                 | List appointments by patient |
+
+---
+
+### Visits — `/api/v1/visits`
+
+| Method | Path                | Auth                                      | Description             |
+| ------ | ------------------- | ----------------------------------------- | ----------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Create a visit record   |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all visits         |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get visit by ID         |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a visit record   |
+| PUT    | /:id/complete       | Admin, Super User, Veterinarian           | Mark visit as completed |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List visits by patient  |
+
+---
+
+### Vaccinations — `/api/v1/vaccinations`
+
+| Method | Path                | Auth                                      | Description                  |
+| ------ | ------------------- | ----------------------------------------- | ---------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a vaccination         |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all vaccination records |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get vaccination record by ID |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a vaccination record  |
+| DELETE | /:id                | Admin, Super User                         | Delete a vaccination record  |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List vaccinations by patient |
+
+---
+
+### Prescriptions — `/api/v1/prescriptions`
+
+| Method | Path                | Auth                            | Description                   |
+| ------ | ------------------- | ------------------------------- | ----------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian | Create a prescription         |
+| GET    | /                   | Admin, Super User, Veterinarian | List all prescriptions        |
+| GET    | /:id                | Admin, Super User, Veterinarian | Get prescription by ID        |
+| PUT    | /:id                | Admin, Super User, Veterinarian | Update a prescription         |
+| PUT    | /:id/status         | Admin, Super User, Veterinarian | Update prescription status    |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian | List prescriptions by patient |
+
+---
+
+### Diagnoses — `/api/v1/diagnoses`
+
+| Method | Path                | Auth                            | Description               |
+| ------ | ------------------- | ------------------------------- | ------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian | Record a diagnosis        |
+| GET    | /                   | Admin, Super User, Veterinarian | List all diagnoses        |
+| GET    | /:id                | Admin, Super User, Veterinarian | Get diagnosis by ID       |
+| PUT    | /:id                | Admin, Super User, Veterinarian | Update a diagnosis        |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian | List diagnoses by patient |
+
+---
+
+### Lab Results — `/api/v1/lab-results`
+
+| Method | Path                | Auth                                      | Description                 |
+| ------ | ------------------- | ----------------------------------------- | --------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a lab result         |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all lab results        |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get lab result by ID        |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a lab result         |
+| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List lab results by patient |
+
+---
+
+### Service Items — `/api/v1/services`
+
+| Method | Path            | Auth                                      | Description                 |
+| ------ | --------------- | ----------------------------------------- | --------------------------- |
+| POST   | /               | Admin, Super User, Veterinarian, Vet Tech | Record a service item       |
+| GET    | /               | Admin, Super User, Veterinarian, Vet Tech | List all service items      |
+| GET    | /:id            | Admin, Super User, Veterinarian, Vet Tech | Get service item by ID      |
+| PUT    | /:id            | Admin, Super User, Veterinarian, Vet Tech | Update a service item       |
+| DELETE | /:id            | Admin, Super User                         | Delete a service item       |
+| GET    | /visit/:visitId | Admin, Super User, Veterinarian, Vet Tech | List service items by visit |
+
+---
+
+### Documents — `/api/v1/documents`
+
+| Method | Path                | Auth                                                    | Description               |
+| ------ | ------------------- | ------------------------------------------------------- | ------------------------- |
+| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Upload a document         |
+| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech               | List all documents        |
+| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get document by ID        |
+| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech               | Update document metadata  |
+| DELETE | /:id                | Admin, Super User                                       | Delete a document         |
+| GET    | /patient/:patientId | Private                                                 | List documents by patient |
+| GET    | /client/:clientId   | Private                                                 | List documents by client  |
+
+---
+
+### Reporting — `/api/v1/reports`
+
+| Method | Path               | Auth                                      | Description                                                                  |
+| ------ | ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| GET    | /appointments      | Admin, Super User, Veterinarian           | Appointment counts by status, type, provider, and location over a date range |
+| GET    | /vaccinations-due  | Admin, Super User, Veterinarian, Vet Tech | Patients with vaccinations due or overdue                                    |
+| GET    | /patient-activity  | Admin, Super User, Veterinarian           | Patient visit frequency and last visit date                                  |
+| GET    | /services-rendered | Admin, Super User                         | Service items rendered by type over a date range                             |
+| GET    | /top-diagnoses     | Admin, Super User, Veterinarian           | Most frequent diagnoses over a date range                                    |
+| GET    | /audit-log         | Admin                                     | Full audit log across all resources                                          |
+
+---
+
+### Pet Owner Portal — `/api/v1/portal`
+
+| Method | Path                        | Auth      | Description                                        |
+| ------ | --------------------------- | --------- | -------------------------------------------------- |
+| GET    | /patients                   | Pet Owner | List own pets                                      |
+| GET    | /patients/:id               | Pet Owner | Get own pet profile and health summary             |
+| GET    | /patients/:id/appointments  | Pet Owner | List upcoming and past appointments for a pet      |
+| GET    | /patients/:id/vaccinations  | Pet Owner | List vaccination records and due dates for a pet   |
+| GET    | /patients/:id/visits        | Pet Owner | List visit summaries for a pet (no raw SOAP notes) |
+| GET    | /patients/:id/prescriptions | Pet Owner | List active prescriptions for a pet                |
+
+> Portal routes enforce that the authenticated pet owner's `User._id` matches the
+> `Client.portal_user_id` of the patient's client. Requests for other clients' pets
+> return HTTP 403. No clinical write operations are available via the portal.
+
+---
+
+## 7. Practice Admin Interface
+
+The admin interface is a React single-page application served at the application root
+and protected by authentication. It uses Bootstrap 5 for layout and components. Access
+to pages and actions is gated by the authenticated user's role.
+
+### Pages and Flows
+
+#### Authentication
+
+- Login page — email and password form; redirects to dashboard on success; displays
+  inline validation errors
+- Logout — clears JWT cookie and redirects to login
+
+#### Dashboard
+
+- Summary cards: total active patients, today's appointments, vaccinations due in
+  the next 30 days, open visits
+- Quick links to today's appointment schedule and patient search
+- Location filter (accessible to admin and super user)
+
+#### User Management (Admin only)
+
+- Paginated list of users showing name, email, role, status, last updated
+- Create user form (email, password, role) — Person profile form follows immediately
+  on creation
+- Edit user: role, active status
+- Activate / deactivate toggle
+
+> User accounts are never permanently deleted. Deactivation is the only removal
+> mechanism, preserving historical audit trail integrity.
+
+#### My Profile
+
+- View and edit own Person profile (name, suffix)
+- Accessible to all authenticated staff roles
+
+#### Locations (Admin only)
+
+- List of practice locations with name, address, status, last updated
+- Create / edit location form with inline validation
+- Activate / deactivate toggle
+
+#### Clients
+
+- Paginated, searchable list with name, email, phone, active status, last updated
+- Create / edit form with inline validation
+- View client pets linked to the client record
+- Activate / deactivate toggle
+- Invite client to pet owner portal (sends invite link to client email)
+
+#### Patients
+
+- Paginated, searchable list with patient name, species, breed, client name, location,
+  active status
+- Create / edit form with inline validation (linked to a client at creation)
+- Patient detail view showing linked client, primary location, and quick-links to
+  all clinical records
+- Mark patient as deceased (requires confirmation)
+- Full clinical timeline view: visits, vaccinations, prescriptions, diagnoses, lab
+  results, documents in reverse chronological order
+
+#### Appointments
+
+- Calendar view (day, week, month) and list view, filterable by location, provider,
+  status, and appointment type
+- Create / edit form: patient, client, provider, location, date/time, duration, type,
+  reason
+- Status update workflow: scheduled → confirmed → checked-in → in-progress → completed
+  (or cancelled / no-show)
+- Link appointment to a new visit record directly from the appointment detail view
+
+#### Visit Records
+
+- List view filterable by date range, location, provider, and patient
+- Create / edit form with vitals fields and SOAP note sections (subjective, objective,
+  assessment, plan) and additional notes
+- Add vaccinations, prescriptions, diagnoses, lab results, and service items from
+  within the visit record form
+- Mark visit as complete (requires confirmation)
+
+#### Vaccinations
+
+- List view filterable by patient, date range, vaccine name, and due status
+- Create / edit form with fields for vaccine name, manufacturer, lot number, dates,
+  and administered-by
+- Overdue indicator for vaccinations where `due_date` is in the past and no newer
+  record exists for the same vaccine type
+
+#### Prescriptions
+
+- List view filterable by patient, status, and prescribing provider
+- Create / edit form (Veterinarian, Admin, Super User only)
+- Status workflow: active → completed / discontinued
+- Display active prescriptions prominently on the patient detail view
+
+#### Diagnoses
+
+- Accessible from within the visit record form and the patient detail view
+- Create / edit form with description, optional code, status, and notes
+- Status workflow: working → confirmed → resolved
+
+#### Lab Results
+
+- List view filterable by patient, test name, status, and date range
+- Create / edit form with test name, result value, units, reference range, status,
+  and dates
+- Status workflow: pending → final → corrected
+
+#### Service Items
+
+- Accessible from within the visit record form and the patient detail view
+- Create / edit form with service name, quantity, and optional unit price
+- List view shows services by visit with totals for informational display only
+
+#### Documents
+
+- List view filterable by patient, client, category, and upload date
+- File upload form (PDF, JPG, PNG — max 20 MB) with category selection and notes
+- Inline document viewer for supported types (PDF, images)
+- Delete with confirmation (Admin and Super User only)
+
+#### Reporting
+
+- Described in [Section 9](#9-reporting)
+
+#### Practice Settings (Admin only)
+
+- Instance display name shown in admin nav and portal header
+- Logo upload for portal branding
+
+### General Admin UX Requirements
+
+- All forms display inline field-level validation messages
+- All destructive actions (delete, deactivate, mark deceased) require a confirmation
+  dialog
+- Forms display a "last updated by [name] on [date]" audit note where applicable
+- All list views support text search and are paginated (default 25 per page)
+- All tables are sortable by primary columns
+- The interface must be fully responsive and usable on tablet and desktop
+
+---
+
+## 8. Pet Owner Portal
+
+The pet owner portal is an authenticated section of the React application accessible
+to clients who have been invited and have created a portal account. It is served at a
+dedicated route (e.g., `/portal`) and is separate from the practice admin interface.
+
+A portal account is linked to a `Client` record via `Client.portal_user_id`. The pet
+owner can only view records belonging to patients whose `client_id` matches their
+linked client.
+
+### Portal Registration Flow
+
+1. Practice staff clicks "Invite to Portal" on a client record.
+2. The system sends an email to the client's recorded address with a time-limited
+   registration link (token-based, single use).
+3. The client follows the link, sets a password, and a `User` account is created with
+   role `pet owner`.
+4. The `Client.portal_user_id` is populated with the new `User._id`.
+5. The client is redirected to the portal dashboard.
+
+### Portal Pages
+
+#### My Pets
+
+- List of all active patients linked to the authenticated client
+- Each pet card shows name, species, breed, age, and a photo placeholder
+- Links to individual pet health summaries
+
+#### Pet Health Summary
+
+- Patient profile: name, species, breed, sex, date of birth or approximate age, color
+- Most recent weight and vital signs from the latest completed visit
+- Quick stats: last visit date, active prescription count, next vaccination due
+
+#### Appointment History
+
+- Upcoming appointments: date, time, location, provider, appointment type
+- Past appointments: date, type, location (last 12 months)
+- No ability to request or modify appointments (out of scope for initial release)
+
+#### Vaccination History
+
+- Full list of vaccinations in reverse chronological order
+- Each row shows vaccine name, date administered, administered by, and next due date
+- Overdue vaccinations are highlighted
+
+#### Visit Summaries
+
+- List of completed visits in reverse chronological order
+- Each visit summary shows the date, attending veterinarian, chief complaint, and
+  assessment (SOAP assessment field only — no raw subjective, objective, or plan text
+  is provided to the portal)
+- Linked diagnoses are shown as a list on each visit summary
+
+#### Active Prescriptions
+
+- List of prescriptions with status `active`
+- Each row shows medication name, dosage, frequency, route, start date, and prescribing
+  veterinarian
+- No ability to request refills (out of scope for initial release)
+
+### General Portal UX Requirements
+
+- The portal must be clearly visually distinct from the practice admin interface
+- The practice name and logo (from Practice Settings) are displayed in the portal header
+- All portal data is read-only; no create/edit/delete actions are available
+- The portal must be fully responsive and usable on mobile (≥320px) and desktop
+
+---
+
+## 9. Reporting
+
+Reporting is available to Veterinarian, Super User, and Admin roles. Reports are
+rendered within the admin interface and draw from live MongoDB queries.
+
+### Appointment Reports
+
+| Report                   | Description                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Appointments by Status   | Count of appointments by status (scheduled, confirmed, completed, cancelled, no-show) over a configurable date range |
+| Appointments by Type     | Count of appointments by type (wellness, sick, surgery, etc.)                                                        |
+| Appointments by Provider | Appointment volume by attending provider                                                                             |
+| Appointments by Location | Appointment volume by practice location                                                                              |
+
+### Clinical Reports
+
+| Report                     | Description                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Vaccinations Due / Overdue | List of patients with vaccinations due in the next 90 days or past due, grouped by vaccine name |
+| Patient Activity           | Patients seen over a date range, with last visit date and visit frequency                       |
+| Top Diagnoses              | Most frequently recorded diagnoses over a date range                                            |
+| Services Rendered          | Service items recorded by name and quantity over a date range (no monetary totals)              |
+
+### Audit Log Report (Admin only)
+
+A searchable, paginated view of the `AuditLog` collection available exclusively to
+admin users. Supports filtering by:
+
+- Resource type (e.g., Patient, Visit, Prescription)
+- Specific resource ID (to see the full change history of one record)
+- User (to see all changes made by a specific staff member)
+- Action (create, update, delete)
+- Date range
+
+Each row displays the resource type, resource ID, action, changed by (person display
+name), changed at, and an expandable detail view showing the field-level diff
+(old value → new value).
+
+### Reporting Requirements
+
+- All reports support date range filtering (default: last 30 days)
+- Reports are rendered client-side using data returned from the `/api/v1/reports`
+  endpoints
+- No third-party analytics SDKs or external data transmission
+- ServiceItem data is informational only — no revenue or billing totals are computed
+
+---
+
+## 10. Authentication and Authorization
+
+### Overview
+
+- Passwords are hashed with `bcryptjs` (10 rounds)
+- JWT is signed with `JWT_SECRET`, expires in 30 days, and is delivered as an
+  `httpOnly`, `SameSite=strict` cookie
+- `passport-jwt` extracts the token from the `Authorization: Bearer` header
+- The `protect` middleware verifies the JWT and populates `req.user`
+
+### Role Enforcement Middleware
+
+A `requireRole(...roles)` middleware factory checks `req.user.user_role` against an
+allowed list and returns HTTP 403 if the role is insufficient. This middleware is
+applied per-route in addition to `protect`.
+
+```js
+router.post(
+  "/",
+  protect,
+  requireRole("admin", "super user", "veterinarian"),
+  createPrescription,
+);
+```
+
+### Cookie-Based and Header-Based Token Support
+
+The JWT is delivered as an `httpOnly` cookie. Both cookie extraction and
+`Authorization: Bearer` header extraction are supported so that both the browser-based
+admin interface and any external API consumers work correctly.
+
+### Logout
+
+`POST /api/v1/users/logout` clears the `jwt` cookie.
+
+### Pet Owner Portal Authorization
+
+In addition to JWT authentication, portal routes enforce a resource ownership check:
+the authenticated `User._id` must match `Client.portal_user_id` of the requested
+patient's client. Requests for other clients' records return HTTP 403 regardless of
+authentication status.
+
+### Password Policy
+
+Passwords must be at least 12 characters and contain at least one uppercase letter,
+one lowercase letter, one number, and one special character. This is enforced on
+registration and any password change.
+
+---
+
+## 11. Accessibility — WCAG 2.1 AA
+
+Both the practice admin interface and the pet owner portal must conform to WCAG 2.1
+Level AA. The following requirements apply throughout.
+
+### Perceivable
+
+- All non-text content has a text alternative (`alt` attributes on images,
+  `aria-label` on icon-only buttons)
+- Color is never the sole means of conveying information (e.g., overdue vaccination
+  indicators include both color and text/icon)
+- Text contrast ratio meets a minimum of 4.5:1 for normal text and 3:1 for large text
+- All form inputs have visible, persistent labels (not placeholder-only)
+
+### Operable
+
+- All functionality is operable via keyboard alone
+- Focus order follows a logical reading sequence
+- Focus is always visible with a high-contrast focus ring
+- No content flashes more than 3 times per second
+- Skip navigation links are provided in the admin layout
+- All modal dialogs trap focus correctly and return focus on close
+
+### Understandable
+
+- Form validation errors identify the specific field and describe the error in plain
+  language
+- All error messages are associated with their field via `aria-describedby`
+- Language is declared on the `<html>` element (`lang="en"` by default)
+- Confirmation dialogs clearly state the action and its consequence
+
+### Robust
+
+- Semantic HTML elements are used throughout (`<button>`, `<nav>`, `<main>`,
+  `<header>`, `<section>`)
+- ARIA roles and attributes are used only where native HTML semantics are insufficient
+- All interactive components (modals, dropdowns, accordions) implement the correct
+  ARIA patterns
+- The application is tested with at least one screen reader (NVDA on Windows or
+  VoiceOver on macOS) as part of pre-release validation
+
+---
+
+## 12. UI Framework — Bootstrap 5
+
+### Usage
+
+The practice admin interface and pet owner portal are built with Bootstrap 5
+(no jQuery dependency). Bootstrap is included as an npm package (`bootstrap`) and
+its SCSS is imported into the project build to allow theme customization.
+
+### Customization
+
+A Bootstrap theme file (`src/styles/_theme.scss`) overrides Bootstrap's CSS custom
+properties to match the practice's branding. At minimum, the following are
+configurable via Practice Settings and injected as CSS variables at runtime:
+
+- `--bs-primary` — primary action color
+- `--bs-body-font-family` — base font family
+
+### Component Usage Guidelines
+
+| Component Type             | Bootstrap Element                                             |
+| -------------------------- | ------------------------------------------------------------- |
+| Page layout                | Container, Row, Col grid                                      |
+| Navigation                 | Navbar, Offcanvas sidebar                                     |
+| Forms                      | Form controls with `.form-label`, `.invalid-feedback`         |
+| Confirmation dialogs       | Modal                                                         |
+| Status badges              | Badge (appointment status, visit status, prescription status) |
+| Alerts and inline feedback | Alert with `role="alert"`                                     |
+| Patient timeline           | List group                                                    |
+| Tables (admin lists)       | Table with `.table-responsive` wrapper                        |
+| Loading states             | Spinner with `aria-label`                                     |
+| Calendar view              | Custom implementation (no Bootstrap dependency)               |
+| Vital signs display        | Card with structured definition list                          |
+
+### Responsive Breakpoints
+
+The practice admin interface targets tablet (≥768px) and desktop (≥1200px) as
+primary viewports. The pet owner portal targets all viewports from mobile (≥320px)
+upward.
+
+---
+
+## 13. Testing Strategy
+
+### Backend — Jest + Supertest
+
+The backend uses Jest with Supertest for integration testing and `mongodb-memory-server`
+for an in-memory MongoDB instance. Tests are located in `backend/tests/` and run with
+`npm test`.
+
+#### Test Organization
+
+Each API resource has a dedicated test file:
+
+```text
+backend/tests/
+  users.test.js
+  persons.test.js
+  locations.test.js
+  clients.test.js
+  patients.test.js
+  appointments.test.js
+  visits.test.js
+  vaccinations.test.js
+  prescriptions.test.js
+  diagnoses.test.js
+  lab-results.test.js
+  services.test.js
+  documents.test.js
+  reports.test.js
+  portal.test.js
+```
+
+#### Coverage Requirements
+
+Each test file must cover:
+
+- Happy path — successful creation, retrieval, update
+- Validation errors — missing required fields, invalid formats, duplicate constraints
+- Authentication — protected routes return 401 without a valid token
+- Authorization — role-restricted routes return 403 for insufficient roles
+- Not found — requests for non-existent resources return 404
+- Ownership checks — portal routes return 403 when a pet owner requests another
+  client's patient records
+- Business rules — e.g., a completed visit cannot be re-opened; a prescription can
+  only be created by an authorized role
+
+#### Test Setup Conventions
+
+- `setEnv.js` — sets `JWT_SECRET`, `NODE_ENV=test`, `PORT` before any module is loaded
+- `setup.js` — starts `MongoMemoryServer` before all tests, clears all collections
+  between each test, disconnects after all tests
+- Helper functions within each test file create and authenticate users of the
+  appropriate roles as needed
+
+---
+
+### Frontend — Vitest + React Testing Library
+
+The frontend uses Vitest and React Testing Library for unit and integration tests.
+
+#### Frontend Coverage Requirements
+
+- All form components — validation behavior, submission, and error display
+- Role-based rendering — components that conditionally render based on user role
+- Patient timeline — correct ordering and display of clinical events
+- Portal ownership — portal views render only the authenticated client's pets
+- Accessibility — `axe-core` via `vitest-axe` on all page-level components to catch
+  WCAG violations automatically
+
+### End-to-End
+
+Playwright is used for critical end-to-end flows:
+
+- Admin login, create client, create patient, create appointment, check in, complete
+  visit with SOAP notes and a vaccination record
+- Portal registration flow: staff sends invite, client registers, client views pet
+  health summary
+- Role enforcement: confirm a receptionist cannot access visit records or reports
+
+### CI
+
+All tests must pass before any merge to `main`. The test command in `package.json`
+is `npm test` in both `backend/` and `frontend/`.
+
+---
+
+## 14. Deployment
+
+### Docker Compose (Self-Hosted)
+
+The repository contains a `docker-compose.yaml` for development and a
+`docker-compose.prod.yaml` for production. Each defines four services:
+
+| Service  | Description                     | Dev Port |
+| -------- | ------------------------------- | -------- |
+| backend  | Node.js/Express API             | 3001     |
+| frontend | React app (served via Nginx)    | 3000     |
+| mongodb  | MongoDB                         | 27017    |
+| caddy    | Reverse proxy (production only) | 80, 443  |
+
+A single `make up` starts the full development stack. A seed script
+(`backend/scripts/seed.js`) can be run after first start to populate demo data
+including sample clients, patients, and appointments.
+
+> **Security warning:** The seed script creates demo accounts
+> (`superuser@example.com`, `member@example.com`) that must be removed before
+> production use. Never run the seed script against a production database.
+
+### Production
+
+In production, Caddy handles HTTPS via automatic Let's Encrypt certificate renewal
+and routes traffic:
+
+- `/api/*` → Backend (3001)
+- All other paths → Frontend (3000)
+
+MongoDB and the backend are not exposed on public ports in production — all traffic
+flows through Caddy.
+
+### Environment Variables
+
+Documented in `.env.sample` at the repository root. Required variables:
+
+| Variable           | Description                                    |
+| ------------------ | ---------------------------------------------- |
+| `MONGO_HOST`       | MongoDB hostname                               |
+| `MONGO_USERNAME`   | MongoDB username                               |
+| `MONGO_PASSWORD`   | MongoDB password                               |
+| `MONGO_DATABASE`   | MongoDB database name                          |
+| `JWT_SECRET`       | Secret for JWT signing (minimum 32 characters) |
+| `NODE_ENV`         | `development` \| `production`                  |
+| `FRONTEND_URL`     | Allowed CORS origin for the frontend           |
+| `PORT`             | API server port (default 3001)                 |
+| `LOG_LEVEL`        | Winston log level (default `info`)             |
+| `ADMIN_EMAIL`      | Email for the seeded admin account             |
+| `ADMIN_PASSWORD`   | Password for the seeded admin account          |
+| `ADMIN_FIRST_NAME` | First name for the seeded admin person profile |
+| `ADMIN_LAST_NAME`  | Last name for the seeded admin person profile  |
+| `DOMAIN`           | Production domain name (used by Caddy)         |
+| `CADDY_TLS_EMAIL`  | Email address for Let's Encrypt (production)   |
+
+### Health Check Endpoint
+
+`GET /health` returns `{ "status": "ok" }` and HTTP 200. Used by Docker health
+checks and uptime monitoring.
+
+### Observability
+
+- Structured JSON logging via Winston — log level configurable via `LOG_LEVEL` env var
+- Unhandled errors are logged with stack trace in development; stack is omitted in
+  production (`NODE_ENV=production`)
+- Morgan HTTP request logging is included in development
+
+---
+
+## 15. Open Source and Licensing
+
+- License: AGPL-3.0-only
+- Any deployment of OpenVetra (including managed hosting) that modifies the source
+  code must make those modifications available under the same license
+- The repository includes `LICENSE`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`,
+  and `CODE_OF_CONDUCT.md`
+- `CONTRIBUTING.md` documents the development workflow, test requirements, and the
+  process for proposing that custom work be generalized and merged into the core project
+- `SECURITY.md` documents the vulnerability reporting process and responsible disclosure
+  expectations
+- A `CODE_OF_CONDUCT.md` is included following the Contributor Covenant 2.0 to set
+  community expectations
+
+---
+
+## 16. Out of Scope / Future Phases
+
+The following items are explicitly out of scope for the initial release and are noted
+for future consideration:
+
+| Feature                                 | Notes                                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Payment processing and invoicing        | No payment transactions are processed; ServiceItem tracks services rendered for informational purposes only    |
+| Insurance and claim submission          | Out of scope for initial release                                                                               |
+| Telemedicine / video consultation       | Potential Phase 2                                                                                              |
+| Native mobile applications              | Portal and admin interface are mobile-responsive; native apps are a separate workstream                        |
+| DICOM medical imaging                   | Imaging files can be uploaded as Documents; a dedicated DICOM viewer is a future phase                         |
+| Laboratory system integrations          | Lab results are entered manually; direct HL7 or lab API integration is a future phase                          |
+| Prescription e-prescribing              | Prescriptions are recorded in the system; e-prescribing transmission is out of scope                           |
+| Controlled substance DEA reporting      | Out of scope                                                                                                   |
+| SSO / SAML / OAuth login                | Admin and portal login uses email/password + JWT for initial release                                           |
+| Multi-language / i18n support           | English only for initial release                                                                               |
+| Appointment booking for pet owners      | Portal is read-only for initial release; self-service appointment requests are a Phase 2 candidate             |
+| Prescription refill requests via portal | Read-only portal for initial release                                                                           |
+| Automated vaccination reminder emails   | Vaccination due dates are surfaced in the portal and via reports; automated email reminders are a future phase |
+| Multi-tenant / SaaS architecture        | Architecture is intentionally single-instance                                                                  |
+| Webhook or API push integrations        | Future capability for third-party system integrations                                                          |
