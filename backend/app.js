@@ -8,6 +8,7 @@ import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import logger from "./utils/logger.js";
 import userRoutes from "./routes/userRoutes.js";
 import personRoutes from "./routes/personRoutes.js";
+import locationRoutes from "./routes/locationRoutes.js";
 
 const app = express();
 
@@ -70,6 +71,9 @@ app.use("/api/v1/users", userRoutes);
 
 // Routes - Persons
 app.use("/api/v1/persons", personRoutes);
+
+// Routes - Locations
+app.use("/api/v1/locations", locationRoutes);
 
 // Error handling
 app.use(notFound);
