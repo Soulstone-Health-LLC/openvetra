@@ -454,21 +454,22 @@ Represents a medication prescribed to a patient during or following a visit.
 
 Represents a clinical diagnosis recorded during a visit.
 
-| Field        | Type     | Notes                                                           |
-| ------------ | -------- | --------------------------------------------------------------- |
-| patient_id   | ObjectId | Ref: Patient, required                                          |
-| visit_id     | ObjectId | Ref: Visit, optional                                            |
-| description  | String   | Required — plain-language diagnosis description                 |
-| code         | String   | Optional — ICD-10 or VeNom code if applicable                   |
-| status       | String   | Enum: `working` \| `confirmed` \| `resolved`, default `working` |
-| diagnosed_at | Date     | Required                                                        |
-| resolved_at  | Date     | Optional — set when status changes to `resolved`                |
-| diagnosed_by | ObjectId | Ref: User                                                       |
-| notes        | String   | Optional                                                        |
-| created_by   | ObjectId | Ref: User                                                       |
-| updated_by   | ObjectId | Ref: User                                                       |
-| createdAt    | Date     | Auto (timestamps)                                               |
-| updatedAt    | Date     | Auto (timestamps)                                               |
+| Field        | Type     | Notes                                                                         |
+| ------------ | -------- | ----------------------------------------------------------------------------- |
+| patient_id   | ObjectId | Ref: Patient, required                                                        |
+| visit_id     | ObjectId | Ref: Visit, optional                                                          |
+| description  | String   | Required — plain-language diagnosis description                               |
+| code         | String   | Optional — ICD-10 or VeNom code if applicable                                 |
+| nature       | String   | Enum: `acute` \| `chronic` \| `self-limiting`, optional                       |
+| status       | String   | Enum: `working` \| `confirmed` \| `resolved` \| `in error`, default `working` |
+| diagnosed_at | Date     | Required                                                                      |
+| resolved_at  | Date     | Optional — set when status changes to `resolved`                              |
+| diagnosed_by | ObjectId | Ref: User                                                                     |
+| notes        | String   | Optional                                                                      |
+| created_by   | ObjectId | Ref: User                                                                     |
+| updated_by   | ObjectId | Ref: User                                                                     |
+| createdAt    | Date     | Auto (timestamps)                                                             |
+| updatedAt    | Date     | Auto (timestamps)                                                             |
 
 ---
 
@@ -994,7 +995,7 @@ to pages and actions is gated by the authenticated user's role.
 
 - Accessible from within the visit record form and the patient detail view
 - Create / edit form with description, optional code, status, and notes
-- Status workflow: working → confirmed → resolved
+- Status workflow: working → confirmed → resolved; `in error` available at any stage to mark an erroneously recorded diagnosis
 
 #### Lab Results
 
