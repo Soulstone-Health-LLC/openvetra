@@ -427,26 +427,26 @@ Represents a single vaccine administered to a patient.
 
 Represents a medication prescribed to a patient during or following a visit.
 
-| Field           | Type     | Notes                                                                          |
-| --------------- | -------- | ------------------------------------------------------------------------------ |
-| patient_id      | ObjectId | Ref: Patient, required                                                         |
-| visit_id        | ObjectId | Ref: Visit, optional                                                           |
-| location_id     | ObjectId | Ref: Location, required                                                        |
-| medication_name | String   | Required, max 200                                                              |
-| dosage          | String   | Required — e.g., "10 mg/kg"                                                    |
-| frequency       | String   | Required — e.g., "twice daily"                                                 |
-| route           | String   | Enum: `oral` \| `topical` \| `injectable` \| `ophthalmic` \| `otic` \| `other` |
-| quantity        | String   | Required — e.g., "30 tablets"                                                  |
-| refills         | Number   | Default 0                                                                      |
-| start_date      | Date     | Required                                                                       |
-| end_date        | Date     | Optional                                                                       |
-| prescribed_by   | ObjectId | Ref: User — must hold role `veterinarian`, `super user`, or `admin`            |
-| notes           | String   | Optional — instructions or clinical rationale                                  |
-| status          | String   | Enum: `active` \| `completed` \| `discontinued`, default `active`              |
-| created_by      | ObjectId | Ref: User                                                                      |
-| updated_by      | ObjectId | Ref: User                                                                      |
-| createdAt       | Date     | Auto (timestamps)                                                              |
-| updatedAt       | Date     | Auto (timestamps)                                                              |
+| Field           | Type     | Notes                                                                           |
+| --------------- | -------- | ------------------------------------------------------------------------------- |
+| patient_id      | ObjectId | Ref: Patient, required                                                          |
+| visit_id        | ObjectId | Ref: Visit, optional                                                            |
+| location_id     | ObjectId | Ref: Location, required                                                         |
+| medication_name | String   | Required, max 200                                                               |
+| dosage          | String   | Required — e.g., "10 mg/kg"                                                     |
+| frequency       | String   | Required — e.g., "twice daily"                                                  |
+| route           | String   | Enum: `oral` \| `topical` \| `injectable` \| `ophthalmic` \| `otic` \| `other`  |
+| quantity        | String   | Required — e.g., "30 tablets"                                                   |
+| refills         | Number   | Default 0                                                                       |
+| start_date      | Date     | Required                                                                        |
+| end_date        | Date     | Optional                                                                        |
+| prescribed_by   | ObjectId | Ref: User — must hold role `veterinarian`, `super user`, or `admin`             |
+| notes           | String   | Optional — instructions or clinical rationale                                   |
+| status          | String   | Enum: `active` \| `completed` \| `discontinued` \| `in error`, default `active` |
+| created_by      | ObjectId | Ref: User                                                                       |
+| updated_by      | ObjectId | Ref: User                                                                       |
+| createdAt       | Date     | Auto (timestamps)                                                               |
+| updatedAt       | Date     | Auto (timestamps)                                                               |
 
 ---
 
@@ -988,7 +988,7 @@ to pages and actions is gated by the authenticated user's role.
 
 - List view filterable by patient, status, and prescribing provider
 - Create / edit form (Veterinarian, Admin, Super User only)
-- Status workflow: active → completed / discontinued
+- Status workflow: active → completed / discontinued; `in error` available at any stage to flag an erroneously recorded prescription
 - Display active prescriptions prominently on the patient detail view
 
 #### Diagnoses

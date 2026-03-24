@@ -74,7 +74,7 @@ const prescriptionSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ["active", "completed", "discontinued"],
+        values: ["active", "completed", "discontinued", "in error"],
         message: "Invalid status",
       },
       default: "active",

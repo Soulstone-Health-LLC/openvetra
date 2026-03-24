@@ -579,7 +579,7 @@ describe("PUT /api/v1/prescriptions/:id/status", () => {
   });
 
   it("accepts all valid status values", async () => {
-    const statuses = ["completed", "discontinued", "active"];
+    const statuses = ["completed", "discontinued", "active", "in error"];
 
     for (const status of statuses) {
       const res = await request(app)
