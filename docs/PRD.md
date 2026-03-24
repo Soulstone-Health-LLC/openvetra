@@ -192,8 +192,8 @@ A client of the veterinary practice who has registered for the pet owner portal.
 │  /api/v1/visits       /api/v1/vaccinations                   │
 │  /api/v1/prescriptions /api/v1/diagnoses                     │
 │  /api/v1/lab-results  /api/v1/services                       │
-│  /api/v1/documents    /api/v1/reports                        │
-│  /api/v1/portal                                              │
+│  /api/v1/codes        /api/v1/documents                      │
+│  /api/v1/reports      /api/v1/portal                         │
 └───────────────────────────┬─────────────────────────────────┘
                             │ Mongoose ODM
                             ▼
@@ -519,6 +519,32 @@ reporting and audit purposes.
 
 ---
 
+### CodeCatalog
+
+A practice-managed lookup table of reusable clinical and administrative codes. Entries
+can be used to pre-populate fields such as `Diagnosis.code`, `ServiceItem.service_name`,
+`VaccinationRecord.vaccine_name`, and `LabResult.test_name` — reducing manual typing
+and improving consistency across encounter documentation. Codes may follow standard
+systems (ICD-10, VeNom, CPT, AVMA) or be practice-defined internal codes.
+
+| Field       | Type     | Notes                                                                                |
+| ----------- | -------- | ------------------------------------------------------------------------------------ |
+| code_type   | String   | Required — enum: `diagnosis` \| `service` \| `vaccine` \| `lab-test` \| `medication` |
+| code        | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332" |
+| system      | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                |
+| description | String   | Required, max 500 — human-readable name or description                               |
+| is_active   | Boolean  | Default true — inactive entries are hidden from lookup dropdowns but not deleted     |
+| created_by  | ObjectId | Ref: User                                                                            |
+| updated_by  | ObjectId | Ref: User                                                                            |
+| createdAt   | Date     | Auto (timestamps)                                                                    |
+| updatedAt   | Date     | Auto (timestamps)                                                                    |
+
+> The combination of `code + code_type + system` must be unique to prevent duplicate
+> entries for the same code within the same coding system. Codes can be bulk-imported
+> by an admin via CSV (future enhancement).
+
+---
+
 ### Document
 
 Represents an uploaded file attached to a patient or client record (e.g., referral
@@ -604,6 +630,7 @@ The plugin is applied to the following schemas:
 - `Diagnosis`
 - `LabResult`
 - `ServiceItem`
+- `CodeCatalog`
 
 Applying it to a schema requires a single line:
 
@@ -798,6 +825,28 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 | PUT    | /:id            | Admin, Super User, Veterinarian, Vet Tech | Update a service item       |
 | DELETE | /:id            | Admin, Super User                         | Delete a service item       |
 | GET    | /visit/:visitId | Admin, Super User, Veterinarian, Vet Tech | List service items by visit |
+
+---
+
+### Code Catalog — `/api/v1/codes`
+
+A lookup resource for clinical and administrative codes. Clinical staff use `GET /`
+with query parameters to search for codes when documenting encounters. Admins and
+super users manage the catalog content.
+
+**Query parameters for `GET /`:** `code_type` (filter by type), `system` (filter by
+coding system), `q` (keyword search across `code` and `description`),
+`is_active` (default `true`).
+
+| Method | Path            | Auth                                                    | Description                        |
+| ------ | --------------- | ------------------------------------------------------- | ---------------------------------- |
+| POST   | /               | Admin, Super User                                       | Create a code catalog entry        |
+| GET    | /               | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List / search code catalog entries |
+| GET    | /:id            | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get a code catalog entry by ID     |
+| PUT    | /:id            | Admin, Super User                                       | Update a code catalog entry        |
+| PUT    | /:id/activate   | Admin                                                   | Activate a code catalog entry      |
+| PUT    | /:id/deactivate | Admin                                                   | Deactivate a code catalog entry    |
+| DELETE | /:id            | Admin                                                   | Delete a code catalog entry        |
 
 ---
 
