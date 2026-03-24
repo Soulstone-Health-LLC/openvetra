@@ -52,3 +52,42 @@ export const uploadDocument = (req, res, next) => {
     next(err);
   });
 };
+
+// ─── LOGO UPLOAD ──────────────────────────────────────────────────────────────
+// Storage directory for practice logos: backend/uploads/logos/
+const LOGO_DIR = path.join(__dirname, "..", "uploads", "logos");
+fs.mkdirSync(LOGO_DIR, { recursive: true });
+
+const LOGO_MIME_TYPES = ["image/jpeg", "image/png"];
+
+const logoStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, LOGO_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    cb(null, `${unique}${ext}`);
+  },
+});
+
+const logoFileFilter = (_req, file, cb) => {
+  if (LOGO_MIME_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error("Only JPEG and PNG files are allowed for logos"), false);
+  }
+};
+
+// Single logo, 5 MB limit, field name "file".
+const _multerLogo = multer({
+  storage: logoStorage,
+  fileFilter: logoFileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("file");
+
+export const uploadLogo = (req, res, next) => {
+  _multerLogo(req, res, (err) => {
+    if (!err) return next();
+    res.status(400);
+    next(err);
+  });
+};

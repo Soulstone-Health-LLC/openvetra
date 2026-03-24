@@ -30,6 +30,7 @@ import documentRoutes from "./routes/documentRoutes.js";
 import invoiceRoutes from "./routes/invoiceRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import portalRoutes from "./routes/portalRoutes.js";
+import practiceSettingsRoutes from "./routes/practiceSettingsRoutes.js";
 
 const app = express();
 
@@ -146,6 +147,9 @@ app.use("/api/v1/reports", reportRoutes);
 
 // Routes - Pet Owner Portal
 app.use("/api/v1/portal", portalRoutes);
+
+// Routes - Practice Settings
+app.use("/api/v1/practice-settings", practiceSettingsRoutes);
 
 // Error handling
 app.use(notFound);
