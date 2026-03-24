@@ -6,11 +6,14 @@ import generateToken from "../utils/generateToken.js";
 const BCRYPT_ROUNDS = 10;
 
 // ─── REGISTER USER ────────────────────────────────────────────────────────────
-// @desc    Register a new user
+// @desc    Self-registration for pet owners via the portal
 // @route   POST /api/v1/users/register
 // @access  Public
+// NOTE:    user_role and is_active are not accepted from the request body.
+//          All self-registered accounts are created as "pet owner" and active.
+//          Staff accounts must be created by an admin via POST /api/v1/users/.
 const registerUser = asyncHandler(async (req, res) => {
-  const { email, password, is_active, user_role } = req.body;
+  const { email, password } = req.body;
 
   // Check if password input is present
   if (!password) {
@@ -28,12 +31,12 @@ const registerUser = asyncHandler(async (req, res) => {
   // Hash the password with a unique salt per user
   const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-  // Create new user
+  // Create new user — role and active status are not caller-controlled
   const user = await User.create({
     email,
     password_hash: hashedPassword,
-    is_active: is_active !== undefined ? is_active : true,
-    user_role: user_role || "user",
+    is_active: true,
+    user_role: "pet owner",
   });
 
   if (user) {
@@ -49,6 +52,43 @@ const registerUser = asyncHandler(async (req, res) => {
     res.status(400);
     throw new Error("Invalid user data");
   }
+});
+
+// ─── CREATE USER (ADMIN) ──────────────────────────────────────────────────────
+// @desc    Admin creates a new user account with a specified role
+// @route   POST /api/v1/users/
+// @access  Admin
+const createUser = asyncHandler(async (req, res) => {
+  const { email, password, user_role, is_active } = req.body;
+
+  if (!password) {
+    res.status(400);
+    throw new Error("Password is required");
+  }
+
+  const userExists = await User.findOne({ email });
+  if (userExists) {
+    res.status(400);
+    throw new Error("User already exists");
+  }
+
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+  const user = new User({
+    email,
+    password_hash: hashedPassword,
+    is_active: is_active !== undefined ? is_active : true,
+    user_role: user_role || "pet owner",
+  });
+  user._changedBy = req.user._id;
+  await user.save();
+
+  res.status(201).json({
+    _id: user._id,
+    email: user.email,
+    is_active: user.is_active,
+    user_role: user.user_role,
+  });
 });
 
 // ─── AUTHENTICATE USER ─────────────────────────────────────────────────────
@@ -259,6 +299,7 @@ const changePassword = asyncHandler(async (req, res) => {
 
 export {
   registerUser,
+  createUser,
   authUser,
   logoutUser,
   userProfile,

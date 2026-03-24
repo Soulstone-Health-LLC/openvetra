@@ -1,6 +1,7 @@
 import express from "express";
 import {
   registerUser,
+  createUser,
   authUser,
   logoutUser,
   userProfile,
@@ -31,7 +32,10 @@ router.put("/:id/activate", protect, requireRole("admin"), activateUser);
 router.put("/:id/deactivate", protect, requireRole("admin"), deactivateUser);
 router.put("/:id/password", protect, requireRole("admin"), adminChangePassword);
 
-router.route("/").get(protect, requireRole("admin"), getUsers);
+router
+  .route("/")
+  .get(protect, requireRole("admin"), getUsers)
+  .post(protect, requireRole("admin"), createUser);
 
 router
   .route("/:id")

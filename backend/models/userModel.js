@@ -26,11 +26,18 @@ const userSchema = new mongoose.Schema(
     user_role: {
       type: String,
       enum: {
-        values: ["pet owner", "user", "super user", "admin"],
+        values: [
+          "veterinarian",
+          "vet tech",
+          "receptionist",
+          "super user",
+          "admin",
+          "pet owner",
+        ],
         message:
-          "{VALUE} is not supported; only pet owner, user, super user, or admin are allowed.",
+          "{VALUE} is not supported; only veterinarian, vet tech, receptionist, super user, admin, or pet owner are allowed.",
       },
-      default: "user",
+      default: "pet owner",
     },
   },
   {
