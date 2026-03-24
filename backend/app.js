@@ -10,6 +10,7 @@ import userRoutes from "./routes/userRoutes.js";
 import personRoutes from "./routes/personRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
 import clientRoutes from "./routes/clientRoutes.js";
+import patientRoutes from "./routes/patientRoutes.js";
 
 const app = express();
 
@@ -78,6 +79,9 @@ app.use("/api/v1/locations", locationRoutes);
 
 // Routes - Clients
 app.use("/api/v1/clients", clientRoutes);
+
+// Routes - Patients
+app.use("/api/v1/patients", patientRoutes);
 
 // Error handling
 app.use(notFound);

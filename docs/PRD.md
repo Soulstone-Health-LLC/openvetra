@@ -321,7 +321,8 @@ Represents an animal under the care of the practice.
 | name             | String   | Required, max 50                                                                   |
 | species          | String   | Required, enum: `canine` \| `feline` \| `avian` \| `exotic` \| `equine` \| `other` |
 | breed            | String   | Optional, max 100                                                                  |
-| sex              | String   | Enum: `male` \| `female` \| `male neutered` \| `female spayed` \| `unknown`        |
+| sex              | String   | Enum: `male` \| `female` \| `unknown`                                              |
+| is_altered       | Boolean  | Default false — true if neutered or spayed                                         |
 | date_of_birth    | Date     | Optional                                                                           |
 | approximate_age  | String   | Optional — used when DOB is unknown, e.g., "3 years"                               |
 | color            | String   | Optional, max 100                                                                  |

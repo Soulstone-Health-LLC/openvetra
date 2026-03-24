@@ -1,0 +1,96 @@
+import mongoose from "mongoose";
+import { auditLogPlugin } from "../utils/auditLogPlugin.js";
+
+const patientSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Patient name is required"],
+      trim: true,
+      maxlength: 50,
+    },
+    species: {
+      type: String,
+      required: [true, "Species is required"],
+      enum: {
+        values: ["canine", "feline", "avian", "exotic", "equine", "other"],
+        message: "Invalid species",
+      },
+    },
+    breed: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    sex: {
+      type: String,
+      enum: {
+        values: ["male", "female", "unknown"],
+        message: "Invalid sex",
+      },
+    },
+    is_altered: {
+      type: Boolean,
+      default: false,
+    },
+    date_of_birth: {
+      type: Date,
+    },
+    approximate_age: {
+      type: String,
+      trim: true,
+    },
+    color: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    microchip_number: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
+    client_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Client",
+      required: [true, "Client is required"],
+    },
+    location_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Location",
+    },
+    is_active: {
+      type: Boolean,
+      default: true,
+    },
+    is_deceased: {
+      type: Boolean,
+      default: false,
+    },
+    deceased_date: {
+      type: Date,
+    },
+    notes: {
+      type: String,
+      trim: true,
+    },
+    created_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    updated_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
+
+patientSchema.plugin(auditLogPlugin);
+
+const Patient = mongoose.model("Patient", patientSchema);
+
+export default Patient;
