@@ -1,0 +1,38 @@
+import express from "express";
+import { protect } from "../middleware/authMiddleware.js";
+import { requireRole } from "../middleware/requireRole.js";
+import {
+  createPayment,
+  getPayments,
+  getPaymentById,
+  updatePayment,
+  voidPayment,
+  getPaymentsByClient,
+} from "../controllers/paymentControllers.js";
+
+const router = express.Router();
+
+// Roles
+const billingStaff = requireRole("admin", "super user", "receptionist");
+const managers = requireRole("admin", "super user");
+
+// ── Named sub-routes must come before /:id ──────────────────────────────────
+router.route("/:id/void").put(protect, managers, voidPayment);
+
+router
+  .route("/client/:clientId")
+  .get(protect, billingStaff, getPaymentsByClient);
+
+// ── Collection ───────────────────────────────────────────────────────────────
+router
+  .route("/")
+  .get(protect, billingStaff, getPayments)
+  .post(protect, billingStaff, createPayment);
+
+// ── Single resource ──────────────────────────────────────────────────────────
+router
+  .route("/:id")
+  .get(protect, billingStaff, getPaymentById)
+  .put(protect, managers, updatePayment);
+
+export default router;

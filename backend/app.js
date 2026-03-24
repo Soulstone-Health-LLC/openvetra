@@ -19,6 +19,7 @@ import diagnosisRoutes from "./routes/diagnosisRoutes.js";
 import labResultRoutes from "./routes/labResultRoutes.js";
 import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 const app = express();
 
@@ -114,6 +115,9 @@ app.use("/api/v1/services", serviceItemRoutes);
 
 // Routes - Code Catalog
 app.use("/api/v1/codes", codeCatalogRoutes);
+
+// Routes - Payments
+app.use("/api/v1/payments", paymentRoutes);
 
 // Error handling
 app.use(notFound);
