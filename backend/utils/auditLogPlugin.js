@@ -136,6 +136,35 @@ export function auditLogPlugin(schema) {
   });
 
   // ─────────────────────────────────────────────────────────────────────────
+  // DOCUMENT MIDDLEWARE: deleteOne (covers doc.deleteOne())
+  // ─────────────────────────────────────────────────────────────────────────
+
+  schema.pre("deleteOne", { document: true, query: false }, function () {
+    this._auditDeleteId = this._id;
+    this._auditDeleteChangedBy = this.__changedBy__ ?? null;
+  });
+
+  schema.post("deleteOne", { document: true, query: false }, async function () {
+    if (!this._auditDeleteId) return;
+    try {
+      await AuditLog.create({
+        resource: this.constructor.modelName,
+        resource_id: this._auditDeleteId,
+        action: "delete",
+        changed_by: this._auditDeleteChangedBy,
+        changed_at: new Date(),
+        changes: [],
+      });
+    } catch (err) {
+      logger.error({
+        message: "Failed to write audit log on deleteOne",
+        resource: this.constructor.modelName,
+        error: err.message,
+      });
+    }
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────
   // QUERY MIDDLEWARE: findOneAndDelete (covers findByIdAndDelete)
   // ─────────────────────────────────────────────────────────────────────────
 

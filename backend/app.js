@@ -27,6 +27,7 @@ import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import paymentAllocationRoutes from "./routes/paymentAllocationRoutes.js";
 import documentRoutes from "./routes/documentRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 
 const app = express();
 
@@ -134,6 +135,9 @@ app.use("/api/v1/documents", documentRoutes);
 
 // Uploaded files — served statically at /uploads/*
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// Routes - Reports
+app.use("/api/v1/reports", reportRoutes);
 
 // Error handling
 app.use(notFound);
