@@ -15,7 +15,7 @@
   },
   "author": "Soulstone Health LLC",
   "license": "AGPL-3.0-only",
-  "description": "OpenVetra backend API - MERN stack contact route platform",
+  "description": "OpenVetra backend API - Open-source veterinary practice management system",
   "homepage": "https://github.com/Soulstone-Health-LLC/openvetra#readme",
   "repository": {
     "type": "git",
