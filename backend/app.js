@@ -18,6 +18,7 @@ import prescriptionRoutes from "./routes/prescriptionRoutes.js";
 import diagnosisRoutes from "./routes/diagnosisRoutes.js";
 import labResultRoutes from "./routes/labResultRoutes.js";
 import serviceItemRoutes from "./routes/serviceItemRoutes.js";
+import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 
 const app = express();
 
@@ -110,6 +111,9 @@ app.use("/api/v1/lab-results", labResultRoutes);
 
 // Routes - Service Items
 app.use("/api/v1/services", serviceItemRoutes);
+
+// Routes - Code Catalog
+app.use("/api/v1/codes", codeCatalogRoutes);
 
 // Error handling
 app.use(notFound);

@@ -30,6 +30,14 @@ const errorHandler = (err, req, res, next) => {
       .join(", ");
   }
 
+  if (err.code === 11000) {
+    statusCode = 400;
+    const field = Object.keys(err.keyValue ?? {}).join(", ");
+    message = field
+      ? `Duplicate value for field(s): ${field}`
+      : "Duplicate key error";
+  }
+
   logger.error({
     message: err.message,
     statusCode,
