@@ -17,6 +17,7 @@ import vaccinationRoutes from "./routes/vaccinationRoutes.js";
 import prescriptionRoutes from "./routes/prescriptionRoutes.js";
 import diagnosisRoutes from "./routes/diagnosisRoutes.js";
 import labResultRoutes from "./routes/labResultRoutes.js";
+import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 
 const app = express();
 
@@ -106,6 +107,9 @@ app.use("/api/v1/diagnoses", diagnosisRoutes);
 
 // Routes - Lab Results
 app.use("/api/v1/lab-results", labResultRoutes);
+
+// Routes - Service Items
+app.use("/api/v1/services", serviceItemRoutes);
 
 // Error handling
 app.use(notFound);
