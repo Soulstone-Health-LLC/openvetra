@@ -504,40 +504,41 @@ linked to a visit.
 
 Represents a billable charge posted to a client's account. Functions as the primary
 ledger charge entry — what service was rendered, at what price, and whether it carries
-tax. Charges can be posted from the Code Catalog (pre-populating price and tax rate)
-or entered freehand. The client (owner/responsible party) is the billing entity;
+tax. Charges are entered directly or by using the Code Catalog as a lookup to
+pre-populate the form — no reference to the catalog is stored on the charge itself
+(snapshot pattern). The client (owner/responsible party) is the billing entity;
 patient and visit are for clinical context.
 
-| Field           | Type     | Notes                                                                                                      |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| client_id       | ObjectId | Ref: Client, required — the billing party                                                                  |
-| patient_id      | ObjectId | Ref: Patient, required                                                                                     |
-| visit_id        | ObjectId | Ref: Visit, optional — charges may be posted outside a formal visit                                        |
-| location_id     | ObjectId | Ref: Location, required                                                                                    |
-| code_catalog_id | ObjectId | Ref: CodeCatalog, optional — when set, pre-populates service_name, unit_price, and tax_rate                |
-| service_name    | String   | Required, max 200 — defaults from CodeCatalog.description when code_catalog_id is set                      |
-| quantity        | Number   | Default 1                                                                                                  |
-| unit_price      | Number   | Required — per-unit charge amount; defaults from CodeCatalog.amount when set                               |
-| is_taxable      | Boolean  | Default false — whether this charge carries tax                                                            |
-| tax_rate        | Number   | Default 0 — percentage (e.g., 8.5); defaults from CodeCatalog.tax_rate; ignored when `is_taxable` is false |
-| tax_amount      | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0                             |
-| total_amount    | Number   | Computed: `quantity × unit_price + tax_amount`                                                             |
-| status          | String   | Enum: `recorded` \| `in error`, default `recorded`                                                         |
-| notes           | String   | Optional                                                                                                   |
-| created_by      | ObjectId | Ref: User                                                                                                  |
-| updated_by      | ObjectId | Ref: User                                                                                                  |
-| createdAt       | Date     | Auto (timestamps)                                                                                          |
-| updatedAt       | Date     | Auto (timestamps)                                                                                          |
+| Field        | Type     | Notes                                                                          |
+| ------------ | -------- | ------------------------------------------------------------------------------ |
+| client_id    | ObjectId | Ref: Client, required — the billing party                                      |
+| patient_id   | ObjectId | Ref: Patient, required                                                         |
+| visit_id     | ObjectId | Ref: Visit, optional — charges may be posted outside a formal visit            |
+| location_id  | ObjectId | Ref: Location, required                                                        |
+| service_name | String   | Required, max 200 — entered directly or copied from Code Catalog lookup        |
+| quantity     | Number   | Default 1                                                                      |
+| unit_price   | Number   | Required — per-unit charge amount                                              |
+| is_taxable   | Boolean  | Default false — whether this charge carries tax                                |
+| tax_rate     | Number   | Default 0 — percentage (e.g., 8.5); ignored when `is_taxable` is false         |
+| tax_amount   | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0 |
+| total_amount | Number   | Computed: `quantity × unit_price + tax_amount`                                 |
+| status       | String   | Enum: `recorded` \| `in error`, default `recorded`                             |
+| notes        | String   | Optional                                                                       |
+| created_by   | ObjectId | Ref: User                                                                      |
+| updated_by   | ObjectId | Ref: User                                                                      |
+| createdAt    | Date     | Auto (timestamps)                                                              |
+| updatedAt    | Date     | Auto (timestamps)                                                              |
 
 ---
 
 ### CodeCatalog
 
 A practice-managed lookup table of reusable clinical and administrative codes. Entries
-can be used to pre-populate fields such as `Diagnosis.code`, `ServiceItem.service_name`,
-`VaccinationRecord.vaccine_name`, and `LabResult.test_name` — reducing manual typing
-and improving consistency across encounter documentation. Codes may follow standard
-systems (ICD-10, VeNom, CPT, AVMA) or be practice-defined internal codes.
+serve as a UI-only search aid — staff search the catalog, select an entry, and the
+form is pre-populated with the selected values (service name, price, tax rate, etc.).
+No foreign key to CodeCatalog is stored on any clinical or billing record; the data is
+copied as a snapshot at the time of entry. Codes may follow standard systems
+(ICD-10, VeNom, CPT, AVMA) or be practice-defined internal codes.
 
 | Field       | Type     | Notes                                                                                                |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
