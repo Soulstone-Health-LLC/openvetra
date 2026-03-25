@@ -93,14 +93,22 @@ const ClientFormPage = () => {
     setApiError(null);
     try {
       const payload = { ...form };
-      if (!payload.email) delete payload.email;
-      if (!payload.phone) delete payload.phone;
-      if (!payload.address_line1) delete payload.address_line1;
-      if (!payload.address_line2) delete payload.address_line2;
-      if (!payload.city) delete payload.city;
-      if (!payload.state) delete payload.state;
-      if (!payload.zip_code) delete payload.zip_code;
-      if (!payload.notes) delete payload.notes;
+      const optionalFields = [
+        "email",
+        "phone",
+        "address_line1",
+        "address_line2",
+        "city",
+        "state",
+        "zip_code",
+        "notes",
+      ];
+      for (const field of optionalFields) {
+        if (!payload[field]) {
+          if (isNew) delete payload[field];
+          else payload[field] = null;
+        }
+      }
 
       const result = isNew
         ? await clientsApi.create(payload)
