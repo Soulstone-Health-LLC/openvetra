@@ -55,4 +55,16 @@ const updateLogo = asyncHandler(async (req, res) => {
   res.json(settings);
 });
 
-export { getPracticeSettings, updatePracticeSettings, updateLogo };
+// ─── CLEAR LOGO ───────────────────────────────────────────────────────────────
+// @desc    Remove the practice logo
+// @route   DELETE /api/v1/practice-settings/logo
+// @access  Admin
+const clearLogo = asyncHandler(async (req, res) => {
+  const settings = await getOrCreate();
+  settings.logo_url = null;
+  settings.updated_by = req.user._id;
+  await settings.save();
+  res.json(settings);
+});
+
+export { getPracticeSettings, updatePracticeSettings, updateLogo, clearLogo };

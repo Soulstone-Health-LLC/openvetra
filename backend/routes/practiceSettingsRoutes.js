@@ -6,6 +6,7 @@ import {
   getPracticeSettings,
   updatePracticeSettings,
   updateLogo,
+  clearLogo,
 } from "../controllers/practiceSettingsControllers.js";
 
 const router = express.Router();
@@ -14,6 +15,7 @@ const adminOnly = requireRole("admin");
 
 // POST /logo must be registered before PUT/GET on "/" to avoid route shadowing
 router.post("/logo", protect, adminOnly, uploadLogo, updateLogo);
+router.delete("/logo", protect, adminOnly, clearLogo);
 
 router
   .route("/")
