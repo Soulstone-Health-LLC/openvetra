@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 
@@ -271,11 +271,25 @@ const Sidebar = ({ offcanvasId }) => {
 const AdminLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
 
   const handleLogout = async () => {
     await logout();
     navigate("/login");
   };
+
+  // Close the dropdown when clicking outside of it
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [dropdownOpen]);
 
   return (
     <>
@@ -315,12 +329,13 @@ const AdminLayout = () => {
           </NavLink>
 
           {/* User identity dropdown */}
-          <div className="ms-auto dropdown">
+          <div className="ms-auto dropdown" ref={dropdownRef}>
             <button
-              className="btn btn-link text-decoration-none dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 rounded"
               type="button"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
+              className="btn btn-link text-decoration-none d-flex align-items-center gap-2 py-1 px-2 rounded"
+              onClick={() => setDropdownOpen((o) => !o)}
+              aria-expanded={dropdownOpen}
+              aria-label="User actions"
               style={{ color: "inherit" }}
             >
               <div
@@ -364,9 +379,16 @@ const AdminLayout = () => {
                 </div>
               </div>
             </button>
-            <ul className="dropdown-menu dropdown-menu-dark dropdown-menu-end">
+            <ul
+              className={`dropdown-menu dropdown-menu-end dropdown-menu-light${dropdownOpen ? " show" : ""}`}
+              style={{ top: "100%", right: 0, left: "auto" }}
+            >
               <li>
-                <NavLink className="dropdown-item" to="/admin/profile">
+                <NavLink
+                  className="dropdown-item"
+                  to="/admin/profile"
+                  onClick={() => setDropdownOpen(false)}
+                >
                   My Profile
                 </NavLink>
               </li>
@@ -374,7 +396,14 @@ const AdminLayout = () => {
                 <hr className="dropdown-divider" />
               </li>
               <li>
-                <button className="dropdown-item" onClick={handleLogout}>
+                <button
+                  type="button"
+                  className="dropdown-item text-danger"
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    handleLogout();
+                  }}
+                >
                   Sign out
                 </button>
               </li>
@@ -383,10 +412,7 @@ const AdminLayout = () => {
         </div>
       </header>
 
-      <div
-        className="d-flex"
-        style={{ flex: "1 1 0", minHeight: 0, overflow: "hidden" }}
-      >
+      <div className="d-flex" style={{ flex: "1 1 0", minHeight: 0 }}>
         {/* ── Desktop sidebar ── */}
         <aside
           className="d-none d-md-flex flex-column border-end p-3"
