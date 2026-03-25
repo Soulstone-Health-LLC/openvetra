@@ -1,19 +1,226 @@
 /*
- * Bootstrap CSS custom property overrides — build-time theming only.
+ * OpenVetra colour theme — Bootstrap 5 CSS custom property overrides.
  *
- * OpenVetra does NOT support runtime CSS customisation (per PRD §11).
- * All theme changes are made here and rebuilt.
- *
- * Reference: https://getbootstrap.com/docs/5.3/customize/css-variables/
+ * Palette: Dark Purple
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  #6259ca  primary (indigo)     — white text 5.1:1  ✅ AA
+ *  #a89df5  secondary (lavender) — dark text only
+ *  #2a2a45  dark / body-bg       — white text 15.2:1 ✅
+ *  #f4f3fc  light (pale lavender)— dark text ✅
+ *  #f87171  danger (coral red)   — dark text on bg
  */
+
+/* Roboto font — fetched by the browser at runtime, no build step needed */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;600;700&display=swap');
+
+/* ── Brand tokens ─────────────────────────────────────────────────────────── */
 :root {
-  /* Primary brand colour — override Bootstrap's default blue */
-  /* --bs-primary: #0d6efd; */
-  /* --bs-primary-rgb: 13, 110, 253; */
+  --ov-primary:   #6259ca;
+  --ov-secondary: #a89df5;
+  --ov-dark:      #2a2a45;
+  --ov-light:     #f4f3fc;
+  --ov-danger:    #f87171;
+}
 
-  /* Body font */
-  /* --bs-font-sans-serif: 'Inter', system-ui, -apple-system, sans-serif; */
+/* ── Bootstrap semantic overrides ────────────────────────────────────────── */
+:root {
+  --bs-primary:         #6259ca;
+  --bs-primary-rgb:     98, 89, 202;
 
-  /* Border radius */
-  /* --bs-border-radius: 0.375rem; */
+  --bs-secondary:       #a89df5;
+  --bs-secondary-rgb:   168, 157, 245;
+
+  --bs-dark:            #2a2a45;
+  --bs-dark-rgb:        42, 42, 69;
+
+  --bs-light:           #f4f3fc;
+  --bs-light-rgb:       244, 243, 252;
+
+  --bs-danger:          #f87171;
+  --bs-danger-rgb:      248, 113, 113;
+
+  /* Body */
+  --bs-body-bg:          #2a2a45;
+  --bs-body-color:       #ffffff;
+  --bs-body-color-rgb:   255, 255, 255;
+  --bs-body-font-family: 'Roboto', sans-serif;
+  --bs-body-font-weight: 300;
+
+  /* Links */
+  --bs-link-color:       #6259ca;
+  --bs-link-color-rgb:   98, 89, 202;
+  --bs-link-hover-color: #5a51c7;
+
+  /* Borders */
+  --bs-border-color: rgba(98, 89, 202, 0.3);
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+/* Bootstrap 5 uses --bs-btn-border-radius and --bs-btn-font-weight on .btn  */
+.btn {
+  --bs-btn-border-radius: 999px;
+  --bs-btn-font-weight:   600;
+}
+
+.btn-primary {
+  --bs-btn-bg:                    #6259ca;
+  --bs-btn-border-color:          #6259ca;
+  --bs-btn-color:                 #ffffff;
+  --bs-btn-hover-bg:              #5a51c7;
+  --bs-btn-hover-border-color:    #5a51c7;
+  --bs-btn-hover-color:           #ffffff;
+  --bs-btn-active-bg:             #5248c4;
+  --bs-btn-active-border-color:   #5248c4;
+  --bs-btn-active-color:          #ffffff;
+  --bs-btn-disabled-bg:           #6259ca;
+  --bs-btn-disabled-border-color: #6259ca;
+  --bs-btn-disabled-color:        #ffffff;
+}
+
+/* ── Navbar (dark variant) ───────────────────────────────────────────────── */
+.navbar-dark {
+  --bs-navbar-color:                #ffffff;
+  --bs-navbar-hover-color:          #6259ca;
+  --bs-navbar-active-color:         #6259ca;
+  --bs-navbar-brand-color:          #ffffff;
+  --bs-navbar-brand-hover-color:    #6259ca;
+  --bs-navbar-toggler-border-color: #ffffff;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────────────── */
+.card {
+  --bs-card-bg:           rgba(255, 255, 255, 0.05);
+  --bs-card-border-color: rgba(98, 89, 202, 0.3);
+  --bs-card-color:        #ffffff;
+}
+
+/* ── Accordion ───────────────────────────────────────────────────────────── */
+.accordion-button:not(.collapsed) {
+  background-color: #6259ca;
+  color:            #ffffff;
+  box-shadow:       none;
+}
+.accordion-button:focus {
+  box-shadow: none;
+}
+
+/* ── Form controls ───────────────────────────────────────────────────────── */
+/* Bootstrap 5 form controls don't use CSS vars for bg/color — needs direct rules */
+.form-control,
+.form-select {
+  background-color: rgba(255, 255, 255, 0.08);
+  color:            #ffffff;
+  border-color:     rgba(98, 89, 202, 0.35);
+}
+.form-control:focus,
+.form-select:focus {
+  background-color: rgba(255, 255, 255, 0.10);
+  border-color:     #6259ca;
+  box-shadow:       0 0 0 0.2rem rgba(98, 89, 202, 0.25);
+  color:            #ffffff;
+}
+.form-control::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* ── Sidebar nav links ────────────────────────────────────────────────────── */
+/* Pill highlight — more refined than a raw border cut                        */
+.nav-link.active {
+  background-color: rgba(98, 89, 202, 0.25);
+  border-left: 2px solid #a89df5;
+  padding-left: calc(0.5rem - 2px);
+}
+/* Hover affordance — visible before click, subtle so it doesn't compete      */
+.sidebar-link:hover:not(.active) {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #ffffff !important;
+}
+
+/* ── Skip link (WCAG 2.4.1 — bypass blocks) ──────────────────────────────── */
+/* visually-hidden-focusable hides it until focused; makes it clearly visible */
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 9999;
+  padding: 0.5rem 1rem;
+  background-color: #6259ca;
+  color: #ffffff;
+  border-radius: 4px;
+  font-weight: 600;
+  text-decoration: none;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* ── Focus rings on dark backgrounds (WCAG 2.4.7) ────────────────────────── */
+/* Bootstrap's default focus ring is a dark shadow — invisible on dark navbars */
+.navbar .btn-link:focus-visible,
+.navbar .navbar-brand:focus-visible,
+.navbar .navbar-toggler:focus-visible {
+  outline: 2px solid #a89df5;
+  outline-offset: 2px;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+/* ── Light panel (e.g. login form column, admin main area) ─────────────── */
+/* Resets form controls, cards, and text to dark-on-light within a light-bg container */
+.panel-light {
+  background-color: #f8f9fa;
+  color: #2a2a45;
+}
+.panel-light .form-label,
+.panel-light h1,
+.panel-light h2,
+.panel-light h3 {
+  color: #2a2a45;
+}
+/* Form controls — reset from global dark styles */
+.panel-light .form-control,
+.panel-light .form-select {
+  background-color: #ffffff;
+  color:            #2a2a45;
+  border-color:     rgba(98, 89, 202, 0.35);
+}
+.panel-light .form-control:focus,
+.panel-light .form-select:focus {
+  background-color: #ffffff;
+  border-color:     #6259ca;
+  box-shadow:       0 0 0 0.2rem rgba(98, 89, 202, 0.25);
+  color:            #2a2a45;
+}
+.panel-light .form-control::placeholder {
+  color: rgba(42, 42, 69, 0.45);
+}
+/* Cards — reset from global dark styles (white on near-white = 1.1:1 ❌ without this) */
+.panel-light .card {
+  --bs-card-bg:           #ffffff;
+  --bs-card-border-color: rgba(98, 89, 202, 0.2);
+  --bs-card-color:        #2a2a45;
+}
+/* Accordion — reset from global dark styles */
+.panel-light .accordion-item {
+  background-color: #ffffff;
+  color: #2a2a45;
+  border-color: rgba(98, 89, 202, 0.2);
+}
+.panel-light .accordion-button {
+  background-color: #ffffff;
+  color: #2a2a45;
+}
+.panel-light .accordion-button:not(.collapsed) {
+  background-color: #6259ca;
+  color: #ffffff;
+}
+.panel-light .form-control:focus,
+.panel-light .form-select:focus {
+  background-color: #ffffff;
+  border-color:     #6259ca;
+  box-shadow:       0 0 0 0.2rem rgba(98, 89, 202, 0.25);
+  color:            #2a2a45;
+}
+.panel-light .form-control::placeholder {
+  color: rgba(42, 42, 69, 0.45);
 }

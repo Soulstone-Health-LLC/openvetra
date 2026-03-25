@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
-import ErrorAlert from "../../components/common/ErrorAlert.jsx";
 
 const PORTAL_ROLE = "pet owner";
 
@@ -9,87 +8,105 @@ const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
-    setLoading(true);
+    setError("");
+    setIsSubmitting(true);
     try {
-      const user = await login(email, password);
+      const user = await login(form.email, form.password);
       navigate(
         user.user_role === PORTAL_ROLE ? "/portal" : "/admin/dashboard",
         { replace: true },
       );
     } catch (err) {
-      setError(err);
+      setError(
+        err?.response?.data?.message ||
+          "Login failed. Please check your email and password.",
+      );
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="card shadow-sm mx-3">
-      <div className="card-body p-4 p-sm-5">
-        <h1 className="h4 text-center mb-4 fw-bold text-primary">OpenVetra</h1>
+    <div className="row g-0 min-vh-100">
+      {/* Left column — branding */}
+      <div
+        className="col-12 col-md-6 d-flex align-items-center justify-content-center"
+        style={{ background: "#1e1e38" }}
+        aria-hidden="true"
+      >
+        <div className="text-white text-center p-5">
+          <h1 className="display-5 fw-bold">OpenVetra</h1>
+          <p className="lead mt-2" style={{ color: "var(--ov-secondary)" }}>
+            Open-source veterinary practice management.
+          </p>
+        </div>
+      </div>
 
-        <ErrorAlert error={error} onDismiss={() => setError(null)} />
+      {/* Right column — login form */}
+      <div className="col-12 col-md-6 d-flex align-items-center justify-content-center panel-light">
+        <div className="w-100 px-4 px-sm-5" style={{ maxWidth: 480 }}>
+          <h2 className="mb-4">Log in</h2>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="mb-3">
-            <label htmlFor="email" className="form-label">
-              Email address
-            </label>
-            <input
-              id="email"
-              type="email"
-              className="form-control"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              required
-              disabled={loading}
-            />
-          </div>
+          {error && (
+            <div
+              className="alert alert-danger"
+              role="alert"
+              aria-live="assertive"
+              aria-atomic="true"
+            >
+              {error}
+            </div>
+          )}
 
-          <div className="mb-4">
-            <label htmlFor="password" className="form-label">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              className="form-control"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-              disabled={loading}
-            />
-          </div>
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="mb-3">
+              <label htmlFor="email" className="form-label fw-semibold">
+                Email address
+              </label>
+              <input
+                id="email"
+                type="email"
+                className="form-control form-control-lg"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                autoComplete="email"
+                required
+                aria-required="true"
+              />
+            </div>
 
-          <button
-            type="submit"
-            className="btn btn-primary w-100"
-            disabled={loading}
-          >
-            {loading ? (
-              <>
-                <span
-                  className="spinner-border spinner-border-sm me-2"
-                  role="status"
-                  aria-hidden="true"
-                />
-                Signing in…
-              </>
-            ) : (
-              "Sign in"
-            )}
-          </button>
-        </form>
+            <div className="mb-4">
+              <label htmlFor="password" className="form-label fw-semibold">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                className="form-control form-control-lg"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                autoComplete="current-password"
+                required
+                aria-required="true"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-lg w-100"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+            >
+              {isSubmitting ? "Logging in…" : "Log in"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
