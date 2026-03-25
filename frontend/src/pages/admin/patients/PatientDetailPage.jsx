@@ -497,6 +497,40 @@ const PatientDetailPage = () => {
 
   // ── actions ───────────────────────────────────────────────────────────────
 
+  const handleToggleActive = () => {
+    const activating = patient.is_active === false;
+    setConfirm({
+      title: activating ? "Mark as Active" : "Mark as Inactive",
+      message: activating
+        ? "Mark this patient as active?"
+        : "Mark this patient as inactive?",
+      confirmLabel: activating ? "Mark as Active" : "Mark as Inactive",
+      variant: activating ? "success" : "warning",
+      onConfirm: async () => {
+        setConfirm(null);
+        setActioning(true);
+        try {
+          const res = await patientsApi.update(id, { is_active: activating });
+          setPatient(res.data);
+          toast.success(
+            activating
+              ? "Patient marked as active."
+              : "Patient marked as inactive.",
+          );
+        } catch (err) {
+          toast.error(
+            err?.response?.data?.message ??
+              (activating
+                ? "Failed to mark patient as active."
+                : "Failed to mark patient as inactive."),
+          );
+        } finally {
+          setActioning(false);
+        }
+      },
+    });
+  };
+
   const handleMarkDeceased = () => {
     const undoing = patient.is_deceased;
     if (!undoing) {
@@ -519,11 +553,17 @@ const PatientDetailPage = () => {
           if (!undoing && dateValue) body.deceased_date = dateValue;
           const res = await patientsApi.markDeceased(id, body);
           setPatient(res.data);
-          toast.success(undoing ? "Patient marked as alive." : "Patient marked as deceased.");
+          toast.success(
+            undoing
+              ? "Patient marked as alive."
+              : "Patient marked as deceased.",
+          );
         } catch (err) {
           toast.error(
             err?.response?.data?.message ??
-              (undoing ? "Failed to unmark patient as deceased." : "Failed to mark patient as deceased."),
+              (undoing
+                ? "Failed to unmark patient as deceased."
+                : "Failed to mark patient as deceased."),
           );
         } finally {
           setActioning(false);
@@ -587,6 +627,7 @@ const PatientDetailPage = () => {
         additionalCount={additionalClients.length}
         locationName={locationName}
         onMarkDeceased={handleMarkDeceased}
+        onToggleActive={handleToggleActive}
         actioning={actioning}
       />
 

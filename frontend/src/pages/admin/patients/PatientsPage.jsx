@@ -74,8 +74,9 @@ const PatientsPage = () => {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return patients.filter((p) => {
-      if (statusFilter === "active" && p.is_active === false) return false;
-      if (statusFilter === "inactive" && p.is_active !== false) return false;
+      if (statusFilter === "active" && (p.is_active === false || p.is_deceased)) return false;
+      if (statusFilter === "inactive" && (p.is_active !== false || p.is_deceased)) return false;
+      if (statusFilter === "deceased" && !p.is_deceased) return false;
       if (speciesFilter && p.species !== speciesFilter) return false;
       if (q) {
         const primary = clientMap[p.primary_client_id];
@@ -175,6 +176,7 @@ const PatientsPage = () => {
                 <option value="all">All</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
+                <option value="deceased">Deceased</option>
               </select>
             </div>
           </div>
@@ -237,11 +239,6 @@ const PatientsPage = () => {
                               >
                                 {p.name}
                               </Link>
-                              {p.is_deceased && (
-                                <span className="badge bg-secondary ms-2">
-                                  Deceased
-                                </span>
-                              )}
                             </td>
                             <td>{capitalize(p.species)}</td>
                             <td>{p.breed ?? "—"}</td>
@@ -267,12 +264,12 @@ const PatientsPage = () => {
                             </td>
                             <td>{location?.name ?? "—"}</td>
                             <td>
-                              {p.is_active !== false ? (
+                              {p.is_deceased ? (
+                                <span className="badge bg-secondary">Deceased</span>
+                              ) : p.is_active !== false ? (
                                 <span className="badge bg-success">Active</span>
                               ) : (
-                                <span className="badge bg-secondary">
-                                  Inactive
-                                </span>
+                                <span className="badge bg-secondary">Inactive</span>
                               )}
                             </td>
                           </tr>

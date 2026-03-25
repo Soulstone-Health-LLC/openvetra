@@ -328,7 +328,13 @@ const PatientFormPage = () => {
                         type="date"
                         className="form-control"
                         value={form.date_of_birth}
-                        onChange={handleChange}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            date_of_birth: e.target.value,
+                            approximate_age: e.target.value ? "" : f.approximate_age,
+                          }))
+                        }
                       />
                       {form.date_of_birth && (
                         <button
@@ -345,8 +351,8 @@ const PatientFormPage = () => {
                     </div>
                   </div>
 
-                  {/* Approximate Age */}
-                  <div className="col-sm-4 col-md-3">
+                  {/* Approximate Age — only shown when no date of birth */}
+                  <div className="col-sm-4 col-md-3" style={form.date_of_birth ? { visibility: "hidden" } : undefined}>
                     <label htmlFor="approximate_age" className="form-label">
                       Approximate Age
                     </label>
@@ -358,6 +364,7 @@ const PatientFormPage = () => {
                       placeholder="e.g. 3 years"
                       value={form.approximate_age}
                       onChange={handleChange}
+                      tabIndex={form.date_of_birth ? -1 : undefined}
                     />
                   </div>
 
@@ -509,7 +516,10 @@ const PatientFormPage = () => {
           </div>
 
           {/* ── Actions ──────────────────────────────────────────── */}
-          <div className="col-12 d-flex gap-2">
+          <div className="col-12 d-flex justify-content-end gap-2">
+            <Link to={backTo} className="btn btn-outline-secondary">
+              Cancel
+            </Link>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? (
                 <>
@@ -525,9 +535,6 @@ const PatientFormPage = () => {
                 "Save Changes"
               )}
             </button>
-            <Link to={backTo} className="btn btn-outline-secondary">
-              Cancel
-            </Link>
           </div>
         </div>
       </form>

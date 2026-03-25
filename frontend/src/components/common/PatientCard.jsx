@@ -52,6 +52,7 @@ const PatientCard = ({
   additionalCount = 0,
   locationName,
   onMarkDeceased = null,
+  onToggleActive = null,
   actioning = false,
 }) => {
   const patientId = patient._id;
@@ -140,7 +141,7 @@ const PatientCard = ({
               <i className="bi bi-pencil me-1" />
               Edit
             </Link>
-            {onMarkDeceased && (
+            {(onMarkDeceased || onToggleActive) && (
               <div className="dropdown" ref={dropdownRef}>
                 <button
                   type="button"
@@ -168,16 +169,35 @@ const PatientCard = ({
                       </button>
                     </li>
                   ) : (
-                    <li>
-                      <button
-                        type="button"
-                        className="dropdown-item text-danger"
-                        onClick={() => { setMenuOpen(false); onMarkDeceased(); }}
-                        disabled={actioning}
-                      >
-                        Mark as Deceased
-                      </button>
-                    </li>
+                    <>
+                      {onToggleActive && (
+                        <li>
+                          <button
+                            type="button"
+                            className="dropdown-item"
+                            onClick={() => { setMenuOpen(false); onToggleActive(); }}
+                            disabled={actioning}
+                          >
+                            {patient.is_active === false ? "Mark as Active" : "Mark as Inactive"}
+                          </button>
+                        </li>
+                      )}
+                      {onMarkDeceased && onToggleActive && (
+                        <li><hr className="dropdown-divider" /></li>
+                      )}
+                      {onMarkDeceased && (
+                        <li>
+                          <button
+                            type="button"
+                            className="dropdown-item text-danger"
+                            onClick={() => { setMenuOpen(false); onMarkDeceased(); }}
+                            disabled={actioning}
+                          >
+                            Mark as Deceased
+                          </button>
+                        </li>
+                      )}
+                    </>
                   )}
                 </ul>
               </div>
