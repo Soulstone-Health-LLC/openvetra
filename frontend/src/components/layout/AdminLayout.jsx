@@ -378,7 +378,10 @@ const AdminLayout = () => {
         </div>
       </header>
 
-      <div className="d-flex" style={{ minHeight: "calc(100vh - 56px)" }}>
+      <div
+        className="d-flex"
+        style={{ flex: "1 1 0", minHeight: 0, overflow: "hidden" }}
+      >
         {/* ── Desktop sidebar ── */}
         <aside
           className="d-none d-md-flex flex-column border-end p-3"
@@ -423,7 +426,8 @@ const AdminLayout = () => {
         {/* ── Page content ── */}
         <main
           id="main-content"
-          className="flex-grow-1 p-3 p-md-4 overflow-auto panel-light"
+          className="flex-grow-1 p-3 p-md-4 panel-light"
+          style={{ overflowY: "auto" }}
         >
           <Outlet />
         </main>
