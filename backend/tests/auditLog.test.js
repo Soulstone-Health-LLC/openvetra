@@ -161,7 +161,11 @@ describe("GET /api/v1/reports/audit-log — filtering", () => {
     const patientRes = await request(app)
       .post(PATIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "FilterPet", species: "feline", client_id: clientId });
+      .send({
+        name: "FilterPet",
+        species: "feline",
+        primary_client_id: clientId,
+      });
     patientId = patientRes.body._id;
   });
 

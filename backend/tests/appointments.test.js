@@ -30,7 +30,7 @@ const seedFixtures = async (adminToken) => {
     .send({
       name: "Fixture Pet",
       species: "canine",
-      client_id: clientRes.body._id,
+      primary_client_id: clientRes.body._id,
     });
 
   const locationRes = await request(app)

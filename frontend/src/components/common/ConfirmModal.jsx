@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Modal } from "bootstrap";
 
 /**
  * Bootstrap modal confirmation dialog.
@@ -16,6 +17,7 @@ const ConfirmModal = ({
   show,
   title = "Are you sure?",
   message,
+  children,
   onConfirm,
   onCancel,
   variant = "danger",
@@ -26,10 +28,7 @@ const ConfirmModal = ({
 
   useEffect(() => {
     if (!modalRef.current) return;
-    // Dynamically access bootstrap to avoid import issues with SSR / vitest
-    const bsModal = window.bootstrap?.Modal;
-    if (!bsModal) return;
-    bsModalRef.current = new bsModal(modalRef.current, { backdrop: "static" });
+    bsModalRef.current = new Modal(modalRef.current, { backdrop: "static" });
     modalRef.current.addEventListener("hidden.bs.modal", onCancel);
     return () => {
       bsModalRef.current?.dispose();
@@ -54,7 +53,7 @@ const ConfirmModal = ({
       aria-hidden="true"
     >
       <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content">
+        <div className="modal-content" style={{ backgroundColor: "#fff", color: "#212529" }}>
           <div className="modal-header">
             <h5 className="modal-title" id="confirmModalLabel">
               {title}
@@ -66,7 +65,12 @@ const ConfirmModal = ({
               onClick={onCancel}
             />
           </div>
-          {message && <div className="modal-body">{message}</div>}
+          {(message || children) && (
+            <div className="modal-body">
+              {message && <p className="mb-0">{message}</p>}
+              {children && <div className={message ? "mt-3" : ""}>{children}</div>}
+            </div>
+          )}
           <div className="modal-footer">
             <button
               type="button"

@@ -62,6 +62,12 @@
   --bs-btn-font-weight:   600;
 }
 
+/* Use on short-label buttons (e.g. "Edit") to give them a comfortable minimum
+   width so they are easier to find and click. */
+.btn-min-w {
+  min-width: 7rem;
+}
+
 .btn-primary {
   --bs-btn-bg:                    #6259ca;
   --bs-btn-border-color:          #6259ca;
@@ -123,6 +129,21 @@
   color: rgba(255, 255, 255, 0.3);
 }
 
+/* ── Invalid field highlight (dark theme) ────────────────────────────────── */
+.form-control.is-invalid,
+.form-select.is-invalid {
+  background-color: rgba(248, 113, 113, 0.12);
+  border-color:     #f87171;
+  box-shadow:       0 0 0 0.2rem rgba(248, 113, 113, 0.2);
+  color:            #ffffff;
+}
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+  background-color: rgba(248, 113, 113, 0.18);
+  border-color:     #f87171;
+  box-shadow:       0 0 0 0.2rem rgba(248, 113, 113, 0.3);
+}
+
 /* ── Sidebar nav links ────────────────────────────────────────────────────── */
 /* Pill highlight — more refined than a raw border cut                        */
 .nav-link.active {
@@ -134,6 +155,19 @@
 .sidebar-link:hover:not(.active) {
   background-color: rgba(255, 255, 255, 0.07);
   color: #ffffff !important;
+}
+
+/* ── nav-underline tab active state ──────────────────────────────────────── */
+.nav-underline .nav-link.active {
+  background-color: transparent;
+  border-left: none;
+  padding-left: 0.5rem;
+  color: #6259ca;
+  font-weight: 700;
+  border-bottom-color: #6259ca;
+}
+.nav-underline .nav-link:not(.active) {
+  color: inherit;
 }
 
 /* ── Skip link (WCAG 2.4.1 — bypass blocks) ──────────────────────────────── */
@@ -152,6 +186,19 @@
   text-decoration: none;
   outline: 2px solid #ffffff;
   outline-offset: 2px;
+}
+
+/* ── btn-link ─────────────────────────────────────────────────────────────── */
+/* Ensure btn-link uses the brand primary colour and has no underline by default */
+.btn-link {
+  color: #6259ca;
+  text-decoration: none;
+}
+
+.btn-link:hover,
+.btn-link:focus {
+  color: #5a51c7;
+  text-decoration: underline;
 }
 
 /* ── Focus rings on dark backgrounds (WCAG 2.4.7) ────────────────────────── */
@@ -194,11 +241,26 @@
 .panel-light .form-control::placeholder {
   color: rgba(42, 42, 69, 0.45);
 }
+/* Invalid field highlight (panel-light / light theme) */
+.panel-light .form-control.is-invalid,
+.panel-light .form-select.is-invalid {
+  background-color: rgba(220, 53, 69, 0.06);
+  border-color:     #dc3545;
+  box-shadow:       0 0 0 0.2rem rgba(220, 53, 69, 0.2);
+  color:            #2a2a45;
+}
+.panel-light .form-control.is-invalid:focus,
+.panel-light .form-select.is-invalid:focus {
+  background-color: rgba(220, 53, 69, 0.10);
+  border-color:     #dc3545;
+  box-shadow:       0 0 0 0.2rem rgba(220, 53, 69, 0.3);
+}
 /* Cards — reset from global dark styles (white on near-white = 1.1:1 ❌ without this) */
 .panel-light .card {
   --bs-card-bg:           #ffffff;
   --bs-card-border-color: rgba(98, 89, 202, 0.2);
   --bs-card-color:        #2a2a45;
+  background-color:       #ffffff;   /* explicit fallback — belt-and-suspenders */
 }
 /* Accordion — reset from global dark styles */
 .panel-light .accordion-item {
@@ -214,13 +276,94 @@
   background-color: #6259ca;
   color: #ffffff;
 }
-.panel-light .form-control:focus,
-.panel-light .form-select:focus {
-  background-color: #ffffff;
-  border-color:     #6259ca;
-  box-shadow:       0 0 0 0.2rem rgba(98, 89, 202, 0.25);
-  color:            #2a2a45;
+
+/* ── Panel-light: WCAG 2.1 AA — universal dark-text rule ────────────────── */
+
+/* Every element inside the light panel gets dark text by default.            *
+ * Exceptions: buttons (.btn) keep their own colour; badges keep white text   *
+ * (contrast is ensured by darkening the token values below).                 */
+.panel-light *:not(.btn):not(.btn *):not(.badge):not(.badge *):not(.visually-hidden):not(.btn-link):not(.btn-link *) {
+  color: #2a2a45;
 }
-.panel-light .form-control::placeholder {
-  color: rgba(42, 42, 69, 0.45);
+
+/* btn-link inside panel-light — keep brand primary colour */
+.panel-light .btn-link {
+  color: #6259ca;
+}
+.panel-light .btn-link:hover,
+.panel-light .btn-link:focus {
+  color: #5a51c7;
+  text-decoration: underline;
+}
+
+/* Muted / secondary text — slightly lighter dark, still AA-compliant         */
+.panel-light .text-white-50,
+.panel-light .text-muted {
+  color: rgba(42, 42, 69, 0.65) !important;   /* ≈ 5.0:1 on #f8f9fa ✅ AA */
+}
+
+/* Darken info / warning / danger / success tokens so bg-* badge backgrounds  *
+ * and inline var() references (icons, links) pass AA against white.          */
+.panel-light {
+  --bs-info:        #0a758c;    /* dark teal  — 7.5:1 white text on bg ✅ */
+  --bs-info-rgb:    10, 117, 140;
+  --bs-warning:     #7c5700;    /* dark amber — 5.8:1 white text on bg ✅ */
+  --bs-warning-rgb: 124, 87, 0;
+  --bs-danger:      #c0392b;    /* dark red   — 5.1:1 white text on bg ✅ */
+  --bs-danger-rgb:  192, 57, 43;
+  --bs-success:     #146c43;    /* darker green — 5.9:1 white text on bg ✅ */
+  --bs-success-rgb: 20, 108, 67;
+}
+
+/* Secondary badge (lavender #a89df5): white text only 2.3:1 ❌              *
+ * Switch to dark text instead — 6.4:1 ✅                                    */
+.panel-light .badge.bg-secondary {
+  color: #2a2a45 !important;
+}
+
+/* Tables — Bootstrap 5.3 sets --bs-table-bg: var(--bs-body-bg) by default.    *
+ * With our global --bs-body-bg: #2a2a45, every table cell gets a dark purple   *
+ * background. Reset to transparent so the white card background shows through. */
+.panel-light .table {
+  --bs-table-bg:            transparent;
+  --bs-table-color:         #2a2a45;
+  --bs-table-striped-color: #2a2a45;
+  --bs-table-active-color:  #2a2a45;
+  --bs-table-hover-color:   #2a2a45;
+  --bs-table-border-color:  rgba(98, 89, 202, 0.15);
+}
+.panel-light .table > :not(caption) > * > * {
+  color: #2a2a45;
+}
+
+/* ── Dropdown (light variant) ───────────────────────────────────────────── */
+/* Bootstrap derives --bs-dropdown-bg from the body bg, which is dark. Force  *
+ * white background and dark text for light-theme dropdowns.                  */
+.dropdown-menu-light {
+  --bs-dropdown-bg:                 #ffffff;
+  --bs-dropdown-color:              #2a2a45;
+  --bs-dropdown-link-color:         #2a2a45;
+  --bs-dropdown-link-hover-color:   #2a2a45;
+  --bs-dropdown-link-hover-bg:      #f4f3fc;
+  --bs-dropdown-link-active-color:  #ffffff;
+  --bs-dropdown-link-active-bg:     #6259ca;
+  --bs-dropdown-link-disabled-color: rgba(42, 42, 69, 0.4);
+  --bs-dropdown-divider-bg:         rgba(98, 89, 202, 0.15);
+  --bs-dropdown-border-color:       rgba(98, 89, 202, 0.2);
+  background-color: #ffffff;
+  color: #2a2a45;
+}
+.dropdown-menu-light .dropdown-item {
+  color: #2a2a45;
+}
+.dropdown-menu-light .dropdown-item:hover,
+.dropdown-menu-light .dropdown-item:focus {
+  background-color: #f4f3fc;
+  color: #2a2a45;
+}
+.dropdown-menu-light .dropdown-item.text-danger {
+  color: #c0392b !important;
+}
+.dropdown-menu-light .dropdown-item.text-success {
+  color: #146c43 !important;
 }

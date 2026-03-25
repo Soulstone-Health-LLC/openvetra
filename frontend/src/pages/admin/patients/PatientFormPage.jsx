@@ -1,8 +1,513 @@
-const PatientFormPage = () => (
-  <div>
-    <h1 className="h3 mb-4">Patient</h1>
-    {/* TODO: implement – create / edit form; species, breed, DOB, client linkage */}
-  </div>
-);
+import { useState, useEffect } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { toast } from "react-toastify";
+import ClientPicker from "../../../components/common/ClientPicker.jsx";
+import * as patientsApi from "../../../api/patients.js";
+import * as clientsApi from "../../../api/clients.js";
+import * as locationsApi from "../../../api/locations.js";
+
+// ─── constants ────────────────────────────────────────────────────────────────
+
+const SPECIES_OPTIONS = [
+  "canine",
+  "feline",
+  "avian",
+  "exotic",
+  "equine",
+  "other",
+];
+const SEX_OPTIONS = ["male", "female", "unknown"];
+
+const EMPTY_FORM = {
+  name: "",
+  species: "",
+  breed: "",
+  sex: "",
+  is_altered: false,
+  date_of_birth: "",
+  approximate_age: "",
+  color: "",
+  microchip_number: "",
+  primary_client_id: "",
+  additional_client_ids: [],
+  location_id: "",
+  notes: "",
+};
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+// ─── main page ────────────────────────────────────────────────────────────────
+
+const PatientFormPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isNew = !id;
+
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [clients, setClients] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const calls = [clientsApi.getAll(), locationsApi.getAll()];
+        if (!isNew) calls.push(patientsApi.getById(id));
+
+        const results = await Promise.all(calls);
+        if (cancelled) return;
+
+        setClients(
+          (results[0].data ?? []).filter((c) => c.is_active !== false),
+        );
+        setLocations(
+          (results[1].data ?? []).filter((l) => l.is_active !== false),
+        );
+
+        if (!isNew) {
+          const p = results[2].data;
+          setForm({
+            name: p.name ?? "",
+            species: p.species ?? "",
+            breed: p.breed ?? "",
+            sex: p.sex ?? "",
+            is_altered: p.is_altered ?? false,
+            date_of_birth: p.date_of_birth ? p.date_of_birth.split("T")[0] : "",
+            approximate_age: p.approximate_age ?? "",
+            color: p.color ?? "",
+            microchip_number: p.microchip_number ?? "",
+            primary_client_id: p.primary_client_id
+              ? String(p.primary_client_id)
+              : "",
+            additional_client_ids: Array.isArray(p.additional_client_ids)
+              ? p.additional_client_ids.map(String)
+              : [],
+            location_id: p.location_id ?? "",
+            notes: p.notes ?? "",
+          });
+        }
+      } catch {
+        if (!cancelled) setApiError("Failed to load form data.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isNew]);
+
+  // ── form logic ────────────────────────────────────────────────────────────
+
+  const validate = () => {
+    const errs = {};
+    if (!form.name.trim()) errs.name = "Name is required.";
+    if (!form.species) errs.species = "Species is required.";
+    if (!form.primary_client_id)
+      errs.primary_client_id = "Primary client is required.";
+    return errs;
+  };
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const errs = validate();
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      // Scroll to the first invalid field so the user can see what's missing
+      const firstKey = Object.keys(errs)[0];
+      document
+        .getElementById(firstKey)
+        ?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setSaving(true);
+    setApiError(null);
+    try {
+      const payload = { ...form };
+      if (!payload.breed) delete payload.breed;
+      if (!payload.sex) delete payload.sex;
+      if (!payload.date_of_birth) delete payload.date_of_birth;
+      if (!payload.approximate_age) delete payload.approximate_age;
+      if (!payload.color) delete payload.color;
+      if (!payload.microchip_number) delete payload.microchip_number;
+      if (!payload.location_id) delete payload.location_id;
+      if (!payload.notes) delete payload.notes;
+      delete payload.client_id; // guard: never send old singular fields
+      delete payload.client_ids;
+
+      const result = isNew
+        ? await patientsApi.create(payload)
+        : await patientsApi.update(id, payload);
+
+      toast.success(isNew ? "Patient created." : "Patient saved.");
+      navigate(`/admin/patients/${result.data._id}`);
+    } catch (err) {
+      setApiError(err?.response?.data?.message ?? "Failed to save patient.");
+      setSaving(false);
+    }
+  };
+
+  const backTo = isNew ? "/admin/patients" : `/admin/patients/${id}`;
+  const title = isNew ? "Add Patient" : "Edit Patient";
+
+  if (loading) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border" role="status">
+          <span className="visually-hidden">Loading</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* ── page header ───────────────────────────────────────── */}
+      <div className="d-flex align-items-center gap-2 mb-4 flex-wrap">
+        <Link to={backTo} className="btn btn-sm btn-outline-secondary">
+          <i className="bi bi-arrow-left me-1" aria-hidden="true" />
+          Back
+        </Link>
+        <h1 className="h3 mb-0">{title}</h1>
+      </div>
+
+      {apiError && (
+        <div className="alert alert-danger" role="alert">
+          <i
+            className="bi bi-exclamation-triangle-fill me-2"
+            aria-hidden="true"
+          />
+          {apiError}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="row g-4">
+          {/* ── Patient Identity ────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Patient Identity</div>
+              <div className="card-body">
+                <div className="row g-3">
+                  {/* Name */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="name" className="form-label">
+                      Name{" "}
+                      <span className="text-danger" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      className={`form-control${errors.name ? " is-invalid" : ""}`}
+                      value={form.name}
+                      onChange={handleChange}
+                      maxLength={50}
+                    />
+                    {errors.name && (
+                      <div className="invalid-feedback">{errors.name}</div>
+                    )}
+                  </div>
+
+                  {/* Species */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="species" className="form-label">
+                      Species{" "}
+                      <span className="text-danger" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <select
+                      id="species"
+                      name="species"
+                      className={`form-select${errors.species ? " is-invalid" : ""}`}
+                      value={form.species}
+                      onChange={handleChange}
+                    >
+                      <option value="">Select species…</option>
+                      {SPECIES_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {capitalize(s)}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.species && (
+                      <div className="invalid-feedback">{errors.species}</div>
+                    )}
+                  </div>
+
+                  {/* Breed */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="breed" className="form-label">
+                      Breed
+                    </label>
+                    <input
+                      id="breed"
+                      name="breed"
+                      type="text"
+                      className="form-control"
+                      value={form.breed}
+                      onChange={handleChange}
+                      maxLength={100}
+                    />
+                  </div>
+
+                  {/* Sex */}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="sex" className="form-label">
+                      Sex
+                    </label>
+                    <select
+                      id="sex"
+                      name="sex"
+                      className="form-select"
+                      value={form.sex}
+                      onChange={handleChange}
+                    >
+                      <option value="">Unknown</option>
+                      {SEX_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {capitalize(s)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Is Altered */}
+                  <div className="col-sm-4 col-md-3 d-flex align-items-end">
+                    <div className="form-check mb-1">
+                      <input
+                        id="is_altered"
+                        name="is_altered"
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={form.is_altered}
+                        onChange={handleChange}
+                      />
+                      <label htmlFor="is_altered" className="form-check-label">
+                        Altered (spayed / neutered)
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="date_of_birth" className="form-label">
+                      Date of Birth
+                    </label>
+                    <input
+                      id="date_of_birth"
+                      name="date_of_birth"
+                      type="date"
+                      className="form-control"
+                      value={form.date_of_birth}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  {/* Approximate Age */}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="approximate_age" className="form-label">
+                      Approximate Age
+                    </label>
+                    <input
+                      id="approximate_age"
+                      name="approximate_age"
+                      type="text"
+                      className="form-control"
+                      placeholder="e.g. 3 years"
+                      value={form.approximate_age}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  {/* Color */}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="color" className="form-label">
+                      Color
+                    </label>
+                    <input
+                      id="color"
+                      name="color"
+                      type="text"
+                      className="form-control"
+                      value={form.color}
+                      onChange={handleChange}
+                      maxLength={100}
+                    />
+                  </div>
+
+                  {/* Microchip */}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="microchip_number" className="form-label">
+                      Microchip Number
+                    </label>
+                    <input
+                      id="microchip_number"
+                      name="microchip_number"
+                      type="text"
+                      className="form-control"
+                      value={form.microchip_number}
+                      onChange={handleChange}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Client ───────────────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Client</div>
+              <div className="card-body">
+                <div className="row g-3">
+                  {/* Primary Client */}
+                  <div className="col-sm-6">
+                    <label htmlFor="primary_client_id" className="form-label">
+                      Primary Client (Guarantor){" "}
+                      <span className="text-danger" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <ClientPicker
+                      inputId="primary_client_id"
+                      clients={clients}
+                      selected={
+                        form.primary_client_id ? [form.primary_client_id] : []
+                      }
+                      onChange={(ids) =>
+                        setForm((f) => ({
+                          ...f,
+                          primary_client_id: ids[0] ?? "",
+                        }))
+                      }
+                      isInvalid={!!errors.primary_client_id}
+                      single
+                      placeholder="Search primary client…"
+                    />
+                    {errors.primary_client_id && (
+                      <div className="invalid-feedback d-block">
+                        {errors.primary_client_id}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Additional Clients */}
+                  <div className="col-sm-6">
+                    <label
+                      htmlFor="additional_client_ids"
+                      className="form-label"
+                    >
+                      Additional Clients
+                    </label>
+                    <ClientPicker
+                      inputId="additional_client_ids"
+                      clients={clients.filter(
+                        (c) => c._id !== form.primary_client_id,
+                      )}
+                      selected={form.additional_client_ids}
+                      onChange={(ids) =>
+                        setForm((f) => ({ ...f, additional_client_ids: ids }))
+                      }
+                      placeholder="Search additional clients…"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Location ─────────────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Location</div>
+              <div className="card-body">
+                <div className="row g-3">
+                  <div className="col-sm-6">
+                    <label htmlFor="location_id" className="form-label">
+                      Primary Location
+                    </label>
+                    <select
+                      id="location_id"
+                      name="location_id"
+                      className="form-select"
+                      value={form.location_id}
+                      onChange={handleChange}
+                    >
+                      <option value="">Not specified</option>
+                      {locations.map((l) => (
+                        <option key={l._id} value={l._id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Notes ────────────────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Notes</div>
+              <div className="card-body">
+                <label htmlFor="notes" className="form-label">
+                  General Clinical Notes
+                </label>
+                <textarea
+                  id="notes"
+                  name="notes"
+                  className="form-control"
+                  rows={4}
+                  value={form.notes}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ── Actions ──────────────────────────────────────────── */}
+          <div className="col-12 d-flex gap-2">
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm me-2"
+                    aria-hidden="true"
+                  />
+                  Saving…
+                </>
+              ) : isNew ? (
+                "Add Patient"
+              ) : (
+                "Save Changes"
+              )}
+            </button>
+            <Link to={backTo} className="btn btn-outline-secondary">
+              Cancel
+            </Link>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+};
 
 export default PatientFormPage;

@@ -33,7 +33,7 @@ const createClient = async (token) => {
 const validPatient = (clientId) => ({
   name: "Buddy",
   species: "canine",
-  client_id: clientId,
+  primary_client_id: clientId,
 });
 
 const createPatient = (token, data) =>
@@ -184,8 +184,8 @@ describe("POST /api/v1/patients/", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 400 if client_id is missing", async () => {
-    const { client_id: _omit, ...noClient } = validPatient(clientId);
+  it("returns 400 if primary_client_id is missing", async () => {
+    const { primary_client_id: _omit, ...noClient } = validPatient(clientId);
     const res = await createPatient(adminToken, noClient);
 
     expect(res.status).toBe(400);
@@ -818,7 +818,7 @@ describe("GET /api/v1/patients/client/:clientId", () => {
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBe(2);
-    expect(res.body.every((p) => p.client_id === clientId)).toBe(true);
+    expect(res.body.every((p) => p.primary_client_id === clientId)).toBe(true);
   });
 
   it("returns empty array for a client with no patients", async () => {

@@ -42,7 +42,7 @@ const seedFixtures = async (adminToken) => {
     .send({
       name: "Service Pet",
       species: "feline",
-      client_id: clientRes.body._id,
+      primary_client_id: clientRes.body._id,
     });
 
   return {

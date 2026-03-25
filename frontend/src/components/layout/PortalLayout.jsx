@@ -15,8 +15,13 @@ const PortalLayout = () => {
       {/* ── Top navbar ── */}
       <header className="navbar navbar-expand-sm navbar-light bg-white border-bottom shadow-sm sticky-top">
         <div className="container">
-          <NavLink to="/portal" className="navbar-brand fw-bold text-primary">
-            OpenVetra
+          <NavLink to="/portal" className="navbar-brand py-0">
+            <img
+              src="/logo-horizontal.svg"
+              alt="OpenVetra"
+              height="36"
+              style={{ display: "block" }}
+            />
           </NavLink>
 
           <button

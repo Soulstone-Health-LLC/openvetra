@@ -41,6 +41,11 @@ const LoginPage = () => {
         aria-hidden="true"
       >
         <div className="text-white text-center p-5">
+          <img
+            src="/logo-mark.svg"
+            alt="OpenVetra"
+            style={{ width: 180, maxWidth: "60%", marginBottom: "1.5rem" }}
+          />
           <h1 className="display-5 fw-bold">OpenVetra</h1>
           <p className="lead mt-2" style={{ color: "var(--ov-secondary)" }}>
             Open-source veterinary practice management.

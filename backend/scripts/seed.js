@@ -613,10 +613,10 @@ try {
       ? {
           $or: [
             { microchip_number: data.microchip_number },
-            { name: data.name, client_id: data.client_id },
+            { name: data.name, primary_client_id: data.primary_client_id },
           ],
         }
-      : { name: data.name, client_id: data.client_id };
+      : { name: data.name, primary_client_id: data.primary_client_id };
     const existing = await Patient.findOne(query);
     if (existing) {
       console.log(`  – patient ${data.name} already exists`);
@@ -641,7 +641,7 @@ try {
     date_of_birth: new Date("2019-06-15"),
     color: "Golden",
     microchip_number: "985141002345678",
-    client_id: client1._id,
+    primary_client_id: client1._id,
     location_id: location._id,
   });
   const patient2 = await upsertPatient({
@@ -653,7 +653,7 @@ try {
     date_of_birth: new Date("2021-03-22"),
     color: "Black",
     microchip_number: "985141002345679",
-    client_id: client1._id,
+    primary_client_id: client1._id,
     location_id: location._id,
   });
   // Carlos's cat
@@ -666,7 +666,7 @@ try {
     date_of_birth: new Date("2018-11-05"),
     color: "Tabby",
     microchip_number: "985141002345680",
-    client_id: client2._id,
+    primary_client_id: client2._id,
     location_id: location._id,
   });
   // Amy's pets
@@ -679,7 +679,7 @@ try {
     date_of_birth: new Date("2020-07-18"),
     color: "Brown Tabby",
     microchip_number: "985141002345681",
-    client_id: client3._id,
+    primary_client_id: client3._id,
     location_id: location._id,
   });
   const patient5 = await upsertPatient({
@@ -691,7 +691,7 @@ try {
     date_of_birth: new Date("2022-01-10"),
     color: "Tan",
     microchip_number: "985141002345682",
-    client_id: client3._id,
+    primary_client_id: client3._id,
     location_id: location._id,
   });
   // Tom's dog
@@ -704,7 +704,7 @@ try {
     date_of_birth: new Date("2017-09-30"),
     color: "Black & Tan",
     microchip_number: "985141002345683",
-    client_id: client4._id,
+    primary_client_id: client4._id,
     location_id: location._id,
   });
   // Diane's bird
@@ -716,7 +716,7 @@ try {
     is_altered: false,
     approximate_age: "3 years",
     color: "Yellow & Grey",
-    client_id: client5._id,
+    primary_client_id: client5._id,
     location_id: location._id,
   });
   // Diane's cat
@@ -729,7 +729,7 @@ try {
     date_of_birth: new Date("2015-04-20"),
     color: "White",
     microchip_number: "985141002345684",
-    client_id: client5._id,
+    primary_client_id: client5._id,
     location_id: location._id,
   });
   // Robert's dog (walk-in)
@@ -742,7 +742,7 @@ try {
     date_of_birth: new Date("2020-12-01"),
     color: "Brindle",
     microchip_number: "985141002345685",
-    client_id: client6._id,
+    primary_client_id: client6._id,
     location_id: location._id,
   });
 

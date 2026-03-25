@@ -1,5 +1,6 @@
 import asyncHandler from "express-async-handler";
 import Client from "../models/clientModel.js";
+import Patient from "../models/patientModel.js";
 
 // ─── CREATE CLIENT ────────────────────────────────────────────────────────────
 // @desc    Create a new client record
@@ -44,8 +45,45 @@ const createClient = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/clients/
 // @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
 const getClients = asyncHandler(async (req, res) => {
-  const clients = await Client.find({}).sort({ last_name: 1, first_name: 1 });
-  res.json(clients);
+  const clients = await Client.find({})
+    .sort({ last_name: 1, first_name: 1 })
+    .lean();
+
+  const clientIds = clients.map((c) => c._id);
+  const counts = await Patient.aggregate([
+    {
+      $match: {
+        $or: [
+          { primary_client_id: { $in: clientIds } },
+          { additional_client_ids: { $in: clientIds } },
+        ],
+      },
+    },
+    {
+      $facet: {
+        primary: [{ $group: { _id: "$primary_client_id", n: { $sum: 1 } } }],
+        additional: [
+          { $unwind: "$additional_client_ids" },
+          { $group: { _id: "$additional_client_ids", n: { $sum: 1 } } },
+        ],
+      },
+    },
+  ]);
+
+  const countMap = {};
+  for (const { _id, n } of counts[0]?.primary ?? []) {
+    countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
+  }
+  for (const { _id, n } of counts[0]?.additional ?? []) {
+    countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
+  }
+
+  const result = clients.map((c) => ({
+    ...c,
+    patient_count: countMap[String(c._id)] ?? 0,
+  }));
+
+  res.json(result);
 });
 
 // ─── GET CLIENT BY ID ─────────────────────────────────────────────────────────

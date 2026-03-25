@@ -21,7 +21,8 @@ const createPatient = asyncHandler(async (req, res) => {
     approximate_age,
     color,
     microchip_number,
-    client_id,
+    primary_client_id,
+    additional_client_ids,
     location_id,
     notes,
   } = req.body;
@@ -36,7 +37,8 @@ const createPatient = asyncHandler(async (req, res) => {
     approximate_age,
     color,
     microchip_number: microchip_number || undefined,
-    client_id,
+    primary_client_id,
+    additional_client_ids,
     location_id,
     notes,
     created_by: req.user._id,
@@ -103,7 +105,8 @@ const updatePatient = asyncHandler(async (req, res) => {
     approximate_age,
     color,
     microchip_number,
-    client_id,
+    primary_client_id,
+    additional_client_ids,
     location_id,
     is_active,
     notes,
@@ -121,7 +124,10 @@ const updatePatient = asyncHandler(async (req, res) => {
   if (color !== undefined) patient.color = color || undefined;
   if (microchip_number !== undefined)
     patient.microchip_number = microchip_number || undefined;
-  if (client_id !== undefined) patient.client_id = client_id;
+  if (primary_client_id !== undefined)
+    patient.primary_client_id = primary_client_id;
+  if (additional_client_ids !== undefined)
+    patient.additional_client_ids = additional_client_ids;
   if (location_id !== undefined) patient.location_id = location_id || undefined;
   if (is_active !== undefined) patient.is_active = is_active;
   if (notes !== undefined) patient.notes = notes || undefined;
@@ -154,8 +160,11 @@ const markDeceased = asyncHandler(async (req, res) => {
     throw new Error("Patient not found");
   }
 
-  patient.is_deceased = true;
-  patient.deceased_date = req.body?.deceased_date || new Date();
+  const markingDeceased = req.body?.is_deceased !== false;
+  patient.is_deceased = markingDeceased;
+  patient.deceased_date = markingDeceased
+    ? req.body?.deceased_date || new Date()
+    : null;
   patient.updated_by = req.user._id;
   patient._changedBy = req.user._id;
   await patient.save();
@@ -227,7 +236,12 @@ const getTimeline = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/patients/client/:clientId
 // @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
 const getPatientsByClient = asyncHandler(async (req, res) => {
-  const patients = await Patient.find({ client_id: req.params.clientId }).sort({
+  const patients = await Patient.find({
+    $or: [
+      { primary_client_id: req.params.clientId },
+      { additional_client_ids: req.params.clientId },
+    ],
+  }).sort({
     name: 1,
   });
   res.json(patients);

@@ -41,7 +41,7 @@ const seedFixtures = async (adminToken) => {
     .send({
       name: "Lab Pet",
       species: "canine",
-      client_id: clientRes.body._id,
+      primary_client_id: clientRes.body._id,
     });
 
   return {

@@ -305,8 +305,13 @@ const AdminLayout = () => {
             <span className="navbar-toggler-icon" />
           </button>
 
-          <NavLink to="/admin/dashboard" className="navbar-brand fw-bold">
-            OpenVetra
+          <NavLink to="/admin/dashboard" className="navbar-brand py-0">
+            <img
+              src="/logo-horizontal-white.svg"
+              alt="OpenVetra"
+              height="36"
+              style={{ display: "block" }}
+            />
           </NavLink>
 
           {/* User identity dropdown */}

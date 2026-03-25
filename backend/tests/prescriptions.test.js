@@ -27,7 +27,7 @@ const seedFixtures = async (adminToken) => {
   const patientRes = await request(app)
     .post(PATIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ name: "Rx Pet", species: "feline", client_id: clientRes.body._id });
+    .send({ name: "Rx Pet", species: "feline", primary_client_id: clientRes.body._id });
 
   const locationRes = await request(app)
     .post(LOCATIONS)

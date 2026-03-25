@@ -60,7 +60,7 @@ describe("GET /api/v1/invoices", () => {
     const patientRes = await request(app)
       .post(PATIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "InvPet", species: "canine", client_id: clientId });
+      .send({ name: "InvPet", species: "canine", primary_client_id: clientId });
     patientId = patientRes.body._id;
 
     // Create service items:

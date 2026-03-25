@@ -87,7 +87,11 @@ describe("GET /api/v1/portal", () => {
     const patientRes = await request(app)
       .post(PATIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "PortalPet", species: "feline", client_id: clientId });
+      .send({
+        name: "PortalPet",
+        species: "feline",
+        primary_client_id: clientId,
+      });
     patientId = patientRes.body._id;
 
     // Create patient owned by the other client
@@ -97,7 +101,7 @@ describe("GET /api/v1/portal", () => {
       .send({
         name: "OtherPet",
         species: "canine",
-        client_id: otherClientId,
+        primary_client_id: otherClientId,
       });
     otherPatientId = otherPatientRes.body._id;
   });

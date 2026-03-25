@@ -51,10 +51,14 @@ const patientSchema = new mongoose.Schema(
       sparse: true,
       unique: true,
     },
-    client_id: {
+    primary_client_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Client",
-      required: [true, "Client is required"],
+      required: [true, "Primary client is required"],
+    },
+    additional_client_ids: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Client" }],
+      default: [],
     },
     location_id: {
       type: mongoose.Schema.Types.ObjectId,

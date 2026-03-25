@@ -19,7 +19,10 @@ const getOwnPatient = async (userId, patientId) => {
   if (!client) return null;
   return Patient.findOne({
     _id: patientId,
-    client_id: client._id,
+    $or: [
+      { primary_client_id: client._id },
+      { additional_client_ids: client._id },
+    ],
     is_active: true,
   });
 };
@@ -36,7 +39,10 @@ const getPortalPatients = asyncHandler(async (req, res) => {
   }
 
   const patients = await Patient.find({
-    client_id: client._id,
+    $or: [
+      { primary_client_id: client._id },
+      { additional_client_ids: client._id },
+    ],
     is_active: true,
   }).sort({ name: 1 });
 

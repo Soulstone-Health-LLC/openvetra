@@ -63,7 +63,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
     const patientRes = await request(app)
       .post(PATIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "ReportPet", species: "canine", client_id: clientId });
+      .send({ name: "ReportPet", species: "canine", primary_client_id: clientId });
     patientId = patientRes.body._id;
   });
 

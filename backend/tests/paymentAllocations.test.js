@@ -59,7 +59,7 @@ const seedFixtures = async (adminToken) => {
   const patientRes = await request(app)
     .post(PATIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ name: "Ledger", species: "canine", client_id: clientId });
+    .send({ name: "Ledger", species: "canine", primary_client_id: clientId });
   const patientId = patientRes.body._id;
 
   // Payment for client 1
