@@ -137,14 +137,25 @@ const PatientFormPage = () => {
     setApiError(null);
     try {
       const payload = { ...form };
-      if (!payload.breed) delete payload.breed;
+      // Fields that are optional — on create omit them entirely if blank;
+      // on edit send null so the backend clears the stored value.
+      const optionalFields = [
+        "breed",
+        "date_of_birth",
+        "approximate_age",
+        "color",
+        "microchip_number",
+        "notes",
+      ];
+      for (const field of optionalFields) {
+        if (!payload[field]) {
+          if (isNew) delete payload[field];
+          else payload[field] = null;
+        }
+      }
+      // sex / location_id: omit when blank on both create and edit
       if (!payload.sex) delete payload.sex;
-      if (!payload.date_of_birth) delete payload.date_of_birth;
-      if (!payload.approximate_age) delete payload.approximate_age;
-      if (!payload.color) delete payload.color;
-      if (!payload.microchip_number) delete payload.microchip_number;
       if (!payload.location_id) delete payload.location_id;
-      if (!payload.notes) delete payload.notes;
       delete payload.client_id; // guard: never send old singular fields
       delete payload.client_ids;
 
@@ -310,14 +321,28 @@ const PatientFormPage = () => {
                     <label htmlFor="date_of_birth" className="form-label">
                       Date of Birth
                     </label>
-                    <input
-                      id="date_of_birth"
-                      name="date_of_birth"
-                      type="date"
-                      className="form-control"
-                      value={form.date_of_birth}
-                      onChange={handleChange}
-                    />
+                    <div className="input-group">
+                      <input
+                        id="date_of_birth"
+                        name="date_of_birth"
+                        type="date"
+                        className="form-control"
+                        value={form.date_of_birth}
+                        onChange={handleChange}
+                      />
+                      {form.date_of_birth && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() =>
+                            setForm((f) => ({ ...f, date_of_birth: "" }))
+                          }
+                          aria-label="Clear date of birth"
+                        >
+                          <i className="bi bi-x" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Approximate Age */}
