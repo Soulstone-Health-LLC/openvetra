@@ -1,0 +1,7 @@
+import api from "./client.js";
+
+export const getAll = (params) => api.get("/vaccinations", { params });
+export const getById = (id) => api.get(`/vaccinations/${id}`);
+export const create = (data) => api.post("/vaccinations", data);
+export const update = (id, data) => api.put(`/vaccinations/${id}`, data);
+export const remove = (id) => api.delete(`/vaccinations/${id}`);
