@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as clientsApi from "../../../api/clients.js";
 import * as patientsApi from "../../../api/patients.js";
+import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
 
@@ -175,19 +176,6 @@ const ClientDetailPage = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null); // { title, message, onConfirm, variant?, confirmLabel? }
-  const [menuOpen, setMenuOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -390,52 +378,15 @@ const ClientDetailPage = () => {
                 <i className="bi bi-pencil me-1" aria-hidden="true" />
                 Edit
               </Link>
-              <div className="dropdown" ref={dropdownRef}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  aria-expanded={menuOpen}
-                  aria-label="More actions"
-                  disabled={actioning}
-                >
-                  <i className="bi bi-three-dots-vertical" aria-hidden="true" />
-                </button>
-                <ul
-                  className={`dropdown-menu dropdown-menu-end dropdown-menu-light${menuOpen ? " show" : ""}`}
-                  style={{ top: "100%", right: 0, left: "auto" }}
-                >
-                  {isActive ? (
-                    <li>
-                      <button
-                        type="button"
-                        className="dropdown-item text-danger"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          handleDeactivate();
-                        }}
-                        disabled={actioning}
-                      >
-                        Deactivate
-                      </button>
-                    </li>
-                  ) : (
-                    <li>
-                      <button
-                        type="button"
-                        className="dropdown-item text-success"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          handleActivate();
-                        }}
-                        disabled={actioning}
-                      >
-                        Activate
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              </div>
+              <ActionMenu
+                ariaLabel="More actions"
+                disabled={actioning}
+                items={[
+                  isActive
+                    ? { label: "Deactivate", onClick: handleDeactivate, variant: "danger" }
+                    : { label: "Activate", onClick: handleActivate, variant: "success" },
+                ]}
+              />
             </div>
           </div>
         </div>

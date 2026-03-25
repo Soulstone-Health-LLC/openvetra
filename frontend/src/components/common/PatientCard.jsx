@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import ActionMenu from "./ActionMenu.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -56,19 +56,6 @@ const PatientCard = ({
   actioning = false,
 }) => {
   const patientId = patient._id;
-  const [menuOpen, setMenuOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
 
   const speciesBreed = [capitalize(patient.species), patient.breed]
     .filter(Boolean)
@@ -142,65 +129,26 @@ const PatientCard = ({
               Edit
             </Link>
             {(onMarkDeceased || onToggleActive) && (
-              <div className="dropdown" ref={dropdownRef}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  aria-expanded={menuOpen}
-                  aria-label="More actions"
-                  disabled={actioning}
-                >
-                  <i className="bi bi-three-dots-vertical" aria-hidden="true" />
-                </button>
-                <ul
-                  className={`dropdown-menu dropdown-menu-end dropdown-menu-light${menuOpen ? " show" : ""}`}
-                  style={{ top: "100%", right: 0, left: "auto" }}
-                >
-                  {patient.is_deceased ? (
-                    <li>
-                      <button
-                        type="button"
-                        className="dropdown-item text-success"
-                        onClick={() => { setMenuOpen(false); onMarkDeceased(); }}
-                        disabled={actioning}
-                      >
-                        Mark as Alive
-                      </button>
-                    </li>
-                  ) : (
-                    <>
-                      {onToggleActive && (
-                        <li>
-                          <button
-                            type="button"
-                            className="dropdown-item"
-                            onClick={() => { setMenuOpen(false); onToggleActive(); }}
-                            disabled={actioning}
-                          >
-                            {patient.is_active === false ? "Mark as Active" : "Mark as Inactive"}
-                          </button>
-                        </li>
-                      )}
-                      {onMarkDeceased && onToggleActive && (
-                        <li><hr className="dropdown-divider" /></li>
-                      )}
-                      {onMarkDeceased && (
-                        <li>
-                          <button
-                            type="button"
-                            className="dropdown-item text-danger"
-                            onClick={() => { setMenuOpen(false); onMarkDeceased(); }}
-                            disabled={actioning}
-                          >
-                            Mark as Deceased
-                          </button>
-                        </li>
-                      )}
-                    </>
-                  )}
-                </ul>
-              </div>
+              <ActionMenu
+                ariaLabel="More actions"
+                disabled={actioning}
+                items={
+                  patient.is_deceased
+                    ? [{ label: "Mark as Alive", onClick: onMarkDeceased, variant: "success" }]
+                    : [
+                        ...(onToggleActive
+                          ? [{
+                              label: patient.is_active === false ? "Mark as Active" : "Mark as Inactive",
+                              onClick: onToggleActive,
+                            }]
+                          : []),
+                        ...(onMarkDeceased && onToggleActive ? [{ type: "divider" }] : []),
+                        ...(onMarkDeceased
+                          ? [{ label: "Mark as Deceased", onClick: onMarkDeceased, variant: "danger" }]
+                          : []),
+                      ]
+                }
+              />
             )}
           </div>
         </div>
