@@ -69,6 +69,8 @@ const ClientFormPage = () => {
     const errs = {};
     if (!form.first_name.trim()) errs.first_name = "First name is required.";
     if (!form.last_name.trim()) errs.last_name = "Last name is required.";
+    if (!form.email.trim()) errs.email = "Email is required.";
+    if (!form.phone.trim()) errs.phone = "Phone is required.";
     return errs;
   };
 
@@ -94,8 +96,6 @@ const ClientFormPage = () => {
     try {
       const payload = { ...form };
       const optionalFields = [
-        "email",
-        "phone",
         "address_line1",
         "address_line2",
         "city",
@@ -204,31 +204,37 @@ const ClientFormPage = () => {
                   </div>
                   <div className="col-sm-6">
                     <label htmlFor="email" className="form-label">
-                      Email
+                      Email <span className="text-danger">*</span>
                     </label>
                     <input
                       id="email"
                       name="email"
                       type="email"
-                      className="form-control"
+                      className={`form-control${errors.email ? " is-invalid" : ""}`}
                       value={form.email}
                       onChange={handleChange}
                       autoComplete="email"
                     />
+                    {errors.email && (
+                      <div className="invalid-feedback">{errors.email}</div>
+                    )}
                   </div>
                   <div className="col-sm-6">
                     <label htmlFor="phone" className="form-label">
-                      Phone
+                      Phone <span className="text-danger">*</span>
                     </label>
                     <input
                       id="phone"
                       name="phone"
                       type="tel"
-                      className="form-control"
+                      className={`form-control${errors.phone ? " is-invalid" : ""}`}
                       value={form.phone}
                       onChange={handleChange}
                       autoComplete="tel"
                     />
+                    {errors.phone && (
+                      <div className="invalid-feedback">{errors.phone}</div>
+                    )}
                   </div>
                 </div>
               </div>

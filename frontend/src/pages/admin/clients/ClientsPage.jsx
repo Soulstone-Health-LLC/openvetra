@@ -84,14 +84,19 @@ const ClientsPage = () => {
               <label htmlFor="client-search" className="form-label">
                 Search
               </label>
-              <input
-                id="client-search"
-                type="search"
-                className="form-control"
-                placeholder="Name, email, or phone…"
-                value={search}
-                onChange={handleSearchChange}
-              />
+              <div className="input-group">
+                <span className="input-group-text">
+                  <i className="bi bi-search" aria-hidden="true" />
+                </span>
+                <input
+                  id="client-search"
+                  type="search"
+                  className="form-control"
+                  placeholder="Name, email, or phone…"
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </div>
             </div>
             <div className="col-sm-3 col-md-2">
               <label htmlFor="status-filter" className="form-label">

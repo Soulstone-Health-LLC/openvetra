@@ -135,6 +135,9 @@ const PatientsPage = () => {
                 Search
               </label>
               <div className="input-group">
+                <span className="input-group-text">
+                  <i className="bi bi-search" aria-hidden="true" />
+                </span>
                 <input
                   id="patient-search"
                   type="search"

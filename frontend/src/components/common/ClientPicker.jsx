@@ -98,18 +98,23 @@ const ClientPicker = ({
       ) : (
         <>
           {/* Search input */}
-          <input
-            id={inputId}
-            type="text"
-            className={`form-control${isInvalid ? " is-invalid" : ""}`}
-            placeholder={placeholder}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => setOpen(true)}
-            autoComplete="off"
-            aria-autocomplete="list"
-            aria-expanded={open}
-          />
+          <div className={`input-group${isInvalid ? " is-invalid" : ""}`}>
+            <span className="input-group-text">
+              <i className="bi bi-search" aria-hidden="true" />
+            </span>
+            <input
+              id={inputId}
+              type="text"
+              className={`form-control${isInvalid ? " is-invalid" : ""}`}
+              placeholder={placeholder}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => setOpen(true)}
+              autoComplete="off"
+              aria-autocomplete="list"
+              aria-expanded={open}
+            />
+          </div>
         </>
       )}
 

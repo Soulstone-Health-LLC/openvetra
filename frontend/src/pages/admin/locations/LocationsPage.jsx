@@ -118,17 +118,22 @@ const LocationsPage = () => {
               <label htmlFor="location-search" className="form-label">
                 Search
               </label>
-              <input
-                id="location-search"
-                type="search"
-                className="form-control"
-                placeholder="Name, city, or state…"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-              />
+              <div className="input-group">
+                <span className="input-group-text">
+                  <i className="bi bi-search" aria-hidden="true" />
+                </span>
+                <input
+                  id="location-search"
+                  type="search"
+                  className="form-control"
+                  placeholder="Name, city, or state…"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
             </div>
             <div className="col-sm-3 col-md-2">
               <label htmlFor="status-filter" className="form-label">
