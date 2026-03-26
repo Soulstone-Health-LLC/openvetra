@@ -1,6 +1,10 @@
 import asyncHandler from "express-async-handler";
+import bcrypt from "bcryptjs";
 import Client from "../models/clientModel.js";
 import Patient from "../models/patientModel.js";
+import User from "../models/userModel.js";
+
+const BCRYPT_ROUNDS = 10;
 
 // ─── CREATE CLIENT ────────────────────────────────────────────────────────────
 // @desc    Create a new client record
@@ -210,6 +214,91 @@ const invitePortal = asyncHandler(async (req, res) => {
   });
 });
 
+// ─── CREATE PORTAL ACCOUNT ────────────────────────────────────────────────────
+// @desc    Admin creates a portal User account and links it to the client
+// @route   POST /api/v1/clients/:id/create-portal-account
+// @access  Admin, Office Staff
+const createPortalAccount = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+  if (client.portal_user_id) {
+    res.status(400);
+    throw new Error("Client already has a portal account");
+  }
+
+  const { email, password } = req.body;
+  if (!email || !password) {
+    res.status(400);
+    throw new Error("email and password are required");
+  }
+
+  const existingUser = await User.findOne({ email });
+  if (existingUser && existingUser.is_active) {
+    res.status(400);
+    throw new Error("A user account already exists for that email address");
+  }
+
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  let user;
+  if (existingUser) {
+    // Reactivate the previously revoked account with the new password
+    existingUser.password_hash = hashedPassword;
+    existingUser.is_active = true;
+    existingUser._changedBy = req.user._id;
+    await existingUser.save();
+    user = existingUser;
+  } else {
+    user = new User({
+      email,
+      password_hash: hashedPassword,
+      is_active: true,
+      app_role: "pet_owner",
+    });
+    user._changedBy = req.user._id;
+    await user.save();
+  }
+
+  client.portal_user_id = user._id;
+  client.updated_by = req.user._id;
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.status(201).json(client);
+});
+
+// ─── REVOKE PORTAL ACCOUNT ────────────────────────────────────────────────────
+// @desc    Admin unlinks and deactivates the portal User account for a client
+// @route   DELETE /api/v1/clients/:id/portal-account
+// @access  Admin
+const revokePortalAccount = asyncHandler(async (req, res) => {
+  const client = await Client.findById(req.params.id);
+  if (!client) {
+    res.status(404);
+    throw new Error("Client not found");
+  }
+  if (!client.portal_user_id) {
+    res.status(400);
+    throw new Error("Client does not have a portal account");
+  }
+
+  const user = await User.findById(client.portal_user_id);
+  if (user) {
+    user.is_active = false;
+    user._changedBy = req.user._id;
+    await user.save();
+  }
+
+  client.portal_user_id = null;
+  client.updated_by = req.user._id;
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.json(client);
+});
+
 export {
   createClient,
   getClients,
@@ -218,4 +307,6 @@ export {
   activateClient,
   deactivateClient,
   invitePortal,
+  createPortalAccount,
+  revokePortalAccount,
 };
