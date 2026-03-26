@@ -109,7 +109,7 @@ assist the veterinarian.
 - Cannot create or delete prescriptions or diagnoses
 - Cannot manage user accounts or practice settings
 
-### Receptionist (Authenticated)
+### Office Staff (Authenticated)
 
 Front-desk staff who manage scheduling and client communication.
 
@@ -129,15 +129,6 @@ Practice manager with full access to staff management and system configuration.
 - Practice settings: instance name, branding
 - Access to all reports including audit log
 
-### Super User (Authenticated)
-
-Multi-location operations staff or senior manager with full clinical and content
-access but without user management rights.
-
-- All Veterinarian capabilities
-- Access to all reports
-- Cannot manage user accounts or practice settings
-
 ### Pet Owner (Authenticated — Portal)
 
 A client of the veterinary practice who has registered for the pet owner portal.
@@ -151,22 +142,28 @@ A client of the veterinary practice who has registered for the pet owner portal.
 
 ### Role Summary Table
 
-| Permission                  | Admin | Super User | Veterinarian | Vet Tech | Receptionist | Pet Owner    |
-| --------------------------- | ----- | ---------- | ------------ | -------- | ------------ | ------------ |
-| View patient records        | ✓     | ✓          | ✓            | ✓        | ✓ (limited)  | ✓ (own pets) |
-| Create/edit patient records | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
-| Create/edit visit records   | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
-| Create/sign prescriptions   | ✓     | ✓          | ✓            | ✗        | ✗            | ✗            |
-| Record vaccinations         | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
-| Record lab results          | ✓     | ✓          | ✓            | ✓        | ✗            | ✗            |
-| Create/edit appointments    | ✓     | ✓          | ✓            | ✗        | ✓            | ✗            |
-| Manage clients              | ✓     | ✓          | ✓            | ✗        | ✓            | ✗            |
-| Upload documents            | ✓     | ✓          | ✓            | ✓        | ✓            | ✗            |
-| View reports                | ✓     | ✓          | ✓            | ✗        | ✗            | ✗            |
-| Manage user accounts        | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
-| Manage locations            | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
-| Practice settings           | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
-| View audit log              | ✓     | ✗          | ✗            | ✗        | ✗            | ✗            |
+| Permission                  | Admin | Veterinarian | Vet Tech | Office Staff | Pet Owner    |
+| --------------------------- | ----- | ------------ | -------- | ------------ | ------------ |
+| View patient records        | ✓     | ✓            | ✓        | ✓ (limited)  | ✓ (own pets) |
+| Create/edit patient records | ✓     | ✓            | ✓        | ✗            | ✗            |
+| Create/edit visit records   | ✓     | ✓            | ✓        | ✗            | ✗            |
+| Create/sign prescriptions   | ✓     | ✓            | ✗        | ✗            | ✗            |
+| Record vaccinations         | ✓     | ✓            | ✓        | ✗            | ✗            |
+| Record lab results          | ✓     | ✓            | ✓        | ✗            | ✗            |
+| Create/edit appointments    | ✓     | ✓            | ✗        | ✓            | ✗            |
+| Manage clients              | ✓     | ✓            | ✗        | ✓            | ✗            |
+| Upload documents            | ✓     | ✓            | ✓        | ✓            | ✗            |
+| View reports                | ✓     | ✓            | ✗        | ✗            | ✗            |
+| Manage user accounts        | ✓     | ✗            | ✗        | ✗            | ✗            |
+| Manage locations            | ✓     | ✗            | ✗        | ✗            | ✗            |
+| Practice settings           | ✓     | ✗            | ✗        | ✗            | ✗            |
+| View audit log              | ✓     | ✗            | ✗        | ✗            | ✗            |
+
+> **Role Implementation:** Roles are stored across two fields. `app_role` on the `User`
+> document controls system access (`"admin"` \| `"staff"` \| `"pet_owner"`). `staff_role`
+> on the linked `Person` profile identifies professional identity
+> (`"veterinarian"` \| `"vet tech"` \| `"office staff"`). Route authorization checks
+> both fields when resolving the effective functional role shown above.
 
 ---
 
@@ -234,7 +231,7 @@ locations.
 | email         | String  | Required, unique, lowercase                                                              |
 | password_hash | String  | bcryptjs, 10 rounds                                                                      |
 | is_active     | Boolean | Default true                                                                             |
-| user_role     | String  | `veterinarian` \| `vet tech` \| `receptionist` \| `super user` \| `admin` \| `pet owner` |
+| app_role      | String  | `admin` \| `staff` \| `pet_owner` — default `pet_owner`                                  |
 | createdAt     | Date    | Auto (timestamps)                                                                        |
 | updatedAt     | Date    | Auto (timestamps)                                                                        |
 
@@ -257,6 +254,7 @@ user account. Pet owner client records use the `Client` model instead.
 | middle_name | String   | Optional, max 50                                   |
 | last_name   | String   | Required, max 50                                   |
 | suffix      | String   | Enum: Jr., Sr., II, III, IV, V, DVM, VMD, CVT, RVT |
+| staff_role  | String   | Optional — `veterinarian` \| `vet tech` \| `office staff`   |
 | is_active   | Boolean  | Default true                                       |
 | created_by  | ObjectId | Ref: User                                          |
 | updated_by  | ObjectId | Ref: User                                          |
@@ -442,7 +440,7 @@ Represents a medication prescribed to a patient during or following a visit.
 | refills         | Number   | Default 0                                                                       |
 | start_date      | Date     | Required                                                                        |
 | end_date        | Date     | Optional                                                                        |
-| prescribed_by   | ObjectId | Ref: User — must hold role `veterinarian`, `super user`, or `admin`             |
+| prescribed_by   | ObjectId | Ref: User — must hold `staff_role: "veterinarian"` or `app_role: "admin"`       |
 | notes           | String   | Optional — instructions or clinical rationale                                   |
 | status          | String   | Enum: `active` \| `completed` \| `discontinued` \| `in error`, default `active` |
 | created_by      | ObjectId | Ref: User                                                                       |
@@ -777,8 +775,8 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 | GET    | /profile      | Private           | Get own person profile    |
 | PUT    | /profile      | Private           | Update own person profile |
 | GET    | /user/:userId | Private           | Get person by user ID     |
-| GET    | /             | Admin, Super User | List all persons          |
-| GET    | /:id          | Admin, Super User | Get person by ID          |
+| GET    | /             | Admin, Staff      | List all persons          |
+| GET    | /:id          | Admin, Staff      | Get person by ID          |
 | PUT    | /:id          | Admin             | Update a person profile   |
 
 ---
@@ -800,13 +798,13 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path               | Auth                                                    | Description                                  |
 | ------ | ------------------ | ------------------------------------------------------- | -------------------------------------------- |
-| POST   | /                  | Admin, Super User, Receptionist                         | Create a client record                       |
-| GET    | /                  | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all clients                             |
-| GET    | /:id               | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get client by ID                             |
-| PUT    | /:id               | Admin, Super User, Receptionist                         | Update a client record                       |
-| PUT    | /:id/activate      | Admin                                                   | Activate a client record                     |
-| PUT    | /:id/deactivate    | Admin                                                   | Deactivate a client record                   |
-| POST   | /:id/invite-portal | Admin, Super User                                       | Send pet owner portal invite to client email |
+| POST   | /                  | Admin, Office Staff                                 | Create a client record                       |
+| GET    | /                  | Admin, Veterinarian, Vet Tech, Office Staff         | List all clients                             |
+| GET    | /:id               | Admin, Veterinarian, Vet Tech, Office Staff         | Get client by ID                             |
+| PUT    | /:id               | Admin, Office Staff                                 | Update a client record                       |
+| PUT    | /:id/activate      | Admin                                               | Activate a client record                     |
+| PUT    | /:id/deactivate    | Admin                                               | Deactivate a client record                   |
+| POST   | /:id/invite-portal | Admin                                               | Send pet owner portal invite to client email |
 
 ---
 
@@ -814,13 +812,13 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path              | Auth                                                    | Description                              |
 | ------ | ----------------- | ------------------------------------------------------- | ---------------------------------------- |
-| POST   | /                 | Admin, Super User, Veterinarian, Vet Tech               | Create a patient record                  |
-| GET    | /                 | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all patients                        |
-| GET    | /:id              | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get patient by ID                        |
-| PUT    | /:id              | Admin, Super User, Veterinarian, Vet Tech               | Update a patient record                  |
-| PUT    | /:id/deceased     | Admin, Super User, Veterinarian                         | Mark patient as deceased                 |
-| GET    | /:id/timeline     | Admin, Super User, Veterinarian, Vet Tech               | Get full clinical timeline for a patient |
-| GET    | /client/:clientId | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List patients by client                  |
+| POST   | /                 | Admin, Veterinarian, Vet Tech               | Create a patient record                  |
+| GET    | /                 | Admin, Veterinarian, Vet Tech, Office Staff | List all patients                        |
+| GET    | /:id              | Admin, Veterinarian, Vet Tech, Office Staff | Get patient by ID                        |
+| PUT    | /:id              | Admin, Veterinarian, Vet Tech               | Update a patient record                  |
+| PUT    | /:id/deceased     | Admin, Veterinarian                         | Mark patient as deceased                 |
+| GET    | /:id/timeline     | Admin, Veterinarian, Vet Tech               | Get full clinical timeline for a patient |
+| GET    | /client/:clientId | Admin, Veterinarian, Vet Tech, Office Staff | List patients by client                  |
 
 ---
 
@@ -828,12 +826,12 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                                                    | Description                  |
 | ------ | ------------------- | ------------------------------------------------------- | ---------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Receptionist           | Create an appointment        |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List all appointments        |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get appointment by ID        |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Receptionist           | Update an appointment        |
-| PUT    | /:id/status         | Admin, Super User, Veterinarian, Receptionist           | Update appointment status    |
-| DELETE | /:id                | Admin, Super User                                       | Delete an appointment        |
+| POST   | /                   | Admin, Veterinarian, Office Staff           | Create an appointment        |
+| GET    | /                   | Admin, Veterinarian, Vet Tech, Office Staff | List all appointments        |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Get appointment by ID        |
+| PUT    | /:id                | Admin, Veterinarian, Office Staff           | Update an appointment        |
+| PUT    | /:id/status         | Admin, Veterinarian, Office Staff           | Update appointment status    |
+| DELETE | /:id                | Admin                                       | Delete an appointment        |
 | GET    | /patient/:patientId | Private                                                 | List appointments by patient |
 
 ---
@@ -842,12 +840,12 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                                      | Description             |
 | ------ | ------------------- | ----------------------------------------- | ----------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Create a visit record   |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all visits         |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get visit by ID         |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a visit record   |
-| PUT    | /:id/complete       | Admin, Super User, Veterinarian           | Mark visit as completed |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List visits by patient  |
+| POST   | /                   | Admin, Veterinarian, Vet Tech | Create a visit record   |
+| GET    | /                   | Admin, Veterinarian, Vet Tech | List all visits         |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get visit by ID         |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a visit record   |
+| PUT    | /:id/complete       | Admin, Veterinarian           | Mark visit as completed |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List visits by patient  |
 
 ---
 
@@ -855,12 +853,12 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                                      | Description                  |
 | ------ | ------------------- | ----------------------------------------- | ---------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a vaccination         |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all vaccination records |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get vaccination record by ID |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a vaccination record  |
-| DELETE | /:id                | Admin, Super User                         | Delete a vaccination record  |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List vaccinations by patient |
+| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a vaccination         |
+| GET    | /                   | Admin, Veterinarian, Vet Tech | List all vaccination records |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get vaccination record by ID |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a vaccination record  |
+| DELETE | /:id                | Admin                         | Delete a vaccination record  |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List vaccinations by patient |
 
 ---
 
@@ -868,12 +866,12 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                            | Description                   |
 | ------ | ------------------- | ------------------------------- | ----------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian | Create a prescription         |
-| GET    | /                   | Admin, Super User, Veterinarian | List all prescriptions        |
-| GET    | /:id                | Admin, Super User, Veterinarian | Get prescription by ID        |
-| PUT    | /:id                | Admin, Super User, Veterinarian | Update a prescription         |
-| PUT    | /:id/status         | Admin, Super User, Veterinarian | Update prescription status    |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian | List prescriptions by patient |
+| POST   | /                   | Admin, Veterinarian | Create a prescription         |
+| GET    | /                   | Admin, Veterinarian | List all prescriptions        |
+| GET    | /:id                | Admin, Veterinarian | Get prescription by ID        |
+| PUT    | /:id                | Admin, Veterinarian | Update a prescription         |
+| PUT    | /:id/status         | Admin, Veterinarian | Update prescription status    |
+| GET    | /patient/:patientId | Admin, Veterinarian | List prescriptions by patient |
 
 ---
 
@@ -881,11 +879,11 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                            | Description               |
 | ------ | ------------------- | ------------------------------- | ------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian | Record a diagnosis        |
-| GET    | /                   | Admin, Super User, Veterinarian | List all diagnoses        |
-| GET    | /:id                | Admin, Super User, Veterinarian | Get diagnosis by ID       |
-| PUT    | /:id                | Admin, Super User, Veterinarian | Update a diagnosis        |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian | List diagnoses by patient |
+| POST   | /                   | Admin, Veterinarian | Record a diagnosis        |
+| GET    | /                   | Admin, Veterinarian | List all diagnoses        |
+| GET    | /:id                | Admin, Veterinarian | Get diagnosis by ID       |
+| PUT    | /:id                | Admin, Veterinarian | Update a diagnosis        |
+| GET    | /patient/:patientId | Admin, Veterinarian | List diagnoses by patient |
 
 ---
 
@@ -893,11 +891,11 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                                      | Description                 |
 | ------ | ------------------- | ----------------------------------------- | --------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a lab result         |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all lab results        |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get lab result by ID        |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a lab result         |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List lab results by patient |
+| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a lab result         |
+| GET    | /                   | Admin, Veterinarian, Vet Tech | List all lab results        |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get lab result by ID        |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a lab result         |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List lab results by patient |
 
 ---
 
@@ -905,14 +903,14 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 | Method | Path                | Auth                                      | Description                   |
 | ------ | ------------------- | ----------------------------------------- | ----------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech | Record a service item         |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech | List all service items        |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Get service item by ID        |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech | Update a service item         |
-| DELETE | /:id                | Admin, Super User                         | Delete a service item         |
-| GET    | /client/:clientId   | Admin, Super User, Veterinarian, Vet Tech | List service items by client  |
-| GET    | /patient/:patientId | Admin, Super User, Veterinarian, Vet Tech | List service items by patient |
-| GET    | /visit/:visitId     | Admin, Super User, Veterinarian, Vet Tech | List service items by visit   |
+| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a service item         |
+| GET    | /                   | Admin, Veterinarian, Vet Tech | List all service items        |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get service item by ID        |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a service item         |
+| DELETE | /:id                | Admin                         | Delete a service item         |
+| GET    | /client/:clientId   | Admin, Veterinarian, Vet Tech | List service items by client  |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List service items by patient |
+| GET    | /visit/:visitId     | Admin, Veterinarian, Vet Tech | List service items by visit   |
 
 ---
 
@@ -923,10 +921,10 @@ documents are stored — every request reflects the current ledger state.
 
 | Method | Path                    | Auth                                          | Description                                                    |
 | ------ | ----------------------- | --------------------------------------------- | -------------------------------------------------------------- |
-| GET    | /client/:clientId       | Admin, Super User, Veterinarian, Receptionist | Generate current statement for a client (all charges/payments) |
-| GET    | /client/:clientId/pdf   | Admin, Super User, Veterinarian, Receptionist | Generate and stream a PDF statement for a client               |
-| GET    | /patient/:patientId     | Admin, Super User, Veterinarian, Receptionist | Generate statement scoped to a single patient                  |
-| GET    | /patient/:patientId/pdf | Admin, Super User, Veterinarian, Receptionist | Generate and stream a PDF statement scoped to a patient        |
+| GET    | /client/:clientId       | Admin, Veterinarian, Office Staff | Generate current statement for a client (all charges/payments) |
+| GET    | /client/:clientId/pdf   | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement for a client               |
+| GET    | /patient/:patientId     | Admin, Veterinarian, Office Staff | Generate statement scoped to a single patient                  |
+| GET    | /patient/:patientId/pdf | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement scoped to a patient        |
 
 > Responses include all `recorded` charges and payments, computed subtotals, tax
 > totals, and current balance. No data is written to the database by these endpoints.
@@ -937,12 +935,12 @@ documents are stored — every request reflects the current ledger state.
 
 | Method | Path              | Auth                            | Description                   |
 | ------ | ----------------- | ------------------------------- | ----------------------------- |
-| POST   | /                 | Admin, Super User, Receptionist | Record a payment              |
-| GET    | /                 | Admin, Super User, Receptionist | List all payments             |
-| GET    | /:id              | Admin, Super User, Receptionist | Get payment by ID             |
-| PUT    | /:id              | Admin, Super User               | Update a payment (notes only) |
-| PUT    | /:id/void         | Admin, Super User               | Void a payment                |
-| GET    | /client/:clientId | Admin, Super User, Receptionist | List payments by client       |
+| POST   | /                 | Admin, Office Staff | Record a payment              |
+| GET    | /                 | Admin, Office Staff | List all payments             |
+| GET    | /:id              | Admin, Office Staff | Get payment by ID             |
+| PUT    | /:id              | Admin               | Update a payment (notes only) |
+| PUT    | /:id/void         | Admin               | Void a payment                |
+| GET    | /client/:clientId | Admin, Office Staff | List payments by client       |
 
 > No DELETE endpoint. Voiding a payment (`status → voided`) excludes it from all
 > balance computations. The live balance is always derived at query time.
@@ -953,16 +951,16 @@ documents are stored — every request reflects the current ledger state.
 
 | Method | Path                         | Auth                            | Description                                            |
 | ------ | ---------------------------- | ------------------------------- | ------------------------------------------------------ |
-| POST   | /                            | Admin, Super User, Receptionist | Create an allocation (link a payment to a charge)      |
-| GET    | /payment/:paymentId          | Admin, Super User, Receptionist | List allocations for a payment                         |
-| GET    | /service-item/:serviceItemId | Admin, Super User, Receptionist | List allocations against a charge                      |
-| GET    | /client/:clientId            | Admin, Super User, Receptionist | List all allocations for a client                      |
-| GET    | /:id                         | Admin, Super User, Receptionist | Get allocation by ID                                   |
-| DELETE | /:id                         | Admin, Super User               | Delete an allocation (data-correction only — see note) |
+| POST   | /                            | Admin, Office Staff | Create an allocation (link a payment to a charge)      |
+| GET    | /payment/:paymentId          | Admin, Office Staff | List allocations for a payment                         |
+| GET    | /service-item/:serviceItemId | Admin, Office Staff | List allocations against a charge                      |
+| GET    | /client/:clientId            | Admin, Office Staff | List all allocations for a client                      |
+| GET    | /:id                         | Admin, Office Staff | Get allocation by ID                                   |
+| DELETE | /:id                         | Admin               | Delete an allocation (data-correction only — see note) |
 
 > Allocations cannot cross clients — `payment.client_id` must equal
 > `service_item.client_id`. Deletion is available for data-correction by Admin
-> and Super User only; the preferred correction mechanism is a reversing entry
+> and Admin only; the preferred correction mechanism is a reversing entry
 > with a negative `amount`.
 
 ---
@@ -970,8 +968,7 @@ documents are stored — every request reflects the current ledger state.
 ### Code Catalog — `/api/v1/codes`
 
 A lookup resource for clinical and administrative codes. Clinical staff use `GET /`
-with query parameters to search for codes when documenting encounters. Admins and
-super users manage the catalog content.
+with query parameters to search for codes when documenting encounters. Admins manage the catalog content.
 
 **Query parameters for `GET /`:** `code_type` (filter by type), `system` (filter by
 coding system), `q` (keyword search across `code` and `description`),
@@ -980,10 +977,10 @@ date; default: today; pass `all` to skip the date filter).
 
 | Method | Path            | Auth                                                    | Description                        |
 | ------ | --------------- | ------------------------------------------------------- | ---------------------------------- |
-| POST   | /               | Admin, Super User                                       | Create a code catalog entry        |
-| GET    | /               | Admin, Super User, Veterinarian, Vet Tech, Receptionist | List / search code catalog entries |
-| GET    | /:id            | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get a code catalog entry by ID     |
-| PUT    | /:id            | Admin, Super User                                       | Update a code catalog entry        |
+| POST   | /               | Admin                                           | Create a code catalog entry        |
+| GET    | /               | Admin, Veterinarian, Vet Tech, Office Staff     | List / search code catalog entries |
+| GET    | /:id            | Admin, Veterinarian, Vet Tech, Office Staff     | Get a code catalog entry by ID     |
+| PUT    | /:id            | Admin                                           | Update a code catalog entry        |
 | PUT    | /:id/activate   | Admin                                                   | Activate a code catalog entry      |
 | PUT    | /:id/deactivate | Admin                                                   | Deactivate a code catalog entry    |
 | DELETE | /:id            | Admin                                                   | Delete a code catalog entry        |
@@ -994,11 +991,11 @@ date; default: today; pass `all` to skip the date filter).
 
 | Method | Path                | Auth                                                    | Description               |
 | ------ | ------------------- | ------------------------------------------------------- | ------------------------- |
-| POST   | /                   | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Upload a document         |
-| GET    | /                   | Admin, Super User, Veterinarian, Vet Tech               | List all documents        |
-| GET    | /:id                | Admin, Super User, Veterinarian, Vet Tech, Receptionist | Get document by ID        |
-| PUT    | /:id                | Admin, Super User, Veterinarian, Vet Tech               | Update document metadata  |
-| DELETE | /:id                | Admin, Super User                                       | Delete a document         |
+| POST   | /                   | Admin, Veterinarian, Vet Tech, Office Staff | Upload a document         |
+| GET    | /                   | Admin, Veterinarian, Vet Tech               | List all documents        |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Get document by ID        |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech               | Update document metadata  |
+| DELETE | /:id                | Admin                                       | Delete a document         |
 | GET    | /patient/:patientId | Private                                                 | List documents by patient |
 | GET    | /client/:clientId   | Private                                                 | List documents by client  |
 
@@ -1008,12 +1005,12 @@ date; default: today; pass `all` to skip the date filter).
 
 | Method | Path               | Auth                                      | Description                                                                  |
 | ------ | ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| GET    | /appointments      | Admin, Super User, Veterinarian           | Appointment counts by status, type, provider, and location over a date range |
-| GET    | /vaccinations-due  | Admin, Super User, Veterinarian, Vet Tech | Patients with vaccinations due or overdue                                    |
-| GET    | /patient-activity  | Admin, Super User, Veterinarian           | Patient visit frequency and last visit date                                  |
-| GET    | /services-rendered | Admin, Super User                         | Service items rendered by type over a date range                             |
-| GET    | /revenue-summary   | Admin, Super User                         | Total charges, payments received, and outstanding balances over a date range |
-| GET    | /top-diagnoses     | Admin, Super User, Veterinarian           | Most frequent diagnoses over a date range                                    |
+| GET    | /appointments      | Admin, Veterinarian           | Appointment counts by status, type, provider, and location over a date range |
+| GET    | /vaccinations-due  | Admin, Veterinarian, Vet Tech | Patients with vaccinations due or overdue                                    |
+| GET    | /patient-activity  | Admin, Veterinarian           | Patient visit frequency and last visit date                                  |
+| GET    | /services-rendered | Admin                         | Service items rendered by type over a date range                             |
+| GET    | /revenue-summary   | Admin                         | Total charges, payments received, and outstanding balances over a date range |
+| GET    | /top-diagnoses     | Admin, Veterinarian           | Most frequent diagnoses over a date range                                    |
 | GET    | /audit-log         | Admin                                     | Full audit log across all resources                                          |
 
 ---
@@ -1054,7 +1051,7 @@ to pages and actions is gated by the authenticated user's role.
 - Summary cards: total active patients, today's appointments, vaccinations due in
   the next 30 days, open visits
 - Quick links to today's appointment schedule and patient search
-- Location filter (accessible to admin and super user)
+- Location filter (accessible to all staff)
 
 #### User Management (Admin only)
 
@@ -1127,7 +1124,7 @@ to pages and actions is gated by the authenticated user's role.
 #### Prescriptions
 
 - List view filterable by patient, status, and prescribing provider
-- Create / edit form (Veterinarian, Admin, Super User only)
+- Create / edit form (Veterinarian, Admin only)
 - Status workflow: active → completed / discontinued; `in error` available at any stage to flag an erroneously recorded prescription
 - Display active prescriptions prominently on the patient detail view
 
@@ -1165,7 +1162,7 @@ to pages and actions is gated by the authenticated user's role.
 - Payments are recorded at the client level, not tied to a specific invoice
 - Record payment form: client, amount, payment method, date, optional check number or card last four, and notes
 - Multiple payments per client are supported; current balance is derived at query time
-- Void payment action (Admin and Super User only) with confirmation
+- Void payment action (Admin only) with confirmation
 - Payment history tab on client record showing all payments with current balance
 
 #### Documents
@@ -1173,7 +1170,7 @@ to pages and actions is gated by the authenticated user's role.
 - List view filterable by patient, client, category, and upload date
 - File upload form (PDF, JPG, PNG — max 20 MB) with category selection and notes
 - Inline document viewer for supported types (PDF, images)
-- Delete with confirmation (Admin and Super User only)
+- Delete with confirmation (Admin only)
 
 #### Reporting
 
@@ -1212,7 +1209,7 @@ linked client.
 2. The system sends an email to the client's recorded address with a time-limited
    registration link (token-based, single use).
 3. The client follows the link, sets a password, and a `User` account is created with
-   role `pet owner`.
+   `app_role: "pet_owner"`.
 4. The `Client.portal_user_id` is populated with the new `User._id`.
 5. The client is redirected to the portal dashboard.
 
@@ -1268,7 +1265,7 @@ linked client.
 
 ## 9. Reporting
 
-Reporting is available to Veterinarian, Super User, and Admin roles. Reports are
+Reporting is available to Veterinarian and Admin roles. Reports are
 rendered within the admin interface and draw from live MongoDB queries.
 
 ### Appointment Reports
