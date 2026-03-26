@@ -224,6 +224,13 @@ const Sidebar = ({ offcanvasId }) => {
               Locations
             </SideNavLink>
             <SideNavLink
+              to="/admin/codes"
+              icon="card-list"
+              offcanvasId={offcanvasId}
+            >
+              Code Catalog
+            </SideNavLink>
+            <SideNavLink
               to="/admin/clients"
               icon="person-vcard"
               offcanvasId={offcanvasId}

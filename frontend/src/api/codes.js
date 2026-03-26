@@ -7,3 +7,4 @@ export const create = (data) => api.post("/codes", data);
 export const update = (id, data) => api.put(`/codes/${id}`, data);
 export const deactivate = (id) => api.put(`/codes/${id}/deactivate`);
 export const activate = (id) => api.put(`/codes/${id}/activate`);
+export const remove = (id) => api.delete(`/codes/${id}`);

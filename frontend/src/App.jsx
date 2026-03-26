@@ -21,6 +21,8 @@ import UsersPage from "./pages/admin/users/UsersPage.jsx";
 import UserFormPage from "./pages/admin/users/UserFormPage.jsx";
 import LocationsPage from "./pages/admin/locations/LocationsPage.jsx";
 import LocationFormPage from "./pages/admin/locations/LocationFormPage.jsx";
+import CodeCatalogPage from "./pages/admin/codes/CodeCatalogPage.jsx";
+import CodeCatalogFormPage from "./pages/admin/codes/CodeCatalogFormPage.jsx";
 import ClientsPage from "./pages/admin/clients/ClientsPage.jsx";
 import ClientDetailPage from "./pages/admin/clients/ClientDetailPage.jsx";
 import ClientFormPage from "./pages/admin/clients/ClientFormPage.jsx";
@@ -105,6 +107,9 @@ function App() {
             <Route path="locations" element={<LocationsPage />} />
             <Route path="locations/new" element={<LocationFormPage />} />
             <Route path="locations/:id" element={<LocationFormPage />} />
+            <Route path="codes" element={<CodeCatalogPage />} />
+            <Route path="codes/new" element={<CodeCatalogFormPage />} />
+            <Route path="codes/:id" element={<CodeCatalogFormPage />} />
             <Route path="clients" element={<ClientsPage />} />
             <Route path="clients/new" element={<ClientFormPage />} />
             <Route path="clients/:id" element={<ClientDetailPage />} />
