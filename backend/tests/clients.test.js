@@ -18,6 +18,8 @@ const seedAndAuth = async (email, role, password = "Password123!") => {
 const validClient = {
   first_name: "Jane",
   last_name: "Smith",
+  email: "jane.smith@example.com",
+  phone: "555-0100",
 };
 
 const createClient = (token, data = validClient) =>
@@ -118,6 +120,20 @@ describe("POST /api/v1/clients/", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 if email is missing", async () => {
+    const { email: _omit, ...noEmail } = validClient;
+    const res = await createClient(adminToken, noEmail);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 if phone is missing", async () => {
+    const { phone: _omit, ...noPhone } = validClient;
+    const res = await createClient(adminToken, noPhone);
+
+    expect(res.status).toBe(400);
+  });
+
   it("returns 403 for veterinarian", async () => {
     const res = await createClient(vetToken);
 
@@ -159,8 +175,8 @@ describe("GET /api/v1/clients/", () => {
       "receptionist",
     );
 
-    await createClient(adminToken, { first_name: "Alice", last_name: "Baker" });
-    await createClient(adminToken, { first_name: "Bob", last_name: "Adams" });
+    await createClient(adminToken, { first_name: "Alice", last_name: "Baker", email: "alice.baker@example.com", phone: "555-0201" });
+    await createClient(adminToken, { first_name: "Bob", last_name: "Adams", email: "bob.adams@example.com", phone: "555-0202" });
   });
 
   it("returns 200 and array of clients for admin", async () => {
@@ -243,6 +259,8 @@ describe("GET /api/v1/clients/:id", () => {
     const res = await createClient(adminToken, {
       first_name: "Target",
       last_name: "Client",
+      email: "target.client@example.com",
+      phone: "555-0300",
     });
     clientId = res.body._id;
   });
@@ -311,6 +329,8 @@ describe("PUT /api/v1/clients/:id", () => {
     const res = await createClient(adminToken, {
       first_name: "Update",
       last_name: "Me",
+      email: "update.me@example.com",
+      phone: "555-0400",
     });
     clientId = res.body._id;
   });
@@ -406,6 +426,8 @@ describe("PUT /api/v1/clients/:id/activate", () => {
     const created = await createClient(adminToken, {
       first_name: "Activate",
       last_name: "Me",
+      email: "activate.me@example.com",
+      phone: "555-0500",
     });
     clientId = created.body._id;
 
@@ -462,6 +484,8 @@ describe("PUT /api/v1/clients/:id/deactivate", () => {
     const res = await createClient(adminToken, {
       first_name: "Deactivate",
       last_name: "Me",
+      email: "deactivate.me@example.com",
+      phone: "555-0600",
     });
     clientId = res.body._id;
   });
@@ -504,7 +528,6 @@ describe("POST /api/v1/clients/:id/invite-portal", () => {
   let superUserToken;
   let receptionistToken;
   let clientWithEmail;
-  let clientNoEmail;
 
   beforeEach(async () => {
     adminToken = await seedAndAuth("invite.cl.admin@example.com", "admin");
@@ -521,14 +544,9 @@ describe("POST /api/v1/clients/:id/invite-portal", () => {
       first_name: "Portal",
       last_name: "Client",
       email: "portalclient@example.com",
+      phone: "555-0700",
     });
     clientWithEmail = r1.body._id;
-
-    const r2 = await createClient(adminToken, {
-      first_name: "NoEmail",
-      last_name: "Client",
-    });
-    clientNoEmail = r2.body._id;
   });
 
   it("returns 200 and includes the target email for admin", async () => {
@@ -548,13 +566,9 @@ describe("POST /api/v1/clients/:id/invite-portal", () => {
     expect(res.status).toBe(200);
   });
 
-  it("returns 400 when client has no email", async () => {
-    const res = await request(app)
-      .post(`${BASE}/${clientNoEmail}/invite-portal`)
-      .set("Authorization", `Bearer ${adminToken}`);
-
-    expect(res.status).toBe(400);
-  });
+  // Note: "client has no email" case is not testable via the API since email is
+  // now a required field. The guard in invitePortal remains as a safety net for
+  // pre-existing data.
 
   it("returns 404 for a non-existent client", async () => {
     const res = await request(app)

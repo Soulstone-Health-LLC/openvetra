@@ -17,11 +17,13 @@ const clientSchema = new mongoose.Schema(
     },
     email: {
       type: String,
+      required: [true, "Email is required"],
       trim: true,
       lowercase: true,
     },
     phone: {
       type: String,
+      required: [true, "Phone is required"],
       trim: true,
     },
     address_line1: {

@@ -128,8 +128,8 @@ const updateClient = asyncHandler(async (req, res) => {
 
   if (first_name !== undefined) client.first_name = first_name;
   if (last_name !== undefined) client.last_name = last_name;
-  if (email !== undefined) client.email = email || undefined;
-  if (phone !== undefined) client.phone = phone || undefined;
+  if (email !== undefined) client.email = email;
+  if (phone !== undefined) client.phone = phone;
   if (address_line1 !== undefined)
     client.address_line1 = address_line1 || undefined;
   if (address_line2 !== undefined)
