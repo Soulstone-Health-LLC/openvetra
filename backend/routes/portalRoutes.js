@@ -13,7 +13,7 @@ import {
 const router = express.Router();
 
 // All portal routes require an authenticated pet owner
-router.use(protect, requireRole("pet owner"));
+router.use(protect, requireRole("pet_owner"));
 
 // ─── NAMED SUB-ROUTES — must come before /:id ─────────────────────────────────
 router.get("/patients/:id/appointments", getPortalAppointments);

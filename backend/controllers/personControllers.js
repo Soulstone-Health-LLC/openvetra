@@ -14,7 +14,7 @@ const createPerson = asyncHandler(async (req, res) => {
     throw new Error("Person profile already exists for this user");
   }
 
-  const { first_name, middle_name, last_name, suffix } = req.body;
+  const { first_name, middle_name, last_name, suffix, staff_role } = req.body;
 
   const person = new Person({
     user_id: req.user._id,
@@ -22,6 +22,7 @@ const createPerson = asyncHandler(async (req, res) => {
     middle_name,
     last_name,
     suffix,
+    staff_role: staff_role || undefined,
     created_by: req.user._id,
     updated_by: req.user._id,
   });
@@ -87,7 +88,10 @@ const getPersonByUserId = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/persons/
 // @access  Admin, Super User
 const getPersons = asyncHandler(async (req, res) => {
-  const persons = await Person.find({}).sort({ createdAt: -1 });
+  const { staff_role } = req.query;
+  const filter = {};
+  if (staff_role) filter.staff_role = staff_role;
+  const persons = await Person.find(filter).sort({ createdAt: -1 });
   res.json(persons);
 });
 
@@ -115,12 +119,13 @@ const updatePersonById = asyncHandler(async (req, res) => {
     throw new Error("Person not found");
   }
 
-  const { first_name, middle_name, last_name, suffix, is_active } = req.body;
+  const { first_name, middle_name, last_name, suffix, staff_role, is_active } = req.body;
 
   if (first_name !== undefined) person.first_name = first_name;
   if (middle_name !== undefined) person.middle_name = middle_name || undefined;
   if (last_name !== undefined) person.last_name = last_name;
   if (suffix !== undefined) person.suffix = suffix || undefined;
+  if (staff_role !== undefined) person.staff_role = staff_role || undefined;
   if (is_active !== undefined) person.is_active = is_active;
 
   person.updated_by = req.user._id;

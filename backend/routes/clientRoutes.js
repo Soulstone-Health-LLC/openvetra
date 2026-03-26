@@ -19,7 +19,7 @@ router.put("/:id/deactivate", protect, requireRole("admin"), deactivateClient);
 router.post(
   "/:id/invite-portal",
   protect,
-  requireRole("admin", "super user"),
+  requireRole("admin"),
   invitePortal,
 );
 
@@ -28,18 +28,12 @@ router
   .route("/")
   .post(
     protect,
-    requireRole("admin", "super user", "receptionist"),
+    requireRole("admin", "office staff"),
     createClient,
   )
   .get(
     protect,
-    requireRole(
-      "admin",
-      "super user",
-      "veterinarian",
-      "vet tech",
-      "receptionist",
-    ),
+    requireRole("admin", "veterinarian", "vet tech", "office staff"),
     getClients,
   );
 
@@ -48,18 +42,12 @@ router
   .route("/:id")
   .get(
     protect,
-    requireRole(
-      "admin",
-      "super user",
-      "veterinarian",
-      "vet tech",
-      "receptionist",
-    ),
+    requireRole("admin", "veterinarian", "vet tech", "office staff"),
     getClientById,
   )
   .put(
     protect,
-    requireRole("admin", "super user", "receptionist"),
+    requireRole("admin", "office staff"),
     updateClient,
   );
 

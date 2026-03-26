@@ -29,8 +29,6 @@ const EMPTY_FORM = {
   notes: "",
 };
 
-const PROVIDER_ROLES = ["veterinarian", "vet tech", "admin", "super user"];
-
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 const toInputDateTime = (iso) => {
@@ -161,9 +159,16 @@ const AppointmentFormPage = () => {
   );
   const activeClients = clients.filter((c) => c.is_active !== false);
   const activeLocations = locations.filter((l) => l.is_active !== false);
-  const providerUsers = users.filter(
-    (u) => PROVIDER_ROLES.includes(u.user_role) && u.is_active !== false,
-  );
+  const providerUsers = useMemo(() => {
+    const providerPersonUserIds = new Set(
+      persons
+        .filter((p) => ["veterinarian", "vet tech"].includes(p.staff_role))
+        .map((p) => String(p.user_id)),
+    );
+    return users.filter(
+      (u) => providerPersonUserIds.has(String(u._id)) && u.is_active !== false,
+    );
+  }, [users, persons]);
 
   // ── search-derived lists ──────────────────────────────────────────────────
   const selectedPatient =
@@ -849,7 +854,7 @@ const AppointmentFormPage = () => {
                                   >
                                     <span className="fw-semibold">{name}</span>
                                     <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                                      {u.user_role}
+                                      {person?.staff_role ?? ""}
                                     </span>
                                   </li>
                                 );

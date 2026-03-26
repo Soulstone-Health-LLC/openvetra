@@ -17,18 +17,16 @@ const router = express.Router();
 // Roles
 const clinicalStaff = requireRole(
   "admin",
-  "super user",
   "veterinarian",
   "vet tech",
-  "receptionist",
+  "office staff",
 );
 const clinicalReaders = requireRole(
   "admin",
-  "super user",
   "veterinarian",
   "vet tech",
 );
-const managers = requireRole("admin", "super user");
+const managers = requireRole("admin");
 
 // ── Named sub-routes must come before /:id ──────────────────────────────────
 router.route("/patient/:patientId").get(protect, getDocumentsByPatient); // Private — any authenticated user

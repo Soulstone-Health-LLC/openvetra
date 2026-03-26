@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 
-const PORTAL_ROLE = "pet owner";
+const PORTAL_ROLE = "pet_owner";
 
 const LoginPage = () => {
   const { login } = useAuth();
@@ -19,7 +19,7 @@ const LoginPage = () => {
     try {
       const user = await login(form.email, form.password);
       navigate(
-        user.user_role === PORTAL_ROLE ? "/portal" : "/admin/dashboard",
+        user.app_role === PORTAL_ROLE ? "/portal" : "/admin/dashboard",
         { replace: true },
       );
     } catch (err) {

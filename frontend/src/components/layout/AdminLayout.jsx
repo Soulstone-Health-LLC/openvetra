@@ -55,14 +55,8 @@ const SidebarClock = () => {
   );
 };
 
-const STAFF_ROLES = [
-  "admin",
-  "super user",
-  "veterinarian",
-  "vet tech",
-  "receptionist",
-];
-const ADMIN_ONLY = ["admin", "super user"];
+const STAFF_ROLES = ["admin", "staff"];
+const ADMIN_ONLY = ["admin"];
 
 const NavGroup = ({ label, children, first = false }) => (
   <li
@@ -122,7 +116,7 @@ const SideNavLink = ({ to, icon, children, offcanvasId }) => (
 
 const Sidebar = ({ offcanvasId }) => {
   const { user } = useAuth();
-  const isAdmin = ADMIN_ONLY.includes(user?.user_role);
+  const isAdmin = user?.app_role === "admin";
 
   return (
     <nav aria-label="Main navigation" className="d-flex flex-column h-100">
@@ -375,7 +369,7 @@ const AdminLayout = () => {
                     textTransform: "capitalize",
                   }}
                 >
-                  {user?.user_role}
+                  {user?.staff_role ?? (user?.app_role === "pet_owner" ? "Pet Owner" : user?.app_role ?? "")}
                 </div>
               </div>
             </button>

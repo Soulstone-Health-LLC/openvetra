@@ -13,9 +13,9 @@ import {
 
 const router = express.Router();
 
-const clinical = ["admin", "super user", "veterinarian"];
-const clinicalAndTech = ["admin", "super user", "veterinarian", "vet tech"];
-const managersOnly = ["admin", "super user"];
+const clinical = ["admin", "veterinarian"];
+const clinicalAndTech = ["admin", "veterinarian", "vet tech"];
+const managersOnly = ["admin"];
 
 // ── GET /api/v1/reports/audit-log ────────────────────────────────────────────
 router.get("/audit-log", protect, requireRole("admin"), getAuditLog);

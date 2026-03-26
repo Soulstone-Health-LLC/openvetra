@@ -7,7 +7,7 @@ import LoadingSpinner from "./common/LoadingSpinner.jsx";
  *
  * Props:
  *   children  – the element to render when access is permitted
- *   roles     – optional string[] of allowed user_role values; omit to allow any authenticated user
+ *   roles     – optional string[] of allowed app_role or staff_role values; omit to allow any authenticated user
  */
 const ProtectedRoute = ({ children, roles }) => {
   const { user, loading } = useAuth();
@@ -16,11 +16,11 @@ const ProtectedRoute = ({ children, roles }) => {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  if (roles && !roles.includes(user.user_role)) {
+  if (roles && !roles.some((r) => r === user.app_role || r === user.staff_role)) {
     // Send pet owners to the portal; everyone else to admin
     return (
       <Navigate
-        to={user.user_role === "pet owner" ? "/portal" : "/admin/dashboard"}
+        to={user.app_role === "pet_owner" ? "/portal" : "/admin/dashboard"}
         replace
       />
     );

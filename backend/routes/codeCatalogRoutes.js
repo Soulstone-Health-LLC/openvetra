@@ -14,14 +14,12 @@ import {
 const router = express.Router();
 
 // Roles
-const catalogManagers = requireRole("admin", "super user");
 const adminOnly = requireRole("admin");
 const catalogReaders = requireRole(
   "admin",
-  "super user",
   "veterinarian",
   "vet tech",
-  "receptionist",
+  "office staff",
 );
 
 // ── Named sub-routes must come before /:id ──────────────────────────────────
@@ -33,13 +31,13 @@ router.route("/:id/deactivate").put(protect, adminOnly, deactivateCodeCatalog);
 router
   .route("/")
   .get(protect, catalogReaders, getCodeCatalogEntries)
-  .post(protect, catalogManagers, createCodeCatalog);
+  .post(protect, adminOnly, createCodeCatalog);
 
 // ── Single resource ──────────────────────────────────────────────────────────
 router
   .route("/:id")
   .get(protect, catalogReaders, getCodeCatalogById)
-  .put(protect, catalogManagers, updateCodeCatalog)
+  .put(protect, adminOnly, updateCodeCatalog)
   .delete(protect, adminOnly, deleteCodeCatalog);
 
 export default router;

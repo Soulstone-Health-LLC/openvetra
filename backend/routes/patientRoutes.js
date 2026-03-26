@@ -13,8 +13,8 @@ import { requireRole } from "../middleware/requireRole.js";
 
 const router = express.Router();
 
-const clinicalStaff = ["admin", "super user", "veterinarian", "vet tech"];
-const allStaff = [...clinicalStaff, "receptionist"];
+const clinicalStaff = ["admin", "veterinarian", "vet tech"];
+const allStaff = [...clinicalStaff, "office staff"];
 
 // ─── NAMED SUB-ROUTES — before /:id to avoid route shadowing ─────────────────
 router.get(
@@ -27,7 +27,7 @@ router.get(
 router.put(
   "/:id/deceased",
   protect,
-  requireRole("admin", "super user", "veterinarian"),
+  requireRole("admin", "veterinarian"),
   markDeceased,
 );
 

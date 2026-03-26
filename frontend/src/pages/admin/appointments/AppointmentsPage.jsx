@@ -187,7 +187,7 @@ const getWeekDays = (pivotDate) => {
 const AppointmentsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isAdmin = ["admin", "super user"].includes(user?.user_role);
+  const isAdmin = user?.app_role === "admin";
 
   // ── data ──────────────────────────────────────────────────────────────────
   const [appointments, setAppointments] = useState([]);
@@ -800,12 +800,18 @@ const AppointmentsPage = () => {
             </div>
           )}
 
-          {users.filter((u) => ["veterinarian", "vet tech", "receptionist", "admin", "super user"].includes(u.user_role)).length > 0 && (
+          {users.filter((u) => {
+              const p = personByUserId.get(String(u._id));
+              return p && ["veterinarian", "vet tech"].includes(p.staff_role);
+            }).length > 0 && (
             <div className="mb-4">
               <span className="form-label d-block fw-semibold mb-2">Provider</span>
               <div className="d-flex flex-wrap gap-1">
                 {users
-                  .filter((u) => ["veterinarian", "vet tech", "receptionist", "admin", "super user"].includes(u.user_role))
+                  .filter((u) => {
+                    const p = personByUserId.get(String(u._id));
+                    return p && ["veterinarian", "vet tech"].includes(p.staff_role);
+                  })
                   .sort((a, b) => {
                     const nameA = personByUserId.get(String(a._id))?.display_name ?? a.email;
                     const nameB = personByUserId.get(String(b._id))?.display_name ?? b.email;

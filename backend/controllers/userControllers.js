@@ -1,6 +1,7 @@
 import asyncHandler from "express-async-handler";
 import bcrypt from "bcryptjs";
 import User from "../models/userModel.js";
+import Person from "../models/personModel.js";
 import generateToken from "../utils/generateToken.js";
 
 const BCRYPT_ROUNDS = 10;
@@ -9,7 +10,7 @@ const BCRYPT_ROUNDS = 10;
 // @desc    Self-registration for pet owners via the portal
 // @route   POST /api/v1/users/register
 // @access  Public
-// NOTE:    user_role and is_active are not accepted from the request body.
+// NOTE:    app_role and is_active are not accepted from the request body.
 //          All self-registered accounts are created as "pet owner" and active.
 //          Staff accounts must be created by an admin via POST /api/v1/users/.
 const registerUser = asyncHandler(async (req, res) => {
@@ -36,7 +37,7 @@ const registerUser = asyncHandler(async (req, res) => {
     email,
     password_hash: hashedPassword,
     is_active: true,
-    user_role: "pet owner",
+    app_role: "pet_owner",
   });
 
   if (user) {
@@ -46,7 +47,8 @@ const registerUser = asyncHandler(async (req, res) => {
       _id: user._id,
       email: user.email,
       is_active: user.is_active,
-      user_role: user.user_role,
+      app_role: user.app_role,
+      staff_role: null,
     });
   } else {
     res.status(400);
@@ -59,7 +61,7 @@ const registerUser = asyncHandler(async (req, res) => {
 // @route   POST /api/v1/users/
 // @access  Admin
 const createUser = asyncHandler(async (req, res) => {
-  const { email, password, user_role, is_active } = req.body;
+  const { email, password, app_role, is_active } = req.body;
 
   if (!password) {
     res.status(400);
@@ -78,7 +80,7 @@ const createUser = asyncHandler(async (req, res) => {
     email,
     password_hash: hashedPassword,
     is_active: is_active !== undefined ? is_active : true,
-    user_role: user_role || "pet owner",
+    app_role: app_role || "pet_owner",
   });
   user._changedBy = req.user._id;
   await user.save();
@@ -87,7 +89,7 @@ const createUser = asyncHandler(async (req, res) => {
     _id: user._id,
     email: user.email,
     is_active: user.is_active,
-    user_role: user.user_role,
+    app_role: user.app_role,
   });
 });
 
@@ -106,11 +108,15 @@ const authUser = asyncHandler(async (req, res) => {
     (await bcrypt.compare(password, user.password_hash))
   ) {
     generateToken(res, user._id);
+    const person = await Person.findOne({ user_id: user._id })
+      .select("staff_role")
+      .lean();
     res.json({
       _id: user._id,
       email: user.email,
       is_active: user.is_active,
-      user_role: user.user_role,
+      app_role: user.app_role,
+      staff_role: person?.staff_role ?? null,
     });
   } else {
     res.status(401);
@@ -181,10 +187,10 @@ const updateUser = asyncHandler(async (req, res) => {
     throw new Error("User not found");
   }
 
-  const { email, user_role } = req.body;
+  const { email, app_role } = req.body;
 
   if (email !== undefined) user.email = email;
-  if (user_role !== undefined) user.user_role = user_role;
+  if (app_role !== undefined) user.app_role = app_role;
 
   user._changedBy = req.user._id;
   await user.save();
@@ -193,7 +199,7 @@ const updateUser = asyncHandler(async (req, res) => {
     _id: user._id,
     email: user.email,
     is_active: user.is_active,
-    user_role: user.user_role,
+    app_role: user.app_role,
   });
 });
 
@@ -217,7 +223,7 @@ const activateUser = asyncHandler(async (req, res) => {
     _id: user._id,
     email: user.email,
     is_active: user.is_active,
-    user_role: user.user_role,
+    app_role: user.app_role,
   });
 });
 
@@ -241,7 +247,7 @@ const deactivateUser = asyncHandler(async (req, res) => {
     _id: user._id,
     email: user.email,
     is_active: user.is_active,
-    user_role: user.user_role,
+    app_role: user.app_role,
   });
 });
 

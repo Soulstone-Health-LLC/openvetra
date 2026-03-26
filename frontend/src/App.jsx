@@ -65,13 +65,7 @@ import ActivePrescriptionsPage from "./pages/portal/ActivePrescriptionsPage.jsx"
 // Misc
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 
-const STAFF_ROLES = [
-  "admin",
-  "super user",
-  "veterinarian",
-  "vet tech",
-  "receptionist",
-];
+const STAFF_ROLES = ["admin", "staff"];
 
 function App() {
   return (
@@ -164,7 +158,7 @@ function App() {
           <Route
             path="/portal"
             element={
-              <ProtectedRoute roles={["pet owner"]}>
+              <ProtectedRoute roles={["pet_owner"]}>
                 <PortalLayout />
               </ProtectedRoute>
             }

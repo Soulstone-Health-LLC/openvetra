@@ -12,7 +12,7 @@ import { requireRole } from "../middleware/requireRole.js";
 
 const router = express.Router();
 
-const clinicalStaff = ["admin", "super user", "veterinarian", "vet tech"];
+const clinicalStaff = ["admin", "veterinarian", "vet tech"];
 
 // ─── NAMED SUB-ROUTES — before /:id to avoid route shadowing ─────────────────
 router.get(
@@ -33,6 +33,6 @@ router
   .route("/:id")
   .get(protect, requireRole(...clinicalStaff), getVaccinationById)
   .put(protect, requireRole(...clinicalStaff), updateVaccination)
-  .delete(protect, requireRole("admin", "super user"), deleteVaccination);
+  .delete(protect, requireRole("admin"), deleteVaccination);
 
 export default router;

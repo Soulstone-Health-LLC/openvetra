@@ -47,7 +47,15 @@ const personSchema = new mongoose.Schema(
         message: '"{VALUE}" is not a valid suffix',
       },
     },
-
+    // ─── PROFESSIONAL ROLE ────────────────────────────────────────────────────
+    staff_role: {
+      type: String,
+      enum: {
+        values: ["veterinarian", "vet tech", "office staff"],
+        message:
+          '"{VALUE}" is not a valid staff role; only "veterinarian", "vet tech", or "office staff" are allowed.',
+      },
+    },
     // ─── STATUS ───────────────────────────────────────────────────────────────
     is_active: {
       type: Boolean,

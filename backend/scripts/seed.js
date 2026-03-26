@@ -54,6 +54,15 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
 const MONGO_URI = `mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@${MONGO_HOST}/${MONGO_DATABASE}?authSource=admin`;
 const BCRYPT_ROUNDS = 10;
 
+const ROLE_MAP = {
+  admin: { app_role: "admin", staff_role: null },
+  "super user": { app_role: "admin", staff_role: "office staff" },
+  veterinarian: { app_role: "staff", staff_role: "veterinarian" },
+  "vet tech": { app_role: "staff", staff_role: "vet tech" },
+  receptionist: { app_role: "staff", staff_role: "office staff" },
+  "pet owner": { app_role: "pet_owner", staff_role: null },
+};
+
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
 /** Create a user + person record, skip if email already exists. */
@@ -64,11 +73,15 @@ async function upsertUser(
   const existing = await User.findOne({ email });
   if (existing) return existing;
   const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const { app_role, staff_role } = ROLE_MAP[role] ?? {
+    app_role: role,
+    staff_role: null,
+  };
   const user = new User({
     email,
     password_hash,
     is_active: true,
-    user_role: role,
+    app_role,
   });
   user._changedBy = changedById ?? null;
   await user.save();
@@ -77,6 +90,7 @@ async function upsertUser(
     first_name: firstName,
     last_name: lastName,
     suffix: suffix ?? undefined,
+    staff_role: staff_role ?? undefined,
     is_active: true,
   });
   console.log(`  ✓ user  ${email}  [${role}]`);

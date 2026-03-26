@@ -24,7 +24,7 @@ describe("POST /api/v1/users/register", () => {
     expect(res.status).toBe(201);
     expect(res.body.email).toBe("new@example.com");
     expect(res.body.is_active).toBe(true);
-    expect(res.body.user_role).toBe("pet owner");
+    expect(res.body.app_role).toBe("pet_owner");
     expect(res.body.password_hash).toBeUndefined();
   });
 
@@ -68,16 +68,16 @@ describe("POST /api/v1/users/register", () => {
     expect(res.headers["set-cookie"][0]).toMatch(/HttpOnly/i);
   });
 
-  it("ignores user_role and is_active — always creates pet owner, always active", async () => {
+  it("ignores app_role and is_active — always creates pet_owner, always active", async () => {
     const res = await request(app).post(`${BASE}/register`).send({
       email: "admin@example.com",
       password: "Password123!",
-      user_role: "admin",
+      app_role: "admin",
       is_active: false,
     });
 
     expect(res.status).toBe(201);
-    expect(res.body.user_role).toBe("pet owner");
+    expect(res.body.app_role).toBe("pet_owner");
     expect(res.body.is_active).toBe(true);
   });
 });
@@ -91,7 +91,7 @@ describe("POST /api/v1/users/auth", () => {
       .send({ email: "auth@example.com", password: "Password123!" });
   });
 
-  it("should authenticate and return user data with 200", async () => {
+  it("returns 200 and user data with 200", async () => {
     const res = await request(app)
       .post(`${BASE}/auth`)
       .send({ email: "auth@example.com", password: "Password123!" });
@@ -339,14 +339,14 @@ describe("PUT /api/v1/users/:id", () => {
     expect(res.body.email).toBe("upd.new@example.com");
   });
 
-  it("updates user_role for admin", async () => {
+  it("updates app_role for admin", async () => {
     const res = await request(app)
       .put(`${BASE}/${targetId}`)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ user_role: "super user" });
+      .send({ app_role: "staff" });
 
     expect(res.status).toBe(200);
-    expect(res.body.user_role).toBe("super user");
+    expect(res.body.app_role).toBe("staff");
   });
 
   it("returns 404 for non-existent ID", async () => {
@@ -675,36 +675,29 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "newvet@example.com",
         password: "Password123!",
-        user_role: "veterinarian",
+        app_role: "staff",
       });
 
     expect(res.status).toBe(201);
     expect(res.body.email).toBe("newvet@example.com");
-    expect(res.body.user_role).toBe("veterinarian");
+    expect(res.body.app_role).toBe("staff");
     expect(res.body.is_active).toBe(true);
     expect(res.body.password_hash).toBeUndefined();
   });
 
-  it("creates users with all valid staff roles", async () => {
-    const roles = [
-      "veterinarian",
-      "vet tech",
-      "receptionist",
-      "super user",
-      "admin",
-      "pet owner",
-    ];
+  it("creates users with all valid app_role values", async () => {
+    const roles = ["admin", "staff", "pet_owner"];
     for (const role of roles) {
       const res = await request(app)
         .post(BASE)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({
-          email: `${role.replace(" ", ".")}@example.com`,
+          email: `${role.replace("_", ".")}@example.com`,
           password: "Password123!",
-          user_role: role,
+          app_role: role,
         });
       expect(res.status).toBe(201);
-      expect(res.body.user_role).toBe(role);
+      expect(res.body.app_role).toBe(role);
     }
   });
 
@@ -715,7 +708,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "inactive.staff@example.com",
         password: "Password123!",
-        user_role: "receptionist",
+        app_role: "staff",
         is_active: false,
       });
 
@@ -730,7 +723,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "dup.staff@example.com",
         password: "Password123!",
-        user_role: "vet tech",
+        app_role: "staff",
       });
 
     const res = await request(app)
@@ -739,7 +732,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "dup.staff@example.com",
         password: "Password123!",
-        user_role: "vet tech",
+        app_role: "staff",
       });
 
     expect(res.status).toBe(400);
@@ -750,7 +743,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
     const res = await request(app)
       .post(BASE)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ email: "nopw.staff@example.com", user_role: "vet tech" });
+      .send({ email: "nopw.staff@example.com", app_role: "staff" });
 
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/password is required/i);
@@ -768,7 +761,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "newstaff@example.com",
         password: "Password123!",
-        user_role: "vet tech",
+        app_role: "staff",
       });
 
     expect(res.status).toBe(403);
@@ -780,7 +773,7 @@ describe("POST /api/v1/users/ (admin create user)", () => {
       .send({
         email: "newstaff@example.com",
         password: "Password123!",
-        user_role: "vet tech",
+        app_role: "staff",
       });
 
     expect(res.status).toBe(401);

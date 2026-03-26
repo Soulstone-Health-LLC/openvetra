@@ -13,8 +13,8 @@ import {
 const router = express.Router();
 
 // Roles
-const billingStaff = requireRole("admin", "super user", "receptionist");
-const managers = requireRole("admin", "super user");
+const billingStaff = requireRole("admin", "office staff");
+const managers = requireRole("admin");
 
 // ── Named sub-routes must come before /:id ──────────────────────────────────
 router

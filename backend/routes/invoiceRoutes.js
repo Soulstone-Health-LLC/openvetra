@@ -10,7 +10,7 @@ import { requireRole } from "../middleware/requireRole.js";
 
 const router = express.Router();
 
-const billingStaff = ["admin", "super user", "veterinarian", "receptionist"];
+const billingStaff = ["admin", "veterinarian", "office staff"];
 
 // ─── NAMED PDF SUB-ROUTES — must come before the non-PDF routes ───────────────
 router.get(

@@ -53,7 +53,7 @@ const getAuditLog = asyncHandler(async (req, res) => {
       .sort({ changed_at: -1 })
       .skip(skip)
       .limit(limit)
-      .populate("changed_by", "email user_role"),
+      .populate("changed_by", "email app_role"),
     AuditLog.countDocuments(filter),
   ]);
 

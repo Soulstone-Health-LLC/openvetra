@@ -22,12 +22,12 @@ router.get("/user/:userId", protect, getPersonByUserId);
 router
   .route("/")
   .post(protect, createPerson)
-  .get(protect, requireRole("admin", "super user"), getPersons);
+  .get(protect, requireRole("admin", "staff"), getPersons);
 
 // ─── ADMIN / SUPER USER ROUTES ────────────────────────────────────────────────
 router
   .route("/:id")
-  .get(protect, requireRole("admin", "super user"), getPersonById)
+  .get(protect, requireRole("admin", "staff"), getPersonById)
   .put(protect, requireRole("admin"), updatePersonById);
 
 export default router;
