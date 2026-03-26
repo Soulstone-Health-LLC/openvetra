@@ -153,7 +153,14 @@ const logoutUser = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/users/
 // @access  Admin
 const getUsers = asyncHandler(async (req, res) => {
-  const users = await User.find({})
+  const filter = {};
+  if (req.query.app_role) {
+    const roles = req.query.app_role.split(",").map((r) => r.trim()).filter(Boolean);
+    if (roles.length === 1) filter.app_role = roles[0];
+    else if (roles.length > 1) filter.app_role = { $in: roles };
+  }
+
+  const users = await User.find(filter)
     .select("-password_hash")
     .sort({ createdAt: -1 });
 
@@ -270,6 +277,7 @@ const adminChangePassword = asyncHandler(async (req, res) => {
   }
 
   user.password_hash = await bcrypt.hash(new_password, BCRYPT_ROUNDS);
+  user.password_changed_at = new Date();
   user._changedBy = req.user._id;
   await user.save();
 
@@ -297,6 +305,7 @@ const changePassword = asyncHandler(async (req, res) => {
   }
 
   user.password_hash = await bcrypt.hash(new_password, BCRYPT_ROUNDS);
+  user.password_changed_at = new Date();
   user._changedBy = req.user._id;
   await user.save();
 

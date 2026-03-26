@@ -7,6 +7,7 @@ import {
   getPersons,
   getPersonById,
   updatePersonById,
+  adminCreatePerson,
 } from "../controllers/personControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -25,6 +26,8 @@ router
   .get(protect, requireRole("admin", "staff"), getPersons);
 
 // ─── ADMIN / SUPER USER ROUTES ────────────────────────────────────────────────
+router.post("/for-user/:userId", protect, requireRole("admin"), adminCreatePerson);
+
 router
   .route("/:id")
   .get(protect, requireRole("admin", "staff"), getPersonById)

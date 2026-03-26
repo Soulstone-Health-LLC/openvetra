@@ -32,6 +32,12 @@ const userSchema = new mongoose.Schema(
       },
       default: "pet_owner",
     },
+
+    // ─── PASSWORD TRACKING ───────────────────────────────────────────────────
+    password_changed_at: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

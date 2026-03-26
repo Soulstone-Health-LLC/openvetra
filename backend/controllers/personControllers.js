@@ -135,6 +135,35 @@ const updatePersonById = asyncHandler(async (req, res) => {
   res.json(person);
 });
 
+// ─── ADMIN CREATE PERSON FOR USER ─────────────────────────────────────────────
+// @desc    Admin creates a person profile for a specific user by user ID
+// @route   POST /api/v1/persons/for-user/:userId
+// @access  Admin
+const adminCreatePerson = asyncHandler(async (req, res) => {
+  const existing = await Person.findOne({ user_id: req.params.userId });
+  if (existing) {
+    res.status(400);
+    throw new Error("Person profile already exists for this user");
+  }
+
+  const { first_name, middle_name, last_name, suffix, staff_role } = req.body;
+
+  const person = new Person({
+    user_id: req.params.userId,
+    first_name,
+    middle_name,
+    last_name,
+    suffix,
+    staff_role: staff_role || undefined,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+  });
+  person._changedBy = req.user._id;
+  await person.save();
+
+  res.status(201).json(person);
+});
+
 export {
   createPerson,
   getOwnProfile,
@@ -143,4 +172,5 @@ export {
   getPersons,
   getPersonById,
   updatePersonById,
+  adminCreatePerson,
 };
