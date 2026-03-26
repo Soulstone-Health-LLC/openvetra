@@ -458,7 +458,7 @@ const AdminLayout = () => {
         <main
           id="main-content"
           className="flex-grow-1 p-3 p-md-4 panel-light"
-          style={{ overflowY: "auto" }}
+          style={{ overflowY: "auto", minHeight: 0, display: "flex", flexDirection: "column" }}
         >
           <Outlet />
         </main>

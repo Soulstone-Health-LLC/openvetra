@@ -13,7 +13,8 @@ body {
 
 /* Ensure full-height layout for the React root */
 #root {
-  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden; /* body never scrolls; <main> handles its own overflow */
   display: flex;
   flex-direction: column;
 }

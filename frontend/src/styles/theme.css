@@ -367,3 +367,20 @@
 .dropdown-menu-light .dropdown-item.text-success {
   color: #146c43 !important;
 }
+
+/* ── Calendar hover highlights ───────────────────────────────────────────── */
+/* Past day tint (month cells and week columns) */
+.cal-day-past {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Month view: highlight the whole day cell */
+.cal-month-day:hover {
+  background-color: rgba(98, 89, 202, 0.07);
+}
+
+/* Week view: highlight individual 30-minute slots */
+.cal-week-slot:hover {
+  background-color: rgba(98, 89, 202, 0.1);
+  cursor: pointer;
+}
