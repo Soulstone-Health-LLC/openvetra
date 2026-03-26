@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import * as patientsApi from "../../../api/patients.js";
 import * as clientsApi from "../../../api/clients.js";
 import * as locationsApi from "../../../api/locations.js";
+import * as appointmentsApi from "../../../api/appointments.js";
 import PatientCard from "../../../components/common/PatientCard.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
@@ -411,6 +412,80 @@ const TimelineTab = ({ timeline }) => {
   );
 };
 
+const APPOINTMENT_STATUS_BADGE = {
+  scheduled: "primary",
+  confirmed: "info",
+  "in-progress": "warning",
+  completed: "success",
+  cancelled: "secondary",
+  "no-show": "danger",
+};
+
+const AppointmentsTab = ({ appointments, patientId }) => {
+  const [page, setPage] = useState(1);
+  const totalPages = Math.ceil(appointments.length / PAGE_SIZE);
+  const paginated = appointments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  return appointments.length === 0 ? (
+    <p className="text-center py-3">No appointments found.</p>
+  ) : (
+    <>
+      <div className="table-responsive">
+        <table className="table table-hover mb-0" aria-label="Appointments">
+          <thead>
+            <tr>
+              <th scope="col">Date &amp; Time</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Status</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {paginated.map((appt) => (
+              <tr key={appt._id}>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  {appt.scheduled_at
+                    ? new Date(appt.scheduled_at).toLocaleString(undefined, {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
+                    : "—"}
+                </td>
+                <td>{appt.reason_for_visit ?? "—"}</td>
+                <td>
+                  <StatusBadge
+                    label={appt.status}
+                    map={APPOINTMENT_STATUS_BADGE}
+                  />
+                </td>
+                <td>
+                  <Link
+                    to={`/admin/appointments/${appt._id}/edit`}
+                    className="btn btn-sm btn-outline-secondary"
+                  >
+                    View
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3">
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          totalItems={appointments.length}
+          perPage={PAGE_SIZE}
+        />
+      </div>
+    </>
+  );
+};
+
 // ─── main page ────────────────────────────────────────────────────────────────
 
 const TABS = [
@@ -420,6 +495,7 @@ const TABS = [
   { key: "prescriptions", label: "Prescriptions" },
   { key: "diagnoses", label: "Diagnoses" },
   { key: "lab-results", label: "Lab Results" },
+  { key: "appointments", label: "Appointments" },
   { key: "timeline", label: "Timeline" },
 ];
 
@@ -431,6 +507,7 @@ const PatientDetailPage = () => {
   const [additionalClients, setAdditionalClients] = useState([]);
   const [locationName, setLocationName] = useState(null);
   const [timelineData, setTimelineData] = useState(null);
+  const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
@@ -442,15 +519,17 @@ const PatientDetailPage = () => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [patientRes, timelineRes] = await Promise.all([
+        const [patientRes, timelineRes, appointmentsRes] = await Promise.all([
           patientsApi.getById(id),
           patientsApi.getTimeline(id),
+          appointmentsApi.getByPatient(id),
         ]);
         if (cancelled) return;
 
         const p = patientRes.data;
         setPatient(p);
         setTimelineData(timelineRes.data);
+        setAppointments(appointmentsRes.data ?? []);
 
         // Fetch primary client, additional clients, and location in parallel
         const additionalIds = Array.isArray(p.additional_client_ids)
@@ -667,6 +746,9 @@ const PatientDetailPage = () => {
           {activeTab === "diagnoses" && <DiagnosesTab diagnoses={diagnoses} />}
           {activeTab === "lab-results" && (
             <LabResultsTab labResults={labResults} />
+          )}
+          {activeTab === "appointments" && (
+            <AppointmentsTab appointments={appointments} />
           )}
           {activeTab === "timeline" && <TimelineTab timeline={timeline} />}
         </div>
