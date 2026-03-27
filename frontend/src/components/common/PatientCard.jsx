@@ -54,6 +54,7 @@ const PatientCard = ({
   onMarkDeceased = null,
   onToggleActive = null,
   actioning = false,
+  className = "mb-4",
 }) => {
   const patientId = patient._id;
 
@@ -66,7 +67,7 @@ const PatientCard = ({
     .join(" · ");
 
   return (
-    <div className="card mb-4">
+    <div className={`card ${className}`}>
       <div className="card-body">
         <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap">
           <div>

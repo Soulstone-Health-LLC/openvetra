@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import {
   useParams,
   useNavigate,
@@ -13,6 +13,8 @@ import * as locationsApi from "../../../api/locations.js";
 import * as usersApi from "../../../api/users.js";
 import * as personsApi from "../../../api/persons.js";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
+import PatientClientPicker from "../../../components/common/PatientClientPicker.jsx";
+import ProviderPicker from "../../../components/common/ProviderPicker.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -68,32 +70,19 @@ const AppointmentFormPage = () => {
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState(null);
 
-  // ── patient/client search state ───────────────────────────────────────────
-  const [searchMode, setSearchMode] = useState("patient"); // 'patient' | 'client'
-  const [patientQuery, setPatientQuery] = useState("");
-  const [clientQuery, setClientQuery] = useState("");
-  const [patientOpen, setPatientOpen] = useState(false);
-  const [clientOpen, setClientOpen] = useState(false);
-  const [pickedClient, setPickedClient] = useState(null); // client chosen before picking their patient
-
-  // ── provider search state ─────────────────────────────────────────────────
-  const [providerQuery, setProviderQuery] = useState("");
-  const [providerOpen, setProviderOpen] = useState(false);
-
   // ── load reference data ───────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [patientRes, clientRes, locationRes, userRes, personRes] = await Promise.all(
-          [
+        const [patientRes, clientRes, locationRes, userRes, personRes] =
+          await Promise.all([
             patientsApi.getAll(),
             clientsApi.getAll(),
             locationsApi.getAll(),
             usersApi.getAll(),
             personsApi.getAll(),
-          ],
-        );
+          ]);
         if (cancelled) return;
         setPatients(patientRes.data ?? []);
         setClients(clientRes.data ?? []);
@@ -145,123 +134,8 @@ const AppointmentFormPage = () => {
     };
   }, [id, isNew]);
 
-  // ── initialise providerQuery label once ref data is ready (edit mode) ──────
-  useEffect(() => {
-    if (!form.provider_id || persons.length === 0) return;
-    const person = persons.find((p) => String(p.user_id) === String(form.provider_id));
-    if (person) setProviderQuery(person.display_name ?? person.full_name ?? "");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.provider_id, persons]);
-
   // ── derived lists ─────────────────────────────────────────────────────────
-  const activePatients = patients.filter(
-    (p) => p.is_active !== false && !p.is_deceased,
-  );
-  const activeClients = clients.filter((c) => c.is_active !== false);
   const activeLocations = locations.filter((l) => l.is_active !== false);
-  const providerUsers = useMemo(() => {
-    const providerPersonUserIds = new Set(
-      persons
-        .filter((p) => ["veterinarian", "vet tech"].includes(p.staff_role))
-        .map((p) => String(p.user_id)),
-    );
-    return users.filter(
-      (u) => providerPersonUserIds.has(String(u._id)) && u.is_active !== false,
-    );
-  }, [users, persons]);
-
-  // ── search-derived lists ──────────────────────────────────────────────────
-  const selectedPatient =
-    patients.find((p) => p._id === form.patient_id) ?? null;
-  const selectedClient = clients.find((c) => c._id === form.client_id) ?? null;
-
-  const filteredPatients = useMemo(() => {
-    const q = patientQuery.trim().toLowerCase();
-    const base = q
-      ? activePatients.filter((p) => p.name.toLowerCase().includes(q))
-      : activePatients;
-    return base.slice(0, 10);
-  }, [activePatients, patientQuery]);
-
-  const filteredClients = useMemo(() => {
-    const q = clientQuery.trim().toLowerCase();
-    const base = q
-      ? activeClients.filter((c) =>
-          `${c.first_name} ${c.last_name} ${c.email ?? ""} ${c.phone ?? ""}`
-            .toLowerCase()
-            .includes(q),
-        )
-      : activeClients;
-    return base.slice(0, 10);
-  }, [activeClients, clientQuery]);
-
-  const clientPatients = useMemo(
-    () =>
-      pickedClient
-        ? activePatients.filter(
-            (p) =>
-              String(p.primary_client_id) === String(pickedClient._id) ||
-              (p.additional_client_ids ?? []).some(
-                (id) => String(id) === String(pickedClient._id),
-              ),
-          )
-        : [],
-    [activePatients, pickedClient],
-  );
-
-  // person lookup: user_id -> person record (for display names)
-  const personByUserId = useMemo(
-    () => new Map(persons.map((p) => [String(p.user_id), p])),
-    [persons],
-  );
-
-  const filteredProviders = useMemo(() => {
-    const q = providerQuery.trim().toLowerCase();
-    const base = q
-      ? providerUsers.filter((u) => {
-          const person = personByUserId.get(String(u._id));
-          const name = person?.display_name ?? person?.full_name ?? u.email;
-          return name.toLowerCase().includes(q);
-        })
-      : providerUsers;
-    return base.slice(0, 10);
-  }, [providerUsers, providerQuery, personByUserId]);
-
-  // ── patient/client selection handlers ──────────────────────────────────────
-  const selectPatient = (patient) => {
-    setForm((f) => ({
-      ...f,
-      patient_id: patient._id,
-      client_id: String(patient.primary_client_id ?? ""),
-    }));
-    setPatientQuery("");
-    setPatientOpen(false);
-    setPickedClient(null);
-    setErrors((e) => ({ ...e, patient_id: undefined, client_id: undefined }));
-  };
-
-  const selectClient = (client) => {
-    setPickedClient(client);
-    setClientQuery(`${client.first_name} ${client.last_name}`);
-    setClientOpen(false);
-  };
-
-  const selectPatientFromClient = (patient) => {
-    setForm((f) => ({
-      ...f,
-      patient_id: patient._id,
-      client_id: pickedClient._id,
-    }));
-    setPickedClient(null);
-    setErrors((e) => ({ ...e, patient_id: undefined, client_id: undefined }));
-  };
-
-  const clearPatientSelection = () => {
-    setForm((f) => ({ ...f, patient_id: "", client_id: "" }));
-    setPatientQuery("");
-    setClientQuery("");
-    setPickedClient(null);
-  };
 
   // ── form logic ────────────────────────────────────────────────────────────
   const handleChange = (e) => {
@@ -282,7 +156,8 @@ const AppointmentFormPage = () => {
   const handleDelete = () => {
     setConfirm({
       title: "Delete Appointment",
-      message: "Are you sure you want to permanently delete this appointment? This cannot be undone.",
+      message:
+        "Are you sure you want to permanently delete this appointment? This cannot be undone.",
       confirmLabel: "Delete",
       variant: "danger",
       onConfirm: async () => {
@@ -293,7 +168,9 @@ const AppointmentFormPage = () => {
           toast.success("Appointment deleted.");
           navigate("/admin/appointments");
         } catch (err) {
-          setApiError(err?.response?.data?.message ?? "Failed to delete appointment.");
+          setApiError(
+            err?.response?.data?.message ?? "Failed to delete appointment.",
+          );
           setDeleting(false);
         }
       },
@@ -391,319 +268,22 @@ const AppointmentFormPage = () => {
       <form onSubmit={handleSubmit} noValidate>
         <div className="row g-4">
           {/* ── Patient & Client ──────────────────────────────── */}
-          <div className="col-12">
-            <div className="card">
-              <div className="card-header fw-semibold">Patient & Client</div>
-              <div className="card-body">
-                {form.patient_id ? (
-                  /* ── Selected display ──────────────────────────────── */
-                  <div className="d-flex align-items-start justify-content-between gap-3">
-                    <div>
-                      <div className="fw-semibold">
-                        {selectedPatient?.name ?? "Unknown patient"}
-                        {selectedPatient?.species && (
-                          <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                            {selectedPatient.species}
-                          </span>
-                        )}
-                        {selectedPatient?.breed && (
-                          <span className="text-muted small ms-2">
-                            · {selectedPatient.breed}
-                          </span>
-                        )}
-                      </div>
-                      {selectedClient && (
-                        <div className="text-muted small mt-1">
-                          <i className="bi bi-person me-1" aria-hidden="true" />
-                          {selectedClient.first_name} {selectedClient.last_name}
-                          {selectedClient.email && (
-                            <span className="ms-1">
-                              · {selectedClient.email}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {isNew ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={clearPatientSelection}
-                      >
-                        Change
-                      </button>
-                    ) : (
-                      <span className="text-muted small flex-shrink-0" title="Patient cannot be changed on an existing appointment. Delete and recreate the appointment to assign a different patient.">
-                        <i className="bi bi-lock me-1" aria-hidden="true" />
-                        Locked
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  /* ── Search UI ─────────────────────────────────────── */
-                  <div>
-                    {/* mode toggle */}
-                    <div
-                      className="btn-group btn-group-sm mb-3"
-                      role="group"
-                      aria-label="Patient search mode"
-                    >
-                      <button
-                        type="button"
-                        className={`btn ${searchMode === "patient" ? "btn-secondary" : "btn-outline-secondary"}`}
-                        onClick={() => {
-                          setSearchMode("patient");
-                          setPickedClient(null);
-                          setClientQuery("");
-                          setPatientOpen(false);
-                        }}
-                      >
-                        <i className="bi bi-search me-1" aria-hidden="true" />
-                        Find by Patient
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn ${searchMode === "client" ? "btn-secondary" : "btn-outline-secondary"}`}
-                        onClick={() => {
-                          setSearchMode("client");
-                          setPatientQuery("");
-                          setPatientOpen(false);
-                        }}
-                      >
-                        <i className="bi bi-person me-1" aria-hidden="true" />
-                        Find by Client
-                      </button>
-                    </div>
-
-                    {/* ── by patient ──────────────────────────────────── */}
-                    {searchMode === "patient" && (
-                      <div style={{ position: "relative" }}>
-                        <label htmlFor="patient_id" className="form-label">
-                          Patient name{" "}
-                          <span className="text-danger" aria-hidden="true">
-                            *
-                          </span>
-                        </label>
-                        <div className="input-group">
-                          <span className="input-group-text">
-                            <i className="bi bi-search" aria-hidden="true" />
-                          </span>
-                          <input
-                            id="patient_id"
-                            type="text"
-                            className={`form-control${errors.patient_id ? " is-invalid" : ""}`}
-                            placeholder="Type to search patients…"
-                            value={patientQuery}
-                            onChange={(e) => {
-                              setPatientQuery(e.target.value);
-                              setPatientOpen(true);
-                            }}
-                            onFocus={() => setPatientOpen(true)}
-                            onBlur={() =>
-                              setTimeout(() => setPatientOpen(false), 150)
-                            }
-                            autoComplete="off"
-                          />
-                          {errors.patient_id && (
-                            <div className="invalid-feedback">
-                              {errors.patient_id}
-                            </div>
-                          )}
-                        </div>
-                        {patientOpen &&
-                          (filteredPatients.length > 0 ? (
-                            <ul
-                              className="list-group shadow"
-                              style={{
-                                position: "absolute",
-                                zIndex: 20,
-                                width: "100%",
-                                maxHeight: 260,
-                                overflowY: "auto",
-                                backgroundColor: "#ffffff",
-                              }}
-                            >
-                              {filteredPatients.map((p) => {
-                                const owner = clients.find(
-                                  (c) =>
-                                    String(c._id) ===
-                                    String(p.primary_client_id),
-                                );
-                                return (
-                                  <li
-                                    key={p._id}
-                                    className="list-group-item list-group-item-action py-2"
-                                    style={{ cursor: "pointer", backgroundColor: "#ffffff", color: "#2a2a45" }}
-                                    onMouseDown={() => selectPatient(p)}
-                                  >
-                                    <div>
-                                      <span className="fw-semibold">
-                                        {p.name}
-                                      </span>
-                                      {p.species && (
-                                        <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                                          {p.species}
-                                        </span>
-                                      )}
-                                      {p.breed && (
-                                        <span className="text-muted small ms-2">
-                                          · {p.breed}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {owner && (
-                                      <div className="text-muted small">
-                                        <i
-                                          className="bi bi-person me-1"
-                                          aria-hidden="true"
-                                        />
-                                        {owner.first_name} {owner.last_name}
-                                      </div>
-                                    )}
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : patientQuery.trim() ? (
-                            <div
-                              className="border rounded p-2 small shadow"
-                              style={{
-                                position: "absolute",
-                                zIndex: 20,
-                                width: "100%",
-                                backgroundColor: "#ffffff",
-                                color: "#6c757d",
-                              }}
-                            >
-                              No patients match &ldquo;{patientQuery}&rdquo;.
-                            </div>
-                          ) : null)}
-                      </div>
-                    )}
-
-                    {/* ── by client ───────────────────────────────────── */}
-                    {searchMode === "client" && (
-                      <div>
-                        <div style={{ position: "relative" }}>
-                          <label htmlFor="client_search" className="form-label">
-                            Client name{" "}
-                            <span className="text-danger" aria-hidden="true">
-                              *
-                            </span>
-                          </label>
-                          <div className="input-group">
-                            <span className="input-group-text">
-                              <i className="bi bi-search" aria-hidden="true" />
-                            </span>
-                            <input
-                              id="client_search"
-                              type="text"
-                              className="form-control"
-                              placeholder="Type to search clients…"
-                              value={clientQuery}
-                              onChange={(e) => {
-                                setClientQuery(e.target.value);
-                                setClientOpen(true);
-                                setPickedClient(null);
-                              }}
-                              onFocus={() => setClientOpen(true)}
-                              onBlur={() =>
-                                setTimeout(() => setClientOpen(false), 150)
-                              }
-                              autoComplete="off"
-                            />
-                          </div>
-                          {clientOpen &&
-                            (filteredClients.length > 0 ? (
-                              <ul
-                                className="list-group shadow"
-                                style={{
-                                  position: "absolute",
-                                  zIndex: 20,
-                                  width: "100%",
-                                  maxHeight: 220,
-                                  overflowY: "auto",
-                                  backgroundColor: "#ffffff",
-                                }}
-                              >
-                                {filteredClients.map((c) => (
-                                  <li
-                                    key={c._id}
-                                    className="list-group-item list-group-item-action py-2"
-                                    style={{ cursor: "pointer", backgroundColor: "#ffffff", color: "#2a2a45" }}
-                                    onMouseDown={() => selectClient(c)}
-                                  >
-                                    <span className="fw-semibold">
-                                      {c.first_name} {c.last_name}
-                                    </span>
-                                    {c.email && (
-                                      <span className="text-muted small ms-2">
-                                        {c.email}
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : clientQuery.trim() ? (
-                              <div
-                                className="border rounded p-2 small shadow"
-                                style={{
-                                  position: "absolute",
-                                  zIndex: 20,
-                                  width: "100%",
-                                  backgroundColor: "#ffffff",
-                                  color: "#6c757d",
-                                }}
-                              >
-                                No clients match &ldquo;{clientQuery}&rdquo;.
-                              </div>
-                            ) : null)}
-                        </div>
-
-                        {pickedClient && (
-                          <div className="mt-3">
-                            <div className="form-label fw-semibold mb-2">
-                              Select a patient for {pickedClient.first_name}{" "}
-                              {pickedClient.last_name}:
-                            </div>
-                            {clientPatients.length === 0 ? (
-                              <p className="text-muted small mb-0">
-                                No active patients linked to this client.
-                              </p>
-                            ) : (
-                              <div className="d-flex flex-wrap gap-2">
-                                {clientPatients.map((p) => (
-                                  <button
-                                    key={p._id}
-                                    type="button"
-                                    className="btn btn-sm btn-outline-secondary"
-                                    onClick={() => selectPatientFromClient(p)}
-                                  >
-                                    {p.name}
-                                    {p.species && (
-                                      <span className="badge bg-secondary ms-1 fw-normal text-capitalize">
-                                        {p.species}
-                                      </span>
-                                    )}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {errors.patient_id && (
-                          <div className="text-danger small mt-2">
-                            {errors.patient_id}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <PatientClientPicker
+            patients={patients}
+            clients={clients}
+            patientId={form.patient_id}
+            clientId={form.client_id}
+            onChange={({ patient_id, client_id }) => {
+              setForm((f) => ({ ...f, patient_id, client_id }));
+              setErrors((e) => ({
+                ...e,
+                patient_id: undefined,
+                client_id: undefined,
+              }));
+            }}
+            errors={errors}
+            locked={!isNew}
+          />
 
           {/* ── Scheduling ────────────────────────────────────── */}
           <div className="col-12">
@@ -777,105 +357,14 @@ const AppointmentFormPage = () => {
                     )}
                   </div>
                   <div className="col-sm-6">
-                    <label htmlFor="provider_id" className="form-label">
-                      Provider
-                    </label>
-                    {/* selected state */}
-                    {form.provider_id ? (
-                      <div
-                        className="d-flex align-items-center justify-content-between px-3 py-2 rounded border"
-                        style={{ backgroundColor: "#ffffff", color: "#2a2a45", minHeight: "38px" }}
-                      >
-                        <span className="fw-medium">
-                          <i className="bi bi-person-check me-2 text-primary" aria-hidden="true" />
-                          {providerQuery}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link p-0 ms-2 text-muted"
-                          style={{ fontSize: "0.8rem" }}
-                          onClick={() => {
-                            setForm((f) => ({ ...f, provider_id: "" }));
-                            setProviderQuery("");
-                            setTimeout(() => document.getElementById("provider_id")?.focus(), 0);
-                          }}
-                        >
-                          Change
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ position: "relative" }}>
-                        <div className="input-group">
-                          <span className="input-group-text">
-                            <i className="bi bi-search" aria-hidden="true" />
-                          </span>
-                          <input
-                            id="provider_id"
-                            type="text"
-                            className="form-control"
-                            placeholder="Type to search providers…"
-                            value={providerQuery}
-                            onChange={(e) => {
-                              setProviderQuery(e.target.value);
-                              setProviderOpen(true);
-                              setForm((f) => ({ ...f, provider_id: "" }));
-                            }}
-                            onFocus={() => setProviderOpen(true)}
-                            onBlur={() => setTimeout(() => setProviderOpen(false), 150)}
-                            autoComplete="off"
-                          />
-                        </div>
-                        {providerOpen &&
-                          (filteredProviders.length > 0 ? (
-                            <ul
-                              className="list-group shadow"
-                              style={{
-                                position: "absolute",
-                                zIndex: 20,
-                                width: "100%",
-                                maxHeight: 260,
-                                overflowY: "auto",
-                                backgroundColor: "#ffffff",
-                              }}
-                            >
-                              {filteredProviders.map((u) => {
-                                const person = personByUserId.get(String(u._id));
-                                const name = person?.display_name ?? person?.full_name ?? u.email;
-                                return (
-                                  <li
-                                    key={u._id}
-                                    className="list-group-item list-group-item-action py-2"
-                                    style={{ cursor: "pointer", backgroundColor: "#ffffff", color: "#2a2a45" }}
-                                    onMouseDown={() => {
-                                      setForm((f) => ({ ...f, provider_id: u._id }));
-                                      setProviderQuery(name);
-                                      setProviderOpen(false);
-                                    }}
-                                  >
-                                    <span className="fw-semibold">{name}</span>
-                                    <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                                      {person?.staff_role ?? ""}
-                                    </span>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : providerQuery.trim() ? (
-                            <div
-                              className="border rounded p-2 small shadow"
-                              style={{
-                                position: "absolute",
-                                zIndex: 20,
-                                width: "100%",
-                                backgroundColor: "#ffffff",
-                                color: "#6c757d",
-                              }}
-                            >
-                              No providers match &ldquo;{providerQuery}&rdquo;.
-                            </div>
-                          ) : null)}
-                      </div>
-                    )}
+                    <ProviderPicker
+                      value={form.provider_id}
+                      onChange={(uid) =>
+                        setForm((f) => ({ ...f, provider_id: uid }))
+                      }
+                      users={users}
+                      persons={persons}
+                    />
                   </div>
                 </div>
               </div>
@@ -975,7 +464,10 @@ const AppointmentFormPage = () => {
               >
                 {deleting ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                    <span
+                      className="spinner-border spinner-border-sm me-2"
+                      aria-hidden="true"
+                    />
                     Deleting…
                   </>
                 ) : (

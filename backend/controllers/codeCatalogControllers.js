@@ -16,6 +16,8 @@ const createCodeCatalog = asyncHandler(async (req, res) => {
     effective_from,
     effective_to,
     is_active,
+    vaccine_manufacturer,
+    due_interval_days,
   } = req.body;
 
   const entry = new CodeCatalog({
@@ -28,6 +30,8 @@ const createCodeCatalog = asyncHandler(async (req, res) => {
     effective_from,
     effective_to,
     is_active,
+    vaccine_manufacturer: vaccine_manufacturer || undefined,
+    due_interval_days: due_interval_days || undefined,
     created_by: req.user._id,
     updated_by: req.user._id,
   });
@@ -140,6 +144,8 @@ const updateCodeCatalog = asyncHandler(async (req, res) => {
     effective_from,
     effective_to,
     is_active,
+    vaccine_manufacturer,
+    due_interval_days,
   } = req.body;
 
   if (code_type !== undefined) entry.code_type = code_type;
@@ -153,6 +159,10 @@ const updateCodeCatalog = asyncHandler(async (req, res) => {
   if (effective_to !== undefined)
     entry.effective_to = effective_to || undefined;
   if (is_active !== undefined) entry.is_active = is_active;
+  if (vaccine_manufacturer !== undefined)
+    entry.vaccine_manufacturer = vaccine_manufacturer || undefined;
+  if (due_interval_days !== undefined)
+    entry.due_interval_days = due_interval_days || undefined;
 
   entry.updated_by = req.user._id;
   entry._changedBy = req.user._id;

@@ -41,6 +41,16 @@ const codeCatalogSchema = new mongoose.Schema(
     effective_to: {
       type: Date,
     },
+    // ── vaccine-specific defaults (only used when code_type === "vaccine") ──
+    vaccine_manufacturer: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Manufacturer cannot exceed 100 characters"],
+    },
+    due_interval_days: {
+      type: Number,
+      min: [1, "Due interval must be at least 1 day"],
+    },
     is_active: {
       type: Boolean,
       default: true,

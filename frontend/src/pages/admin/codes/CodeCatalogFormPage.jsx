@@ -23,6 +23,8 @@ const EMPTY_FORM = {
   tax_rate: "",
   effective_from: "",
   effective_to: "",
+  vaccine_manufacturer: "",
+  due_interval_days: "",
 };
 
 const toDateInput = (d) =>
@@ -60,6 +62,8 @@ const CodeCatalogFormPage = () => {
           tax_rate: e.tax_rate !== undefined && e.tax_rate !== null ? String(e.tax_rate) : "",
           effective_from: toDateInput(e.effective_from),
           effective_to: toDateInput(e.effective_to),
+          vaccine_manufacturer: e.vaccine_manufacturer ?? "",
+          due_interval_days: e.due_interval_days !== undefined && e.due_interval_days !== null ? String(e.due_interval_days) : "",
         });
       } catch {
         if (!cancelled) setApiError("Failed to load code.");
@@ -93,8 +97,8 @@ const CodeCatalogFormPage = () => {
       form.effective_to &&
       form.effective_from > form.effective_to
     )
-      errs.effective_to = "Effective to must be on or after effective from.";
-    return errs;
+      errs.effective_to = "Effective to must be on or after effective from.";    if (form.due_interval_days !== "" && (isNaN(parseInt(form.due_interval_days, 10)) || parseInt(form.due_interval_days, 10) < 1))
+      errs.due_interval_days = "Due interval must be a whole number of days (minimum 1).";    return errs;
   };
 
   const handleChange = (e) => {
@@ -143,6 +147,18 @@ const CodeCatalogFormPage = () => {
       // Optional: effective dates
       payload.effective_from = form.effective_from || null;
       payload.effective_to = form.effective_to || null;
+
+      // Optional: vaccine defaults
+      if (form.code_type === "vaccine") {
+        payload.vaccine_manufacturer = form.vaccine_manufacturer.trim() || null;
+        payload.due_interval_days =
+          form.due_interval_days !== ""
+            ? parseInt(form.due_interval_days, 10)
+            : null;
+      } else {
+        payload.vaccine_manufacturer = null;
+        payload.due_interval_days = null;
+      }
 
       if (isNew) {
         await codesApi.create(payload);
@@ -313,6 +329,63 @@ const CodeCatalogFormPage = () => {
               </div>
             </div>
           </div>
+
+          {/* ── Vaccine Defaults ──────────────────────────────── */}
+          {form.code_type === "vaccine" && (
+            <div className="col-12">
+              <div className="card">
+                <div className="card-header fw-semibold">Vaccine Defaults</div>
+                <div className="card-body">
+                  <div className="row g-3">
+                    <div className="col-sm-6 col-md-4">
+                      <label htmlFor="vaccine_manufacturer" className="form-label">
+                        Default Manufacturer
+                      </label>
+                      <input
+                        id="vaccine_manufacturer"
+                        name="vaccine_manufacturer"
+                        type="text"
+                        className="form-control"
+                        value={form.vaccine_manufacturer}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. Merck Animal Health"
+                      />
+                    </div>
+
+                    <div className="col-sm-6 col-md-3">
+                      <label htmlFor="due_interval_days" className="form-label">
+                        Due Interval (days)
+                      </label>
+                      <input
+                        id="due_interval_days"
+                        name="due_interval_days"
+                        type="number"
+                        min="1"
+                        step="1"
+                        className={`form-control${errors.due_interval_days ? " is-invalid" : ""}`}
+                        value={form.due_interval_days}
+                        onChange={handleChange}
+                        placeholder="e.g. 365"
+                      />
+                      {errors.due_interval_days && (
+                        <div className="invalid-feedback">
+                          {errors.due_interval_days}
+                        </div>
+                      )}
+                      <div className="form-text">
+                        Common: 21 (3 wks) · 180 (6 mo) · 365 (annual) · 1095 (3 yr)
+                      </div>
+                    </div>
+                  </div>
+                  <p className="form-text mt-2 mb-0">
+                    These values pre-populate the vaccination record when this
+                    vaccine is selected.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* ── Effective Dates ───────────────────────────────── */}
           <div className="col-12">
