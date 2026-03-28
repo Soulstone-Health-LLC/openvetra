@@ -161,17 +161,30 @@ const getDueDashboard = asyncHandler(async (req, res) => {
   const [result] = await Vaccination.aggregate([
     // Only consider records that have a due_date and are not already far future
     { $match: { due_date: { $exists: true, $ne: null, $lte: in30 } } },
-    // Join patient name in DB — avoids fetching all patients on the client
+    // Join patient (name + primary_client_id)
     {
       $lookup: {
         from: "patients",
         localField: "patient_id",
         foreignField: "_id",
-        pipeline: [{ $project: { name: 1 } }],
+        pipeline: [{ $project: { name: 1, primary_client_id: 1 } }],
         as: "patient",
       },
     },
     { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
+    // Join client (name, phone, email) via patient.primary_client_id
+    {
+      $lookup: {
+        from: "clients",
+        localField: "patient.primary_client_id",
+        foreignField: "_id",
+        pipeline: [
+          { $project: { first_name: 1, last_name: 1, phone: 1, email: 1 } },
+        ],
+        as: "client",
+      },
+    },
+    { $unwind: { path: "$client", preserveNullAndEmptyArrays: true } },
     // Keep only the fields needed for the dashboard
     {
       $project: {
@@ -180,6 +193,11 @@ const getDueDashboard = asyncHandler(async (req, res) => {
         patient_id: 1,
         "patient._id": 1,
         "patient.name": 1,
+        "client._id": 1,
+        "client.first_name": 1,
+        "client.last_name": 1,
+        "client.phone": 1,
+        "client.email": 1,
         bucket: {
           $cond: {
             if: { $lt: ["$due_date", today] },

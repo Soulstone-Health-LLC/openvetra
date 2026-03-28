@@ -12,6 +12,55 @@ const PAGE_SIZE = 25;
 
 const formatDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
 
+const formatDateISO = (d) => (d ? new Date(d).toISOString().split("T")[0] : "");
+
+// ─── CSV export ───────────────────────────────────────────────────────────────
+
+const CSV_HEADERS = [
+  "Patient Name",
+  "Vaccine",
+  "Due Date",
+  "Client Name",
+  "Client Phone",
+  "Client Email",
+];
+
+const escapeCsv = (val) => {
+  const s = val == null ? "" : String(val);
+  return s.includes(",") || s.includes('"') || s.includes("\n")
+    ? `"${s.replace(/"/g, '""')}"`
+    : s;
+};
+
+const exportToCsv = (rows, filename) => {
+  const lines = [
+    CSV_HEADERS.join(","),
+    ...rows.map((v) =>
+      [
+        v.patient?.name ?? "",
+        v.vaccine_name ?? "",
+        formatDateISO(v.due_date),
+        v.client
+          ? `${v.client.first_name ?? ""} ${v.client.last_name ?? ""}`.trim()
+          : "",
+        v.client?.phone ?? "",
+        v.client?.email ?? "",
+      ]
+        .map(escapeCsv)
+        .join(","),
+    ),
+  ];
+  const blob = new Blob([lines.join("\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
 // ─── sub-components ───────────────────────────────────────────────────────────
 
 const VaccinationTable = ({ rows, emptyMsg, actioning, onEdit, onDelete }) => (
@@ -188,6 +237,18 @@ const VaccinationsPage = () => {
                 <span className="badge bg-secondary ms-2">
                   {dashboard.overdueTotalCount}
                 </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary ms-auto"
+                  onClick={() =>
+                    exportToCsv(dashboard.overdue, "overdue-vaccinations.csv")
+                  }
+                  disabled={dashboard.overdue.length === 0}
+                  title="Export to CSV"
+                >
+                  <i className="bi bi-download me-1" aria-hidden="true" />
+                  Export CSV
+                </button>
               </div>
               <div className="card-body p-0">
                 <VaccinationTable
@@ -233,6 +294,18 @@ const VaccinationsPage = () => {
                 <span className="badge bg-secondary ms-2">
                   {dashboard.dueSoonTotalCount}
                 </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary ms-auto"
+                  onClick={() =>
+                    exportToCsv(dashboard.dueSoon, "due-soon-vaccinations.csv")
+                  }
+                  disabled={dashboard.dueSoon.length === 0}
+                  title="Export to CSV"
+                >
+                  <i className="bi bi-download me-1" aria-hidden="true" />
+                  Export CSV
+                </button>
               </div>
               <div className="card-body p-0">
                 <VaccinationTable
