@@ -4,4 +4,5 @@ export const getAll = (params) => api.get("/diagnoses", { params });
 export const getById = (id) => api.get(`/diagnoses/${id}`);
 export const create = (data) => api.post("/diagnoses", data);
 export const update = (id, data) => api.put(`/diagnoses/${id}`, data);
-export const remove = (id) => api.delete(`/diagnoses/${id}`);
+export const getByPatient = (patientId) =>
+  api.get(`/diagnoses/patient/${patientId}`);
