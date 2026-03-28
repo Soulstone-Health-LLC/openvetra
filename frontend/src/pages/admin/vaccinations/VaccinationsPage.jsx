@@ -4,8 +4,11 @@ import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
+import Pagination from "../../../components/common/Pagination.jsx";
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
+// ─── constants ────────────────────────────────────────────────────────────────
+
+const PAGE_SIZE = 25;
 
 const formatDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
 
@@ -91,6 +94,8 @@ const VaccinationsPage = () => {
   const [error, setError] = useState(null);
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [overduePage, setOverduePage] = useState(1);
+  const [dueSoonPage, setDueSoonPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -186,7 +191,10 @@ const VaccinationsPage = () => {
               </div>
               <div className="card-body p-0">
                 <VaccinationTable
-                  rows={dashboard.overdue}
+                  rows={dashboard.overdue.slice(
+                    (overduePage - 1) * PAGE_SIZE,
+                    overduePage * PAGE_SIZE,
+                  )}
                   emptyMsg="No overdue vaccinations."
                   actioning={actioning}
                   onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
@@ -194,6 +202,18 @@ const VaccinationsPage = () => {
                     handleDelete(v, "overdue", "overdueTotalCount")
                   }
                 />
+                <div className="px-3 py-2 border-top">
+                  <Pagination
+                    page={overduePage}
+                    totalPages={Math.max(
+                      1,
+                      Math.ceil(dashboard.overdue.length / PAGE_SIZE),
+                    )}
+                    onPageChange={setOverduePage}
+                    totalItems={dashboard.overdue.length}
+                    perPage={PAGE_SIZE}
+                  />
+                </div>
                 {dashboard.overdueTotalCount > dashboard.overdue.length && (
                   <div className="px-3 py-2 border-top text-muted small">
                     Showing {dashboard.overdue.length} of{" "}
@@ -216,7 +236,10 @@ const VaccinationsPage = () => {
               </div>
               <div className="card-body p-0">
                 <VaccinationTable
-                  rows={dashboard.dueSoon}
+                  rows={dashboard.dueSoon.slice(
+                    (dueSoonPage - 1) * PAGE_SIZE,
+                    dueSoonPage * PAGE_SIZE,
+                  )}
                   emptyMsg="No vaccinations due in the next 30 days."
                   actioning={actioning}
                   onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
@@ -224,6 +247,18 @@ const VaccinationsPage = () => {
                     handleDelete(v, "dueSoon", "dueSoonTotalCount")
                   }
                 />
+                <div className="px-3 py-2 border-top">
+                  <Pagination
+                    page={dueSoonPage}
+                    totalPages={Math.max(
+                      1,
+                      Math.ceil(dashboard.dueSoon.length / PAGE_SIZE),
+                    )}
+                    onPageChange={setDueSoonPage}
+                    totalItems={dashboard.dueSoon.length}
+                    perPage={PAGE_SIZE}
+                  />
+                </div>
                 {dashboard.dueSoonTotalCount > dashboard.dueSoon.length && (
                   <div className="px-3 py-2 border-top text-muted small">
                     Showing {dashboard.dueSoon.length} of{" "}
