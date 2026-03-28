@@ -146,6 +146,82 @@ const getVaccinationsByPatient = asyncHandler(async (req, res) => {
   res.json(vaccinations);
 });
 
+// ─── DUE DASHBOARD ────────────────────────────────────────────────────────────
+// @desc    Get overdue and due-soon vaccination records with patient names
+// @route   GET /api/v1/vaccinations/dashboard
+// @access  Admin, Super User, Veterinarian, Vet Tech
+const getDueDashboard = asyncHandler(async (req, res) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const in30 = new Date(today);
+  in30.setDate(in30.getDate() + 30);
+  in30.setHours(23, 59, 59, 999);
+
+  const [result] = await Vaccination.aggregate([
+    // Only consider records that have a due_date and are not already far future
+    { $match: { due_date: { $exists: true, $ne: null, $lte: in30 } } },
+    // Join patient name in DB — avoids fetching all patients on the client
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient_id",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "patient",
+      },
+    },
+    { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
+    // Keep only the fields needed for the dashboard
+    {
+      $project: {
+        vaccine_name: 1,
+        due_date: 1,
+        patient_id: 1,
+        "patient._id": 1,
+        "patient.name": 1,
+        bucket: {
+          $cond: {
+            if: { $lt: ["$due_date", today] },
+            then: "overdue",
+            else: "dueSoon",
+          },
+        },
+      },
+    },
+    // Split into overdue / dueSoon buckets with a capped result set and total counts
+    {
+      $facet: {
+        overdueData: [
+          { $match: { bucket: "overdue" } },
+          { $sort: { due_date: 1 } },
+          { $limit: 50 },
+        ],
+        overdueTotalCount: [
+          { $match: { bucket: "overdue" } },
+          { $count: "count" },
+        ],
+        dueSoonData: [
+          { $match: { bucket: "dueSoon" } },
+          { $sort: { due_date: 1 } },
+          { $limit: 50 },
+        ],
+        dueSoonTotalCount: [
+          { $match: { bucket: "dueSoon" } },
+          { $count: "count" },
+        ],
+      },
+    },
+  ]);
+
+  res.json({
+    overdue: result.overdueData,
+    overdueTotalCount: result.overdueTotalCount[0]?.count ?? 0,
+    dueSoon: result.dueSoonData,
+    dueSoonTotalCount: result.dueSoonTotalCount[0]?.count ?? 0,
+  });
+});
+
 export {
   createVaccination,
   getVaccinations,
@@ -153,4 +229,5 @@ export {
   updateVaccination,
   deleteVaccination,
   getVaccinationsByPatient,
+  getDueDashboard,
 };

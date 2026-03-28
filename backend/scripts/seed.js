@@ -1253,6 +1253,93 @@ try {
     administered_by: vet1._id,
   });
 
+  // Max — overdue rabies (last given >1 year ago)
+  await createVaccination({
+    patient_id: patient2._id,
+    location_id: location._id,
+    vaccine_name: "Rabies (1 year)",
+    manufacturer: "Merial",
+    lot_number: "ME2023-017",
+    administered_at: daysAgo(400),
+    due_date: daysAgo(35),
+    administered_by: vet1._id,
+    notes: "OVERDUE",
+  });
+
+  // Bear — overdue bordetella (kennel cough, 6-month interval)
+  await createVaccination({
+    patient_id: patient6._id,
+    location_id: location._id,
+    vaccine_name: "Bordetella",
+    manufacturer: "Merck",
+    lot_number: "MK2023-205",
+    administered_at: daysAgo(200),
+    due_date: daysAgo(20),
+    administered_by: vet2._id,
+    notes: "OVERDUE",
+  });
+
+  // Misty — overdue rabies (senior cat, last given >1 year ago)
+  await createVaccination({
+    patient_id: patient8._id,
+    location_id: location._id,
+    vaccine_name: "Rabies (1 year)",
+    manufacturer: "Merial",
+    lot_number: "ME2023-044",
+    administered_at: daysAgo(375),
+    due_date: daysAgo(10),
+    administered_by: vet1._id,
+    notes: "OVERDUE",
+  });
+
+  // Misty — FVRCP due soon (5 days)
+  await createVaccination({
+    patient_id: patient8._id,
+    location_id: location._id,
+    vaccine_name: "FVRCP",
+    manufacturer: "Boehringer",
+    lot_number: "BI2023-119",
+    administered_at: daysAgo(360),
+    due_date: daysFromNow(5),
+    administered_by: vet1._id,
+  });
+
+  // Coco — rabies due soon (10 days, never vaccinated in system)
+  await createVaccination({
+    patient_id: patient5._id,
+    location_id: location._id,
+    vaccine_name: "Rabies (1 year)",
+    manufacturer: "Merial",
+    lot_number: "ME2023-088",
+    administered_at: daysAgo(355),
+    due_date: daysFromNow(10),
+    administered_by: vet2._id,
+  });
+
+  // Max — DA2PP due soon (18 days)
+  await createVaccination({
+    patient_id: patient2._id,
+    location_id: location._id,
+    vaccine_name: "DA2PP",
+    manufacturer: "Zoetis",
+    lot_number: "ZT2023-071",
+    administered_at: daysAgo(347),
+    due_date: daysFromNow(18),
+    administered_by: vet1._id,
+  });
+
+  // Bear — rabies due soon (21 days)
+  await createVaccination({
+    patient_id: patient6._id,
+    location_id: location._id,
+    vaccine_name: "Rabies (1 year)",
+    manufacturer: "Merial",
+    lot_number: "ME2023-062",
+    administered_at: daysAgo(344),
+    due_date: daysFromNow(21),
+    administered_by: vet2._id,
+  });
+
   // ── 11. DIAGNOSES ────────────────────────────────────────────────────────────
   console.log("\n── Diagnoses ──");
 

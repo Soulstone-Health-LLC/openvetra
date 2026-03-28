@@ -6,6 +6,7 @@ import {
   updateVaccination,
   deleteVaccination,
   getVaccinationsByPatient,
+  getDueDashboard,
 } from "../controllers/vaccinationControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -15,6 +16,13 @@ const router = express.Router();
 const clinicalStaff = ["admin", "veterinarian", "vet tech"];
 
 // ─── NAMED SUB-ROUTES — before /:id to avoid route shadowing ─────────────────
+router.get(
+  "/dashboard",
+  protect,
+  requireRole(...clinicalStaff),
+  getDueDashboard,
+);
+
 router.get(
   "/patient/:patientId",
   protect,

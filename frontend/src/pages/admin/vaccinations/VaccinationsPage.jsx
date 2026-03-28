@@ -1,52 +1,94 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
-import * as patientsApi from "../../../api/patients.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
-import Pagination from "../../../components/common/Pagination.jsx";
-
-// ─── constants ────────────────────────────────────────────────────────────────
-
-const PAGE_SIZE = 25;
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-const getToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
+const formatDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
 
-const getIn30 = () => {
-  const d = getToday();
-  d.setDate(d.getDate() + 30);
-  return d;
-};
+// ─── sub-components ───────────────────────────────────────────────────────────
 
-const getDueDateStatus = (dueDate) => {
-  if (!dueDate) return null;
-  const d = new Date(dueDate);
-  if (d < getToday()) return "overdue";
-  if (d <= getIn30()) return "due-soon";
-  return "current";
-};
-
-const formatDate = (d) =>
-  d ? new Date(d).toLocaleDateString() : "—";
+const VaccinationTable = ({ rows, emptyMsg, actioning, onEdit, onDelete }) => (
+  <div className="table-responsive">
+    <table className="table table-hover mb-0" aria-label="Vaccination records">
+      <thead>
+        <tr>
+          <th scope="col">Patient</th>
+          <th scope="col">Vaccine</th>
+          <th scope="col">Due Date</th>
+          <th scope="col" />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 ? (
+          <tr>
+            <td colSpan={4} className="text-center py-3 text-muted">
+              {emptyMsg}
+            </td>
+          </tr>
+        ) : (
+          rows.map((v) => (
+            <tr key={v._id}>
+              <td>
+                {v.patient ? (
+                  <Link
+                    to={`/admin/patients/${v.patient_id}`}
+                    className="btn btn-link p-0 fw-semibold text-start"
+                  >
+                    {v.patient.name}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td>
+                <Link
+                  to={`/admin/vaccinations/${v._id}`}
+                  className="btn btn-link p-0 text-start"
+                >
+                  {v.vaccine_name}
+                </Link>
+              </td>
+              <td>{formatDate(v.due_date)}</td>
+              <td className="text-end" style={{ width: "48px" }}>
+                <ActionMenu
+                  ariaLabel="Actions"
+                  disabled={actioning}
+                  items={[
+                    { label: "Edit", onClick: () => onEdit(v) },
+                    {
+                      label: "Delete",
+                      onClick: () => onDelete(v),
+                      variant: "danger",
+                    },
+                  ]}
+                />
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  </div>
+);
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
+const EMPTY_DASHBOARD = {
+  overdue: [],
+  overdueTotalCount: 0,
+  dueSoon: [],
+  dueSoonTotalCount: 0,
+};
+
 const VaccinationsPage = () => {
   const navigate = useNavigate();
-  const [vaccinations, setVaccinations] = useState([]);
-  const [patientsMap, setPatientsMap] = useState({});
+  const [dashboard, setDashboard] = useState(EMPTY_DASHBOARD);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null);
 
@@ -54,17 +96,8 @@ const VaccinationsPage = () => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [vaccRes, patientsRes] = await Promise.all([
-          vaccinationsApi.getAll(),
-          patientsApi.getAll(),
-        ]);
-        if (cancelled) return;
-        const map = {};
-        (patientsRes.data ?? []).forEach((p) => {
-          map[p._id] = p;
-        });
-        setPatientsMap(map);
-        setVaccinations(vaccRes.data ?? []);
+        const res = await vaccinationsApi.getDashboard();
+        if (!cancelled) setDashboard(res.data);
       } catch {
         if (!cancelled) setError("Failed to load vaccinations.");
       } finally {
@@ -77,44 +110,12 @@ const VaccinationsPage = () => {
     };
   }, []);
 
-  // ── filtering ──────────────────────────────────────────────────────────────
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return vaccinations.filter((v) => {
-      const patient = patientsMap[v.patient_id];
-      if (q) {
-        const patName = (patient?.name ?? "").toLowerCase();
-        const vacName = (v.vaccine_name ?? "").toLowerCase();
-        const lot = (v.lot_number ?? "").toLowerCase();
-        if (!patName.includes(q) && !vacName.includes(q) && !lot.includes(q))
-          return false;
-      }
-      if (statusFilter !== "all") {
-        const status = getDueDateStatus(v.due_date);
-        if (statusFilter === "overdue" && status !== "overdue") return false;
-        if (statusFilter === "due-soon" && status !== "due-soon") return false;
-        if (
-          statusFilter === "current" &&
-          status !== "current" &&
-          status !== null
-        )
-          return false;
-      }
-      return true;
-    });
-  }, [vaccinations, patientsMap, search, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
   // ── actions ────────────────────────────────────────────────────────────────
 
-  const handleDelete = (v) => {
-    const patient = patientsMap[v.patient_id];
+  const handleDelete = (v, bucketKey, countKey) => {
     setConfirm({
       title: "Delete Vaccination Record",
-      message: `Permanently delete the "${v.vaccine_name}" record for ${patient?.name ?? "this patient"}? This cannot be undone.`,
+      message: `Permanently delete the "${v.vaccine_name}" record for ${v.patient?.name ?? "this patient"}? This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
       onConfirm: async () => {
@@ -122,7 +123,11 @@ const VaccinationsPage = () => {
         setActioning(true);
         try {
           await vaccinationsApi.remove(v._id);
-          setVaccinations((prev) => prev.filter((x) => x._id !== v._id));
+          setDashboard((prev) => ({
+            ...prev,
+            [bucketKey]: prev[bucketKey].filter((x) => x._id !== v._id),
+            [countKey]: prev[countKey] - 1,
+          }));
           toast.success("Vaccination record deleted.");
         } catch (err) {
           toast.error(
@@ -133,27 +138,6 @@ const VaccinationsPage = () => {
         }
       },
     });
-  };
-
-  const renderDueDate = (v) => {
-    if (!v.due_date) return "—";
-    const status = getDueDateStatus(v.due_date);
-    const dateStr = new Date(v.due_date).toLocaleDateString();
-    if (status === "overdue")
-      return (
-        <span className="text-danger fw-semibold">
-          {dateStr}{" "}
-          <span className="badge bg-danger ms-1">Overdue</span>
-        </span>
-      );
-    if (status === "due-soon")
-      return (
-        <span className="text-warning-emphasis fw-semibold">
-          {dateStr}{" "}
-          <span className="badge bg-warning text-dark ms-1">Due Soon</span>
-        </span>
-      );
-    return <span>{dateStr}</span>;
   };
 
   return (
@@ -167,54 +151,6 @@ const VaccinationsPage = () => {
         </Link>
       </div>
 
-      {/* ── filters ───────────────────────────────────────────── */}
-      <div className="card mb-4">
-        <div className="card-body">
-          <div className="row g-2 align-items-end">
-            <div className="col-sm-6 col-md-5">
-              <label htmlFor="vax-search" className="form-label">
-                Search
-              </label>
-              <div className="input-group">
-                <span className="input-group-text">
-                  <i className="bi bi-search" aria-hidden="true" />
-                </span>
-                <input
-                  id="vax-search"
-                  type="search"
-                  className="form-control"
-                  placeholder="Patient, vaccine, or lot number…"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </div>
-            </div>
-            <div className="col-sm-4 col-md-3">
-              <label htmlFor="status-filter" className="form-label">
-                Due Date Status
-              </label>
-              <select
-                id="status-filter"
-                className="form-select"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">All</option>
-                <option value="overdue">Overdue</option>
-                <option value="due-soon">Due Soon (30 days)</option>
-                <option value="current">Current / No Due Date</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* ── error ─────────────────────────────────────────────── */}
       {error && (
         <div className="alert alert-danger" role="alert">
@@ -226,112 +162,79 @@ const VaccinationsPage = () => {
         </div>
       )}
 
-      {/* ── list ──────────────────────────────────────────────── */}
-      <div className="card">
-        <div className="card-body p-0">
-          {loading ? (
-            <div className="p-4 text-center">
-              <div className="spinner-border" role="status">
-                <span className="visually-hidden">Loading</span>
+      {/* ── dashboard ─────────────────────────────────────────── */}
+      {loading ? (
+        <div className="text-center py-5">
+          <div className="spinner-border" role="status">
+            <span className="visually-hidden">Loading</span>
+          </div>
+        </div>
+      ) : (
+        <div className="row g-4">
+          {/* Overdue */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header d-flex align-items-center gap-2">
+                <i
+                  className="bi bi-exclamation-circle-fill"
+                  aria-hidden="true"
+                />
+                <span className="fw-semibold">Overdue</span>
+                <span className="badge bg-secondary ms-2">
+                  {dashboard.overdueTotalCount}
+                </span>
+              </div>
+              <div className="card-body p-0">
+                <VaccinationTable
+                  rows={dashboard.overdue}
+                  emptyMsg="No overdue vaccinations."
+                  actioning={actioning}
+                  onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
+                  onDelete={(v) =>
+                    handleDelete(v, "overdue", "overdueTotalCount")
+                  }
+                />
+                {dashboard.overdueTotalCount > dashboard.overdue.length && (
+                  <div className="px-3 py-2 border-top text-muted small">
+                    Showing {dashboard.overdue.length} of{" "}
+                    {dashboard.overdueTotalCount} overdue records.
+                  </div>
+                )}
               </div>
             </div>
-          ) : (
-            <>
-              <div className="table-responsive">
-                <table
-                  className="table table-hover mb-0"
-                  aria-label="Vaccinations"
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">Patient</th>
-                      <th scope="col">Vaccine</th>
-                      <th scope="col">Administered</th>
-                      <th scope="col">Due Date</th>
-                      <th scope="col">Lot #</th>
-                      <th scope="col" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginated.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="text-center py-4">
-                          No vaccinations found.
-                        </td>
-                      </tr>
-                    ) : (
-                      paginated.map((v) => {
-                        const patient = patientsMap[v.patient_id];
-                        return (
-                          <tr key={v._id}>
-                            <td>
-                              {patient ? (
-                                <Link
-                                  to={`/admin/patients/${v.patient_id}`}
-                                  className="btn btn-link p-0 fw-semibold text-start"
-                                >
-                                  {patient.name}
-                                </Link>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
-                            <td>
-                              <Link
-                                to={`/admin/vaccinations/${v._id}`}
-                                className="btn btn-link p-0 text-start"
-                              >
-                                {v.vaccine_name}
-                              </Link>
-                            </td>
-                            <td>{formatDate(v.administered_at)}</td>
-                            <td>{renderDueDate(v)}</td>
-                            <td>{v.lot_number ?? "—"}</td>
-                            <td
-                              className="text-end"
-                              style={{ width: "48px" }}
-                            >
-                              <ActionMenu
-                                ariaLabel="Actions"
-                                disabled={actioning}
-                                items={[
-                                  {
-                                    label: "Edit",
-                                    onClick: () =>
-                                      navigate(
-                                        `/admin/vaccinations/${v._id}`,
-                                      ),
-                                  },
-                                  {
-                                    label: "Delete",
-                                    onClick: () => handleDelete(v),
-                                    variant: "danger",
-                                  },
-                                ]}
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+          </div>
 
-              {/* ── pagination ──────────────────────────────────── */}
-              <div className="px-3 py-2 border-top">
-                <Pagination
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={setPage}
-                  totalItems={filtered.length}
-                  perPage={PAGE_SIZE}
-                />
+          {/* Due Soon */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header d-flex align-items-center gap-2">
+                <i className="bi bi-clock-fill" aria-hidden="true" />
+                <span className="fw-semibold">Due Soon (Next 30 Days)</span>
+                <span className="badge bg-secondary ms-2">
+                  {dashboard.dueSoonTotalCount}
+                </span>
               </div>
-            </>
-          )}
+              <div className="card-body p-0">
+                <VaccinationTable
+                  rows={dashboard.dueSoon}
+                  emptyMsg="No vaccinations due in the next 30 days."
+                  actioning={actioning}
+                  onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
+                  onDelete={(v) =>
+                    handleDelete(v, "dueSoon", "dueSoonTotalCount")
+                  }
+                />
+                {dashboard.dueSoonTotalCount > dashboard.dueSoon.length && (
+                  <div className="px-3 py-2 border-top text-muted small">
+                    Showing {dashboard.dueSoon.length} of{" "}
+                    {dashboard.dueSoonTotalCount} due-soon records.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ── confirmation modal ────────────────────────────────── */}
       {confirm && (

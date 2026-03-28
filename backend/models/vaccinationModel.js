@@ -66,6 +66,8 @@ const vaccinationSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+vaccinationSchema.index({ due_date: 1 });
+
 vaccinationSchema.plugin(auditLogPlugin);
 
 const Vaccination = mongoose.model("Vaccination", vaccinationSchema);
