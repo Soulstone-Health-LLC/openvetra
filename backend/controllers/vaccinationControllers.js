@@ -91,6 +91,7 @@ const updateVaccination = asyncHandler(async (req, res) => {
     due_date,
     administered_by,
     notes,
+    hidden_from_overdue,
   } = req.body;
 
   if (visit_id !== undefined) vaccination.visit_id = visit_id || undefined;
@@ -110,6 +111,8 @@ const updateVaccination = asyncHandler(async (req, res) => {
   if (administered_by !== undefined)
     vaccination.administered_by = administered_by || undefined;
   if (notes !== undefined) vaccination.notes = notes || undefined;
+  if (hidden_from_overdue !== undefined)
+    vaccination.hidden_from_overdue = hidden_from_overdue;
 
   vaccination.updated_by = req.user._id;
   vaccination._changedBy = req.user._id;
@@ -198,6 +201,7 @@ const getDueDashboard = asyncHandler(async (req, res) => {
         "client.last_name": 1,
         "client.phone": 1,
         "client.email": 1,
+        hidden_from_overdue: 1,
         bucket: {
           $cond: {
             if: { $lt: ["$due_date", today] },
@@ -211,12 +215,12 @@ const getDueDashboard = asyncHandler(async (req, res) => {
     {
       $facet: {
         overdueData: [
-          { $match: { bucket: "overdue" } },
+          { $match: { bucket: "overdue", hidden_from_overdue: { $ne: true } } },
           { $sort: { due_date: 1 } },
           { $limit: 50 },
         ],
         overdueTotalCount: [
-          { $match: { bucket: "overdue" } },
+          { $match: { bucket: "overdue", hidden_from_overdue: { $ne: true } } },
           { $count: "count" },
         ],
         dueSoonData: [

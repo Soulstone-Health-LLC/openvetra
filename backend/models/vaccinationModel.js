@@ -54,6 +54,10 @@ const vaccinationSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    hidden_from_overdue: {
+      type: Boolean,
+      default: false,
+    },
     created_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

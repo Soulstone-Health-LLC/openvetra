@@ -63,7 +63,14 @@ const exportToCsv = (rows, filename) => {
 
 // ─── sub-components ───────────────────────────────────────────────────────────
 
-const VaccinationTable = ({ rows, emptyMsg, actioning, onEdit, onDelete }) => (
+const VaccinationTable = ({
+  rows,
+  emptyMsg,
+  actioning,
+  onEdit,
+  onDelete,
+  onHide,
+}) => (
   <div className="table-responsive">
     <table className="table table-hover mb-0" aria-label="Vaccination records">
       <thead>
@@ -111,6 +118,14 @@ const VaccinationTable = ({ rows, emptyMsg, actioning, onEdit, onDelete }) => (
                   disabled={actioning}
                   items={[
                     { label: "Edit", onClick: () => onEdit(v) },
+                    ...(onHide
+                      ? [
+                          {
+                            label: "Hide from Overdue",
+                            onClick: () => onHide(v),
+                          },
+                        ]
+                      : []),
                     {
                       label: "Delete",
                       onClick: () => onDelete(v),
@@ -194,9 +209,28 @@ const VaccinationsPage = () => {
     });
   };
 
+  const handleHide = async (v) => {
+    setActioning(true);
+    try {
+      await vaccinationsApi.update(v._id, { hidden_from_overdue: true });
+      setDashboard((prev) => ({
+        ...prev,
+        overdue: prev.overdue.filter((x) => x._id !== v._id),
+        overdueTotalCount: Math.max(0, prev.overdueTotalCount - 1),
+      }));
+      toast.success(`"${v.vaccine_name}" hidden from Overdue list.`);
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ?? "Failed to hide vaccination.",
+      );
+    } finally {
+      setActioning(false);
+    }
+  };
+
   return (
     <div>
-      {/* ── page header ───────────────────────────────────────── */}
+      {/* ── page header ───────────────────────────────────────────────────── */}
       <div className="d-flex align-items-center justify-content-between mb-4 gap-2 flex-wrap">
         <h1 className="h3 mb-0">Vaccinations</h1>
         <Link to="/admin/vaccinations/new" className="btn btn-primary">
@@ -262,6 +296,7 @@ const VaccinationsPage = () => {
                   onDelete={(v) =>
                     handleDelete(v, "overdue", "overdueTotalCount")
                   }
+                  onHide={handleHide}
                 />
                 <div className="px-3 py-2 border-top">
                   <Pagination

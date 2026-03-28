@@ -8,6 +8,8 @@ import * as appointmentsApi from "../../../api/appointments.js";
 import PatientCard from "../../../components/common/PatientCard.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import * as vaccinationsApi from "../../../api/vaccinations.js";
+import ActionMenu from "../../../components/common/ActionMenu.jsx";
 
 // ─── constants / helpers ──────────────────────────────────────────────────────
 
@@ -172,7 +174,7 @@ const VisitsTab = ({ visits }) => {
   );
 };
 
-const VaccinationsTab = ({ vaccinations }) => {
+const VaccinationsTab = ({ vaccinations, onToggleHide, actioning }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(vaccinations.length / PAGE_SIZE);
   const paginated = vaccinations.slice(
@@ -190,6 +192,7 @@ const VaccinationsTab = ({ vaccinations }) => {
               <th scope="col">Vaccine</th>
               <th scope="col">Administered</th>
               <th scope="col">Due Date</th>
+              <th scope="col" />
             </tr>
           </thead>
           <tbody>
@@ -197,7 +200,34 @@ const VaccinationsTab = ({ vaccinations }) => {
               <tr key={v._id}>
                 <td>{v.vaccine_name}</td>
                 <td>{formatDate(v.administered_at)}</td>
-                <td>{v.due_date ? formatDate(v.due_date) : "—"}</td>
+                <td>
+                  {v.due_date ? formatDate(v.due_date) : "—"}
+                  {v.due_date && v.hidden_from_overdue && (
+                    <span
+                      className="badge bg-secondary ms-2"
+                      title="Hidden from Overdue list"
+                    >
+                      Hidden
+                    </span>
+                  )}
+                </td>
+                <td className="text-end" style={{ width: "48px" }}>
+                  {v.due_date && (
+                    <ActionMenu
+                      ariaLabel="Actions"
+                      disabled={actioning}
+                      items={[
+                        {
+                          label: v.hidden_from_overdue
+                            ? "Show in Overdue"
+                            : "Hide from Overdue",
+                          onClick: () =>
+                            onToggleHide(v._id, !v.hidden_from_overdue),
+                        },
+                      ]}
+                    />
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -424,7 +454,10 @@ const APPOINTMENT_STATUS_BADGE = {
 const AppointmentsTab = ({ appointments, patientId }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(appointments.length / PAGE_SIZE);
-  const paginated = appointments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const paginated = appointments.slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE,
+  );
   return appointments.length === 0 ? (
     <p className="text-center py-3">No appointments found.</p>
   ) : (
@@ -650,7 +683,29 @@ const PatientDetailPage = () => {
       },
     });
   };
-
+  const handleToggleHideVaccination = async (vaccinationId, newValue) => {
+    setActioning(true);
+    try {
+      await vaccinationsApi.update(vaccinationId, {
+        hidden_from_overdue: newValue,
+      });
+      setTimelineData((prev) => ({
+        ...prev,
+        vaccinations: (prev?.vaccinations ?? []).map((v) =>
+          v._id === vaccinationId ? { ...v, hidden_from_overdue: newValue } : v,
+        ),
+      }));
+      toast.success(
+        newValue ? "Hidden from Overdue list." : "Restored to Overdue list.",
+      );
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ?? "Failed to update vaccination.",
+      );
+    } finally {
+      setActioning(false);
+    }
+  };
   // ── render states ──────────────────────────────────────────────────────────
 
   if (loading) {
@@ -738,7 +793,11 @@ const PatientDetailPage = () => {
           )}
           {activeTab === "visits" && <VisitsTab visits={visits} />}
           {activeTab === "vaccinations" && (
-            <VaccinationsTab vaccinations={vaccinations} />
+            <VaccinationsTab
+              vaccinations={vaccinations}
+              onToggleHide={handleToggleHideVaccination}
+              actioning={actioning}
+            />
           )}
           {activeTab === "prescriptions" && (
             <PrescriptionsTab prescriptions={prescriptions} />
