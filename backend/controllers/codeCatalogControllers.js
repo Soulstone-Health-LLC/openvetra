@@ -18,6 +18,12 @@ const createCodeCatalog = asyncHandler(async (req, res) => {
     is_active,
     vaccine_manufacturer,
     due_interval_days,
+    default_dosage,
+    default_frequency,
+    default_route,
+    default_quantity,
+    default_duration_days,
+    default_refills,
   } = req.body;
 
   const entry = new CodeCatalog({
@@ -32,6 +38,15 @@ const createCodeCatalog = asyncHandler(async (req, res) => {
     is_active,
     vaccine_manufacturer: vaccine_manufacturer || undefined,
     due_interval_days: due_interval_days || undefined,
+    default_dosage: default_dosage || undefined,
+    default_frequency: default_frequency || undefined,
+    default_route: default_route || undefined,
+    default_quantity: default_quantity || undefined,
+    default_duration_days: default_duration_days || undefined,
+    default_refills:
+      default_refills !== undefined && default_refills !== ""
+        ? Number(default_refills)
+        : undefined,
     created_by: req.user._id,
     updated_by: req.user._id,
   });
@@ -146,6 +161,12 @@ const updateCodeCatalog = asyncHandler(async (req, res) => {
     is_active,
     vaccine_manufacturer,
     due_interval_days,
+    default_dosage,
+    default_frequency,
+    default_route,
+    default_quantity,
+    default_duration_days,
+    default_refills,
   } = req.body;
 
   if (code_type !== undefined) entry.code_type = code_type;
@@ -163,6 +184,19 @@ const updateCodeCatalog = asyncHandler(async (req, res) => {
     entry.vaccine_manufacturer = vaccine_manufacturer || undefined;
   if (due_interval_days !== undefined)
     entry.due_interval_days = due_interval_days || undefined;
+  if (default_dosage !== undefined)
+    entry.default_dosage = default_dosage || undefined;
+  if (default_frequency !== undefined)
+    entry.default_frequency = default_frequency || undefined;
+  if (default_route !== undefined)
+    entry.default_route = default_route || undefined;
+  if (default_quantity !== undefined)
+    entry.default_quantity = default_quantity || undefined;
+  if (default_duration_days !== undefined)
+    entry.default_duration_days = default_duration_days || undefined;
+  if (default_refills !== undefined)
+    entry.default_refills =
+      default_refills !== "" ? Number(default_refills) : undefined;
 
   entry.updated_by = req.user._id;
   entry._changedBy = req.user._id;

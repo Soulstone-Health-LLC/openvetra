@@ -14,6 +14,15 @@ const CODE_TYPES = [
   { value: "medication", label: "Medication" },
 ];
 
+const MED_ROUTE_OPTIONS = [
+  { value: "oral", label: "Oral" },
+  { value: "topical", label: "Topical" },
+  { value: "injectable", label: "Injectable" },
+  { value: "ophthalmic", label: "Ophthalmic" },
+  { value: "otic", label: "Otic" },
+  { value: "other", label: "Other" },
+];
+
 const EMPTY_FORM = {
   code_type: "",
   code: "",
@@ -25,10 +34,15 @@ const EMPTY_FORM = {
   effective_to: "",
   vaccine_manufacturer: "",
   due_interval_days: "",
+  default_dosage: "",
+  default_frequency: "",
+  default_route: "",
+  default_quantity: "",
+  default_duration_days: "",
+  default_refills: "",
 };
 
-const toDateInput = (d) =>
-  d ? new Date(d).toISOString().split("T")[0] : "";
+const toDateInput = (d) => (d ? new Date(d).toISOString().split("T")[0] : "");
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
@@ -58,12 +72,32 @@ const CodeCatalogFormPage = () => {
           code: e.code ?? "",
           system: e.system ?? "",
           description: e.description ?? "",
-          amount: e.amount !== undefined && e.amount !== null ? String(e.amount) : "",
-          tax_rate: e.tax_rate !== undefined && e.tax_rate !== null ? String(e.tax_rate) : "",
+          amount:
+            e.amount !== undefined && e.amount !== null ? String(e.amount) : "",
+          tax_rate:
+            e.tax_rate !== undefined && e.tax_rate !== null
+              ? String(e.tax_rate)
+              : "",
           effective_from: toDateInput(e.effective_from),
           effective_to: toDateInput(e.effective_to),
           vaccine_manufacturer: e.vaccine_manufacturer ?? "",
-          due_interval_days: e.due_interval_days !== undefined && e.due_interval_days !== null ? String(e.due_interval_days) : "",
+          due_interval_days:
+            e.due_interval_days !== undefined && e.due_interval_days !== null
+              ? String(e.due_interval_days)
+              : "",
+          default_dosage: e.default_dosage ?? "",
+          default_frequency: e.default_frequency ?? "",
+          default_route: e.default_route ?? "",
+          default_quantity: e.default_quantity ?? "",
+          default_duration_days:
+            e.default_duration_days !== undefined &&
+            e.default_duration_days !== null
+              ? String(e.default_duration_days)
+              : "",
+          default_refills:
+            e.default_refills !== undefined && e.default_refills !== null
+              ? String(e.default_refills)
+              : "",
         });
       } catch {
         if (!cancelled) setApiError("Failed to load code.");
@@ -97,8 +131,15 @@ const CodeCatalogFormPage = () => {
       form.effective_to &&
       form.effective_from > form.effective_to
     )
-      errs.effective_to = "Effective to must be on or after effective from.";    if (form.due_interval_days !== "" && (isNaN(parseInt(form.due_interval_days, 10)) || parseInt(form.due_interval_days, 10) < 1))
-      errs.due_interval_days = "Due interval must be a whole number of days (minimum 1).";    return errs;
+      errs.effective_to = "Effective to must be on or after effective from.";
+    if (
+      form.due_interval_days !== "" &&
+      (isNaN(parseInt(form.due_interval_days, 10)) ||
+        parseInt(form.due_interval_days, 10) < 1)
+    )
+      errs.due_interval_days =
+        "Due interval must be a whole number of days (minimum 1).";
+    return errs;
   };
 
   const handleChange = (e) => {
@@ -158,6 +199,29 @@ const CodeCatalogFormPage = () => {
       } else {
         payload.vaccine_manufacturer = null;
         payload.due_interval_days = null;
+      }
+
+      // Optional: medication defaults
+      if (form.code_type === "medication") {
+        payload.default_dosage = form.default_dosage.trim() || null;
+        payload.default_frequency = form.default_frequency.trim() || null;
+        payload.default_route = form.default_route || null;
+        payload.default_quantity = form.default_quantity.trim() || null;
+        payload.default_duration_days =
+          form.default_duration_days !== ""
+            ? parseInt(form.default_duration_days, 10)
+            : null;
+        payload.default_refills =
+          form.default_refills !== ""
+            ? parseInt(form.default_refills, 10)
+            : null;
+      } else {
+        payload.default_dosage = null;
+        payload.default_frequency = null;
+        payload.default_route = null;
+        payload.default_quantity = null;
+        payload.default_duration_days = null;
+        payload.default_refills = null;
       }
 
       if (isNew) {
@@ -338,7 +402,10 @@ const CodeCatalogFormPage = () => {
                 <div className="card-body">
                   <div className="row g-3">
                     <div className="col-sm-6 col-md-4">
-                      <label htmlFor="vaccine_manufacturer" className="form-label">
+                      <label
+                        htmlFor="vaccine_manufacturer"
+                        className="form-label"
+                      >
                         Default Manufacturer
                       </label>
                       <input
@@ -374,13 +441,145 @@ const CodeCatalogFormPage = () => {
                         </div>
                       )}
                       <div className="form-text">
-                        Common: 21 (3 wks) · 180 (6 mo) · 365 (annual) · 1095 (3 yr)
+                        Common: 21 (3 wks) · 180 (6 mo) · 365 (annual) · 1095 (3
+                        yr)
                       </div>
                     </div>
                   </div>
                   <p className="form-text mt-2 mb-0">
                     These values pre-populate the vaccination record when this
                     vaccine is selected.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Medication Defaults ───────────────────────────── */}
+          {form.code_type === "medication" && (
+            <div className="col-12">
+              <div className="card">
+                <div className="card-header fw-semibold">
+                  Medication Defaults
+                </div>
+                <div className="card-body">
+                  <div className="row g-3">
+                    <div className="col-sm-6 col-md-4">
+                      <label htmlFor="default_dosage" className="form-label">
+                        Default Dosage
+                      </label>
+                      <input
+                        id="default_dosage"
+                        name="default_dosage"
+                        type="text"
+                        className="form-control"
+                        value={form.default_dosage}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. 10 mg/kg"
+                      />
+                    </div>
+
+                    <div className="col-sm-6 col-md-4">
+                      <label htmlFor="default_frequency" className="form-label">
+                        Default Frequency
+                      </label>
+                      <input
+                        id="default_frequency"
+                        name="default_frequency"
+                        type="text"
+                        className="form-control"
+                        value={form.default_frequency}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. twice daily"
+                      />
+                    </div>
+
+                    <div className="col-sm-6 col-md-4">
+                      <label htmlFor="default_route" className="form-label">
+                        Default Route
+                      </label>
+                      <select
+                        id="default_route"
+                        name="default_route"
+                        className="form-select"
+                        value={form.default_route}
+                        onChange={handleChange}
+                      >
+                        <option value="">Select route…</option>
+                        {MED_ROUTE_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="col-sm-6 col-md-4">
+                      <label htmlFor="default_quantity" className="form-label">
+                        Default Quantity
+                      </label>
+                      <input
+                        id="default_quantity"
+                        name="default_quantity"
+                        type="text"
+                        className="form-control"
+                        value={form.default_quantity}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. 30 tablets"
+                      />
+                    </div>
+
+                    <div className="col-sm-6 col-md-3">
+                      <label
+                        htmlFor="default_duration_days"
+                        className="form-label"
+                      >
+                        Default Duration (days)
+                      </label>
+                      <input
+                        id="default_duration_days"
+                        name="default_duration_days"
+                        type="number"
+                        min="1"
+                        step="1"
+                        className={`form-control${errors.default_duration_days ? " is-invalid" : ""}`}
+                        value={form.default_duration_days}
+                        onChange={handleChange}
+                        placeholder="e.g. 14"
+                      />
+                      {errors.default_duration_days && (
+                        <div className="invalid-feedback">
+                          {errors.default_duration_days}
+                        </div>
+                      )}
+                      <div className="form-text">
+                        Used to auto-calculate end date.
+                      </div>
+                    </div>
+
+                    <div className="col-sm-4 col-md-2">
+                      <label htmlFor="default_refills" className="form-label">
+                        Default Refills
+                      </label>
+                      <input
+                        id="default_refills"
+                        name="default_refills"
+                        type="number"
+                        min="0"
+                        step="1"
+                        className="form-control"
+                        value={form.default_refills}
+                        onChange={handleChange}
+                        placeholder="0"
+                      />
+                    </div>
+                  </div>
+                  <p className="form-text mt-2 mb-0">
+                    These values pre-populate the prescription form when this
+                    medication is selected.
                   </p>
                 </div>
               </div>
@@ -435,66 +634,71 @@ const CodeCatalogFormPage = () => {
           </div>
 
           {/* ── Pricing & Availability ────────────────────────── */}
-          {form.code_type !== "diagnosis" && <div className="col-12">
-            <div className="card">
-              <div className="card-header fw-semibold">Pricing</div>
-              <div className="card-body">
-                <div className="row g-3">
-                  <div className="col-sm-6 col-md-3">
-                    <label htmlFor="amount" className="form-label">
-                      Default Amount
-                    </label>
-                    <div className="input-group">
-                      <span className="input-group-text">$</span>
-                      <input
-                        id="amount"
-                        name="amount"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className={`form-control${errors.amount ? " is-invalid" : ""}`}
-                        value={form.amount}
-                        onChange={handleChange}
-                        placeholder="0.00"
-                      />
-                      {errors.amount && (
-                        <div className="invalid-feedback">{errors.amount}</div>
-                      )}
+          {form.code_type !== "diagnosis" && (
+            <div className="col-12">
+              <div className="card">
+                <div className="card-header fw-semibold">Pricing</div>
+                <div className="card-body">
+                  <div className="row g-3">
+                    <div className="col-sm-6 col-md-3">
+                      <label htmlFor="amount" className="form-label">
+                        Default Amount
+                      </label>
+                      <div className="input-group">
+                        <span className="input-group-text">$</span>
+                        <input
+                          id="amount"
+                          name="amount"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          className={`form-control${errors.amount ? " is-invalid" : ""}`}
+                          value={form.amount}
+                          onChange={handleChange}
+                          placeholder="0.00"
+                        />
+                        {errors.amount && (
+                          <div className="invalid-feedback">
+                            {errors.amount}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="col-sm-6 col-md-3">
+                      <label htmlFor="tax_rate" className="form-label">
+                        Tax Rate (%)
+                      </label>
+                      <div className="input-group">
+                        <input
+                          id="tax_rate"
+                          name="tax_rate"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          className={`form-control${errors.tax_rate ? " is-invalid" : ""}`}
+                          value={form.tax_rate}
+                          onChange={handleChange}
+                          placeholder="0"
+                        />
+                        <span className="input-group-text">%</span>
+                        {errors.tax_rate && (
+                          <div className="invalid-feedback">
+                            {errors.tax_rate}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="col-sm-6 col-md-3">
-                    <label htmlFor="tax_rate" className="form-label">
-                      Tax Rate (%)
-                    </label>
-                    <div className="input-group">
-                      <input
-                        id="tax_rate"
-                        name="tax_rate"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className={`form-control${errors.tax_rate ? " is-invalid" : ""}`}
-                        value={form.tax_rate}
-                        onChange={handleChange}
-                        placeholder="0"
-                      />
-                      <span className="input-group-text">%</span>
-                      {errors.tax_rate && (
-                        <div className="invalid-feedback">{errors.tax_rate}</div>
-                      )}
-                    </div>
-                  </div>
-
+                  <p className="form-text mt-2 mb-0">
+                    Amount and tax rate are copied to service items when this
+                    code is selected.
+                  </p>
                 </div>
-
-                <p className="form-text mt-2 mb-0">
-                  Amount and tax rate are copied to service items when this
-                  code is selected.
-                </p>
               </div>
             </div>
-          </div>}
+          )}
 
           {/* ── Submit ───────────────────────────────────────────── */}
           <div className="col-12 d-flex justify-content-between gap-2">
@@ -524,7 +728,11 @@ const CodeCatalogFormPage = () => {
               <Link to="/admin/codes" className="btn btn-outline-secondary">
                 Cancel
               </Link>
-              <button type="submit" className="btn btn-primary" disabled={saving || deleting}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={saving || deleting}
+              >
                 {saving ? (
                   <>
                     <span

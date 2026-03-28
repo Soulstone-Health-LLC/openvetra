@@ -442,40 +442,88 @@ try {
       code: "MED-001",
       description: "Amoxicillin 250 mg (30 tabs)",
       amount: 24.0,
+      default_dosage: "10 mg/kg",
+      default_frequency: "twice daily",
+      default_route: "oral",
+      default_quantity: "30 tablets",
+      default_duration_days: 14,
+      default_refills: 0,
     },
     {
       code_type: "medication",
       code: "MED-002",
       description: "Otomax ear ointment 7.5g",
       amount: 38.0,
+      default_dosage: "4 drops per ear",
+      default_frequency: "twice daily",
+      default_route: "otic",
+      default_quantity: "1 tube",
+      default_duration_days: 10,
+      default_refills: 0,
     },
     {
       code_type: "medication",
       code: "MED-003",
       description: "Apoquel (oclacitinib) 16 mg (30 tabs)",
       amount: 95.0,
+      default_dosage: "0.4–0.6 mg/kg",
+      default_frequency: "once daily",
+      default_route: "oral",
+      default_quantity: "30 tablets",
+      default_duration_days: 30,
+      default_refills: 2,
     },
     {
       code_type: "medication",
       code: "MED-004",
       description: "Methimazole 5 mg (60 tabs)",
       amount: 42.0,
+      default_dosage: "5 mg",
+      default_frequency: "twice daily",
+      default_route: "oral",
+      default_quantity: "60 tablets",
+      default_duration_days: 30,
+      default_refills: 5,
     },
     {
       code_type: "medication",
       code: "MED-005",
       description: "Vetprofen (carprofen) 75 mg (30 tabs)",
       amount: 55.0,
+      default_dosage: "2.2 mg/kg",
+      default_frequency: "once daily",
+      default_route: "oral",
+      default_quantity: "30 tablets",
+      default_duration_days: 30,
+      default_refills: 1,
     },
     {
       code_type: "medication",
       code: "MED-006",
       description: "Insulin (vetsulin) 40 IU/mL 10mL vial",
       amount: 78.0,
+      default_dosage: "0.25–0.5 IU/kg",
+      default_frequency: "twice daily",
+      default_route: "injectable",
+      default_quantity: "1 vial",
+      default_duration_days: 30,
+      default_refills: 5,
     },
   ];
 
+  const TYPE_DEFAULT_KEYS = [
+    "vaccine_manufacturer",
+    "due_interval_days",
+    "default_dosage",
+    "default_frequency",
+    "default_route",
+    "default_quantity",
+    "default_duration_days",
+    "default_refills",
+  ];
+
   let catalogInserted = 0;
+  let catalogUpdated = 0;
   for (const entry of catalogEntries) {
     const exists = await CodeCatalog.findOne({
       code: entry.code,
@@ -488,10 +536,24 @@ try {
         created_by: admin._id,
       });
       catalogInserted++;
+    } else {
+      // Re-apply type-specific defaults every run so new fields are synced
+      const typeDefaults = Object.fromEntries(
+        TYPE_DEFAULT_KEYS.filter((k) => entry[k] !== undefined).map((k) => [
+          k,
+          entry[k],
+        ]),
+      );
+      if (Object.keys(typeDefaults).length) {
+        await CodeCatalog.findByIdAndUpdate(exists._id, {
+          $set: typeDefaults,
+        });
+        catalogUpdated++;
+      }
     }
   }
   console.log(
-    `  ✓ ${catalogInserted} code catalog entries inserted (${catalogEntries.length - catalogInserted} already existed)`,
+    `  ✓ ${catalogInserted} code catalog entries inserted, ${catalogUpdated} updated (${catalogEntries.length - catalogInserted - catalogUpdated} unchanged)`,
   );
 
   // ── 6. CLIENTS ───────────────────────────────────────────────────────────────

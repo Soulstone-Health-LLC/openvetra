@@ -51,6 +51,45 @@ const codeCatalogSchema = new mongoose.Schema(
       type: Number,
       min: [1, "Due interval must be at least 1 day"],
     },
+    // ── medication-specific defaults (only used when code_type === "medication") ──
+    default_dosage: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Default dosage cannot exceed 100 characters"],
+    },
+    default_frequency: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Default frequency cannot exceed 100 characters"],
+    },
+    default_route: {
+      type: String,
+      enum: {
+        values: [
+          "oral",
+          "topical",
+          "injectable",
+          "ophthalmic",
+          "otic",
+          "other",
+          null,
+        ],
+        message: "Invalid route",
+      },
+    },
+    default_quantity: {
+      type: String,
+      trim: true,
+      maxlength: [100, "Default quantity cannot exceed 100 characters"],
+    },
+    default_duration_days: {
+      type: Number,
+      min: [1, "Default duration must be at least 1 day"],
+    },
+    default_refills: {
+      type: Number,
+      min: [0, "Default refills cannot be negative"],
+    },
     is_active: {
       type: Boolean,
       default: true,
