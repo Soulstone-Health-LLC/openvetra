@@ -147,18 +147,6 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
     if (!appointment) return null;
     const { status } = appointment;
 
-    if (status === "in-progress" && visit) {
-      return (
-        <button
-          type="button"
-          className="btn btn-warning btn-sm"
-          onClick={() => navigate(`/admin/visits/${visit._id}`)}
-        >
-          <i className="bi bi-clipboard2-pulse me-1" aria-hidden="true" />
-          Open Visit
-        </button>
-      );
-    }
     if (status === "completed" && visit) {
       return (
         <button
