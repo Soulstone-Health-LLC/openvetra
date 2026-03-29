@@ -692,6 +692,28 @@ try {
     state: "IL",
     zip_code: "62702",
   });
+  // Walk-in client — Priya Sharma (first-time, no portal)
+  const client7 = await upsertClient({
+    first_name: "Priya",
+    last_name: "Sharma",
+    email: "priya.sharma@example.com",
+    phone: "(217) 555-0707",
+    address_line1: "45 Ash Court",
+    city: "Springfield",
+    state: "IL",
+    zip_code: "62703",
+  });
+  // Walk-in client — Derek Mills (first-time, no portal)
+  const client8 = await upsertClient({
+    first_name: "Derek",
+    last_name: "Mills",
+    email: "derek.mills@example.com",
+    phone: "(217) 555-0808",
+    address_line1: "901 Hickory Lane",
+    city: "Springfield",
+    state: "IL",
+    zip_code: "62704",
+  });
 
   // ── 7. PATIENTS ──────────────────────────────────────────────────────────────
   console.log("\n── Patients ──");
@@ -831,6 +853,32 @@ try {
     color: "Brindle",
     microchip_number: "985141002345685",
     primary_client_id: client6._id,
+    location_id: location._id,
+  });
+  // Priya's cat — walk-in (first visit today)
+  const patient10 = await upsertPatient({
+    name: "Mango",
+    species: "feline",
+    breed: "Domestic Shorthair",
+    sex: "male",
+    is_altered: true,
+    date_of_birth: new Date("2023-02-14"),
+    color: "Orange Tabby",
+    microchip_number: "985141002345686",
+    primary_client_id: client7._id,
+    location_id: location._id,
+  });
+  // Derek's dog — walk-in (first visit today)
+  const patient11 = await upsertPatient({
+    name: "Cooper",
+    species: "canine",
+    breed: "Beagle Mix",
+    sex: "male",
+    is_altered: true,
+    date_of_birth: new Date("2021-08-05"),
+    color: "Tricolor",
+    microchip_number: "985141002345687",
+    primary_client_id: client8._id,
     location_id: location._id,
   });
 
@@ -1148,49 +1196,209 @@ try {
     reason: "Hip dysplasia recheck",
   });
 
-  // Today — checked-in and in-progress
-  const todayMorning = new Date();
-  todayMorning.setHours(10, 0, 0, 0);
-  const todayAfternoon = new Date();
-  todayAfternoon.setHours(14, 30, 0, 0);
-  const existingToday1 = await Appointment.findOne({
-    patient_id: patient2._id,
-    scheduled_at: todayMorning,
+  // ── TODAY: Full day schedule — all statuses + walk-in visits ─────────────────
+  function todayAt(h, m) {
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  }
+
+  // 1. Bella — 8:30 AM — completed follow-up, post ear infection (with linked visit)
+  const todayBellaAppt = await createAppointment({
+    patient_id: patient1._id,
+    client_id: client1._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: todayAt(8, 30),
+    duration_minutes: 20,
+    appointment_type: "follow-up",
+    status: "completed",
+    reason: "Ear recheck — 10 days post Otomax treatment",
   });
-  if (!existingToday1) {
-    await Appointment.create({
-      patient_id: patient2._id,
-      client_id: client1._id,
+  if (!(await Visit.findOne({ appointment_id: todayBellaAppt._id }))) {
+    await Visit.create({
+      patient_id: patient1._id,
+      appointment_id: todayBellaAppt._id,
       location_id: location._id,
       provider_id: vet1._id,
-      scheduled_at: todayMorning,
-      duration_minutes: 30,
-      appointment_type: "sick",
-      status: "checked-in",
-      reason: "Vomiting x 2 days",
+      visit_date: todayAt(8, 30),
+      chief_complaint: "Ear recheck — 10 days post Otomax treatment",
+      weight_kg: 28.9,
+      temperature_c: 38.4,
+      heart_rate_bpm: 70,
+      respiratory_rate: 16,
+      subjective:
+        "Owner reports significant improvement. No head shaking in past 5 days. Ears much less irritated.",
+      objective:
+        "Ear canals: mild residual erythema, dark discharge resolved. Cytology negative for organisms bilaterally.",
+      assessment:
+        "Resolving bilateral otitis externa. Excellent response to Otomax.",
+      plan: "Discontinue Otomax. Monitor for recurrence. Allergy consult recommended if infection recurs within 6 months.",
+      status: "completed",
       created_by: admin._id,
     });
-    console.log("  ✓ appointment  today / checked-in (Max)");
+    console.log("  ✓ visit  today 08:30 / completed (Bella — ear recheck)");
   }
-  const existingToday2 = await Appointment.findOne({
-    patient_id: patient5._id,
-    scheduled_at: todayAfternoon,
+
+  // 2. Luna — 9:00 AM — checked-in (T4 recheck, 4-week hyperthyroidism management)
+  await createAppointment({
+    patient_id: patient3._id,
+    client_id: client2._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: todayAt(9, 0),
+    duration_minutes: 20,
+    appointment_type: "follow-up",
+    status: "checked-in",
+    reason: "T4 recheck — hyperthyroidism management (4-wk recheck)",
   });
-  if (!existingToday2) {
-    await Appointment.create({
+
+  // 3. Misty — 9:30 AM — confirmed (senior annual wellness)
+  await createAppointment({
+    patient_id: patient8._id,
+    client_id: client5._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: todayAt(9, 30),
+    duration_minutes: 30,
+    appointment_type: "wellness",
+    status: "confirmed",
+    reason: "Senior annual wellness exam",
+  });
+
+  // 4. Max — 10:00 AM — checked-in (vomiting x 2 days)
+  await createAppointment({
+    patient_id: patient2._id,
+    client_id: client1._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: todayAt(10, 0),
+    duration_minutes: 30,
+    appointment_type: "sick",
+    status: "checked-in",
+    reason: "Vomiting x 2 days",
+  });
+
+  // 5. Oliver — 10:30 AM — no-show (post-dental recheck)
+  await createAppointment({
+    patient_id: patient4._id,
+    client_id: client3._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: todayAt(10, 30),
+    duration_minutes: 20,
+    appointment_type: "follow-up",
+    status: "no-show",
+    reason: "Post-dental cleaning recheck",
+  });
+
+  // 6. Bear — 11:00 AM — scheduled (hip dysplasia 30-day follow-up)
+  await createAppointment({
+    patient_id: patient6._id,
+    client_id: client4._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: todayAt(11, 0),
+    duration_minutes: 30,
+    appointment_type: "follow-up",
+    status: "scheduled",
+    reason: "Hip dysplasia recheck — 30-day carprofen follow-up",
+  });
+
+  // 7. Rex — 12:30 PM — cancelled (nail trim + weight check)
+  await createAppointment({
+    patient_id: patient9._id,
+    client_id: client6._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: todayAt(12, 30),
+    duration_minutes: 20,
+    appointment_type: "wellness",
+    status: "cancelled",
+    reason: "Nail trim and weight check",
+  });
+
+  // 8. Coco — 2:30 PM — in-progress (puppy vaccines) with linked visit
+  const todayCocoAppt = await createAppointment({
+    patient_id: patient5._id,
+    client_id: client3._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: todayAt(14, 30),
+    duration_minutes: 30,
+    appointment_type: "wellness",
+    status: "in-progress",
+    reason: "Puppy wellness and first vaccines",
+  });
+  if (!(await Visit.findOne({ appointment_id: todayCocoAppt._id }))) {
+    await Visit.create({
       patient_id: patient5._id,
-      client_id: client3._id,
+      appointment_id: todayCocoAppt._id,
       location_id: location._id,
       provider_id: vet2._id,
-      scheduled_at: todayAfternoon,
-      duration_minutes: 30,
-      appointment_type: "wellness",
+      visit_date: todayAt(14, 30),
+      chief_complaint: "Puppy wellness and first vaccines",
+      weight_kg: 2.1,
+      temperature_c: 38.9,
+      heart_rate_bpm: 148,
+      respiratory_rate: 30,
+      subjective:
+        "Owner reports Coco is eating well and very playful. No concerns.",
       status: "in-progress",
-      reason: "Puppy vaccines",
       created_by: admin._id,
     });
-    console.log("  ✓ appointment  today / in-progress (Coco)");
+    console.log("  ✓ visit  today 14:30 / in-progress (Coco — puppy wellness)");
   }
+
+  // 9. Kiwi — 3:30 PM — confirmed (feather plucking, worsening)
+  await createAppointment({
+    patient_id: patient7._id,
+    client_id: client5._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: todayAt(15, 30),
+    duration_minutes: 30,
+    appointment_type: "sick",
+    status: "confirmed",
+    reason: "Feather plucking — worsening over past 2 weeks",
+  });
+
+  // ── TODAY: Walk-in visits (no appointment_id) ─────────────────────────────
+  // Mango (Priya Sharma's cat) — 9:45 AM — in-progress, upper respiratory
+  await createVisit({
+    patient_id: patient10._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    visit_date: todayAt(9, 45),
+    chief_complaint: "Sneezing and nasal discharge since yesterday",
+    weight_kg: 4.1,
+    temperature_c: 39.3,
+    heart_rate_bpm: 190,
+    respiratory_rate: 32,
+    subjective:
+      "Owner reports Mango has been sneezing frequently since yesterday morning with clear nasal discharge. Eating slightly less than normal.",
+    status: "in-progress",
+  });
+
+  // Cooper (Derek Mills's beagle) — 11:15 AM — completed, carpal sprain
+  await createVisit({
+    patient_id: patient11._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    visit_date: todayAt(11, 15),
+    chief_complaint: "Limping on right front leg after running at dog park",
+    weight_kg: 12.3,
+    temperature_c: 38.6,
+    heart_rate_bpm: 88,
+    respiratory_rate: 22,
+    subjective:
+      "Owner reports Cooper started limping after playing fetch at the dog park this morning. No known trauma witnessed. No prior lameness.",
+    objective:
+      "Mild soft-tissue swelling around right carpus. Pain elicited on carpal flexion. No crepitus. Neurovascular intact distally.",
+    assessment: "Carpal sprain / soft-tissue injury, right front limb.",
+    plan: "Administered meloxicam injection in-clinic. Dispensed carprofen 25 mg PO SID × 5 days. Strict leash-only activity. Recheck if not improved in 5 days or if lameness worsens.",
+    status: "completed",
+  });
 
   // ── 10. VACCINATIONS ─────────────────────────────────────────────────────────
   console.log("\n── Vaccinations ──");

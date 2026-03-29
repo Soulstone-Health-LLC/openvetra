@@ -40,11 +40,45 @@ const createAppointment = asyncHandler(async (req, res) => {
 });
 
 // ─── LIST ALL APPOINTMENTS ────────────────────────────────────────────────────
-// @desc    Get all appointments
+// @desc    Get all appointments, with optional query filters:
+//            ?date=YYYY-MM-DD       — appointments scheduled on that calendar day
+//            ?provider_id=id[,id]   — one or more provider IDs (comma-separated)
+//            ?location_id=id[,id]   — one or more location IDs (comma-separated)
 // @route   GET /api/v1/appointments/
 // @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
 const getAppointments = asyncHandler(async (req, res) => {
-  const appointments = await Appointment.find({}).sort({ scheduled_at: 1 });
+  const filter = {};
+
+  if (req.query.date) {
+    const day = new Date(req.query.date);
+    if (!isNaN(day.getTime())) {
+      const start = new Date(day);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(day);
+      end.setHours(23, 59, 59, 999);
+      filter.scheduled_at = { $gte: start, $lte: end };
+    }
+  }
+
+  if (req.query.provider_id) {
+    const ids = req.query.provider_id
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ids.length === 1) filter.provider_id = ids[0];
+    else if (ids.length > 1) filter.provider_id = { $in: ids };
+  }
+
+  if (req.query.location_id) {
+    const ids = req.query.location_id
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ids.length === 1) filter.location_id = ids[0];
+    else if (ids.length > 1) filter.location_id = { $in: ids };
+  }
+
+  const appointments = await Appointment.find(filter).sort({ scheduled_at: 1 });
   res.json(appointments);
 });
 

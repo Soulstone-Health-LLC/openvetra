@@ -52,11 +52,26 @@ const createVisit = asyncHandler(async (req, res) => {
 });
 
 // ─── LIST ALL VISITS ──────────────────────────────────────────────────────────
-// @desc    Get all visits
+// ─── LIST ALL VISITS ──────────────────────────────────────────────────────────
+// @desc    Get all visits, with optional query filters:
+//            ?date=YYYY-MM-DD  — visits whose visit_date falls on that calendar day
 // @route   GET /api/v1/visits/
 // @access  Admin, Super User, Veterinarian, Vet Tech
 const getVisits = asyncHandler(async (req, res) => {
-  const visits = await Visit.find({}).sort({ visit_date: -1 });
+  const filter = {};
+
+  if (req.query.date) {
+    const day = new Date(req.query.date);
+    if (!isNaN(day.getTime())) {
+      const start = new Date(day);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(day);
+      end.setHours(23, 59, 59, 999);
+      filter.visit_date = { $gte: start, $lte: end };
+    }
+  }
+
+  const visits = await Visit.find(filter).sort({ visit_date: -1 });
   res.json(visits);
 });
 

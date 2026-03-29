@@ -83,6 +83,19 @@
   --bs-btn-disabled-color:        #ffffff;
 }
 
+.btn-outline-primary {
+  --bs-btn-color:                 #6259ca;
+  --bs-btn-border-color:          #6259ca;
+  --bs-btn-hover-bg:              #6259ca;
+  --bs-btn-hover-border-color:    #6259ca;
+  --bs-btn-hover-color:           #ffffff;
+  --bs-btn-active-bg:             #5248c4;
+  --bs-btn-active-border-color:   #5248c4;
+  --bs-btn-active-color:          #ffffff;
+  --bs-btn-disabled-color:        #6259ca;
+  --bs-btn-disabled-border-color: #6259ca;
+}
+
 /* ── Navbar (dark variant) ───────────────────────────────────────────────── */
 .navbar-dark {
   --bs-navbar-color:                #ffffff;
