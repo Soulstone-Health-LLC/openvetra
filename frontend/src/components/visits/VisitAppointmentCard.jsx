@@ -150,8 +150,8 @@ const VisitAppointmentCard = ({
   const renderActionButton = () => {
     if (["cancelled", "no-show"].includes(status)) return null;
 
-    if (status === "completed" && visit) {
-      return (
+    if (visit) {
+      return visit.status === "completed" ? (
         <button
           type="button"
           className="btn btn-sm btn-outline-primary"
@@ -161,11 +161,7 @@ const VisitAppointmentCard = ({
           <i className="bi bi-clipboard2-check me-1" aria-hidden="true" />
           View Visit
         </button>
-      );
-    }
-
-    if (status === "in-progress" && visit) {
-      return (
+      ) : (
         <button
           type="button"
           className="btn btn-sm btn-primary"

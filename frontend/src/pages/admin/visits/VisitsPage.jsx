@@ -272,21 +272,28 @@ const VisitsPage = () => {
 
   // merged display list: appointments + walk-ins, sorted by time
   const displayList = useMemo(() => {
+    const toMs = (iso) => {
+      if (!iso) return Infinity;
+      const ms = new Date(iso).getTime();
+      return isNaN(ms) ? Infinity : ms;
+    };
     const items = [
       ...appointments.map((a) => ({
         type: "appointment",
         id: a._id,
-        time: new Date(a.scheduled_at),
+        time: toMs(a.scheduled_at),
+        createdAt: toMs(a.createdAt),
         item: a,
       })),
       ...walkInVisits.map((v) => ({
         type: "walkIn",
         id: v._id,
-        time: new Date(v.visit_date),
+        time: toMs(v.visit_date),
+        createdAt: toMs(v.createdAt),
         item: v,
       })),
     ];
-    return items.sort((a, b) => a.time - b.time);
+    return items.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
   }, [appointments, walkInVisits]);
 
   // ── stats (derived) ────────────────────────────────────────────────────────
