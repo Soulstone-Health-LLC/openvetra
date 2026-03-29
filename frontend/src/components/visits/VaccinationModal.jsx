@@ -2,16 +2,32 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../api/vaccinations.js";
+import * as usersApi from "../../api/users.js";
+import * as personsApi from "../../api/persons.js";
+import CodePicker from "../common/CodePicker.jsx";
+import DateInput from "../common/DateInput.jsx";
+import ProviderPicker from "../common/ProviderPicker.jsx";
 
 const EMPTY = {
   vaccine_name: "",
   manufacturer: "",
   lot_number: "",
+  serial_number: "",
   administered_at: new Date().toISOString().slice(0, 10),
   expiration_date: "",
   due_date: "",
+  administered_by: "",
   notes: "",
 };
+
+const fmt = (iso) =>
+  iso
+    ? new Date(iso).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "—";
 
 /**
  * VaccinationModal
@@ -37,10 +53,35 @@ const VaccinationModal = ({
   const modalRef = useRef(null);
   const bsModalRef = useRef(null);
 
-  const [form, setForm] = useState(EMPTY);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
+  // tabs: "new" | "existing"
+  const [activeTab, setActiveTab] = useState("new");
 
+  // ── new-vaccination form state ──
+  const [form, setForm] = useState(EMPTY);
+  const [vaccineMode, setVaccineMode] = useState("catalog");
+  const [catalogDueIntervalDays, setCatalogDueIntervalDays] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [persons, setPersons] = useState([]);
+
+  // ── existing-vaccinations state ──
+  const [existing, setExisting] = useState([]);
+  const [existingLoading, setExistingLoading] = useState(false);
+  const [associating, setAssociating] = useState(null); // vax._id being linked
+
+  // Load providers once on mount
+  useEffect(() => {
+    Promise.all([usersApi.getAll(), personsApi.getAll()])
+      .then(([uRes, pRes]) => {
+        setUsers(uRes.data ?? []);
+        setPersons(pRes.data ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Initialise Bootstrap modal once
   useEffect(() => {
     if (!modalRef.current) return;
     bsModalRef.current = new Modal(modalRef.current, { backdrop: "static" });
@@ -51,15 +92,21 @@ const VaccinationModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Show/hide + populate form; load existing vaccinations when opening
   useEffect(() => {
     if (show) {
-      setError(null);
+      setApiError(null);
+      setErrors({});
+      setVaccineMode("catalog");
+      setCatalogDueIntervalDays(null);
+      setActiveTab("new");
       setForm(
         item
           ? {
               vaccine_name: item.vaccine_name ?? "",
               manufacturer: item.manufacturer ?? "",
               lot_number: item.lot_number ?? "",
+              serial_number: item.serial_number ?? "",
               administered_at: item.administered_at
                 ? new Date(item.administered_at).toISOString().slice(0, 10)
                 : new Date().toISOString().slice(0, 10),
@@ -69,30 +116,94 @@ const VaccinationModal = ({
               due_date: item.due_date
                 ? new Date(item.due_date).toISOString().slice(0, 10)
                 : "",
+              administered_by: item.administered_by
+                ? String(item.administered_by)
+                : "",
               notes: item.notes ?? "",
             }
           : EMPTY,
       );
+
+      if (patientId) {
+        setExistingLoading(true);
+        vaccinationsApi
+          .getByPatient(patientId)
+          .then((res) => setExisting(res.data ?? []))
+          .catch(() => setExisting([]))
+          .finally(() => setExistingLoading(false));
+      }
+
       bsModalRef.current?.show();
     } else {
       bsModalRef.current?.hide();
     }
-  }, [show, item]);
+  }, [show, item, patientId]);
+
+  // ── new-vaccination handlers ───────────────────────────────────────────────
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === "administered_at" && catalogDueIntervalDays) {
+      const base = new Date(value);
+      base.setDate(base.getDate() + catalogDueIntervalDays);
+      setForm((f) => ({
+        ...f,
+        administered_at: value,
+        due_date: value ? base.toISOString().split("T")[0] : f.due_date,
+      }));
+    } else {
+      setForm((f) => ({ ...f, [name]: value }));
+    }
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
+
+  const handleVaccineChange = (text, entry) => {
+    setCatalogDueIntervalDays(entry?.due_interval_days ?? null);
+    setForm((f) => {
+      const updates = { vaccine_name: text };
+      if (entry) {
+        if (!f.manufacturer && entry.vaccine_manufacturer)
+          updates.manufacturer = entry.vaccine_manufacturer;
+        if (entry.due_interval_days && f.administered_at) {
+          const base = new Date(f.administered_at);
+          base.setDate(base.getDate() + entry.due_interval_days);
+          updates.due_date = base.toISOString().split("T")[0];
+        }
+      }
+      return { ...f, ...updates };
+    });
+    if (errors.vaccine_name)
+      setErrors((prev) => ({ ...prev, vaccine_name: undefined }));
+  };
+
+  const validate = () => {
+    const errs = {};
+    if (!form.vaccine_name.trim())
+      errs.vaccine_name = "Vaccine name is required.";
+    if (!form.administered_at)
+      errs.administered_at = "Date administered is required.";
+    if (
+      form.expiration_date &&
+      form.administered_at &&
+      form.expiration_date < form.administered_at
+    )
+      errs.expiration_date =
+        "Expiration date cannot be before the administered date.";
+    if (
+      form.due_date &&
+      form.administered_at &&
+      form.due_date < form.administered_at
+    )
+      errs.due_date = "Due date cannot be before the administered date.";
+    return errs;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
-    if (!form.vaccine_name.trim()) {
-      setError("Vaccine name is required.");
-      return;
-    }
-    if (!form.administered_at) {
-      setError("Administered date is required.");
+    setApiError(null);
+    const errs = validate();
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
       return;
     }
     setSaving(true);
@@ -102,11 +213,13 @@ const VaccinationModal = ({
         visit_id: visitId,
         location_id: locationId,
         vaccine_name: form.vaccine_name.trim(),
+        administered_at: form.administered_at,
         manufacturer: form.manufacturer.trim() || undefined,
         lot_number: form.lot_number.trim() || undefined,
-        administered_at: form.administered_at,
+        serial_number: form.serial_number.trim() || undefined,
         expiration_date: form.expiration_date || undefined,
         due_date: form.due_date || undefined,
+        administered_by: form.administered_by || undefined,
         notes: form.notes.trim() || undefined,
       };
       const res = item
@@ -115,11 +228,30 @@ const VaccinationModal = ({
       toast.success(item ? "Vaccination updated." : "Vaccination recorded.");
       onSaved(res.data);
     } catch {
-      setError("Failed to save vaccination. Please try again.");
+      setApiError("Failed to save vaccination. Please try again.");
     } finally {
       setSaving(false);
     }
   };
+
+  // ── existing-vaccination handler ──────────────────────────────────────────
+
+  const handleAssociate = async (vax) => {
+    setAssociating(vax._id);
+    try {
+      const res = await vaccinationsApi.update(vax._id, { visit_id: visitId });
+      toast.success("Vaccination associated with this visit.");
+      onSaved(res.data);
+    } catch {
+      toast.error("Failed to associate vaccination.");
+    } finally {
+      setAssociating(null);
+    }
+  };
+
+  const unlinked = existing.filter(
+    (vax) => !visitId || String(vax.visit_id) !== String(visitId),
+  );
 
   return (
     <div
@@ -129,141 +261,380 @@ const VaccinationModal = ({
       aria-labelledby="vaccinationModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-dialog-centered">
+      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
         >
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="modal-header">
-              <h5 className="modal-title" id="vaccinationModalLabel">
-                {item ? "Edit Vaccination" : "Record Vaccination"}
-              </h5>
-              <button
-                type="button"
-                className="btn-close"
-                aria-label="Close"
-                onClick={onClose}
-              />
+          {/* ── Modal header ── */}
+          <div className="modal-header">
+            <h5 className="modal-title" id="vaccinationModalLabel">
+              {item ? "Edit Vaccination" : "Record Vaccination"}
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              aria-label="Close"
+              onClick={onClose}
+            />
+          </div>
+
+          {/* ── Tabs ── */}
+          {!item && (
+            <div className="border-bottom px-3">
+              <ul className="nav nav-underline nav-fill" role="tablist">
+                <li className="nav-item" role="presentation">
+                  <button
+                    className={`nav-link${activeTab === "new" ? " active" : ""}`}
+                    role="tab"
+                    aria-selected={activeTab === "new"}
+                    onClick={() => setActiveTab("new")}
+                  >
+                    <i className="bi bi-plus-circle me-1" aria-hidden="true" />
+                    New Vaccination
+                  </button>
+                </li>
+                <li className="nav-item" role="presentation">
+                  <button
+                    className={`nav-link${activeTab === "existing" ? " active" : ""}`}
+                    role="tab"
+                    aria-selected={activeTab === "existing"}
+                    onClick={() => setActiveTab("existing")}
+                  >
+                    <i className="bi bi-link-45deg me-1" aria-hidden="true" />
+                    Link Existing
+                    {unlinked.length > 0 && (
+                      <span className="badge bg-secondary ms-2">
+                        {unlinked.length}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              </ul>
             </div>
-            <div className="modal-body">
-              {error && (
-                <div className="alert alert-danger py-2 small">{error}</div>
-              )}
-              <div className="mb-3">
-                <label className="form-label fw-semibold">
-                  Vaccine Name <span className="text-danger">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="vaccine_name"
-                  className="form-control"
-                  value={form.vaccine_name}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="row g-3 mb-3">
-                <div className="col-sm-6">
-                  <label className="form-label fw-semibold">Manufacturer</label>
-                  <input
-                    type="text"
-                    name="manufacturer"
-                    className="form-control"
-                    value={form.manufacturer}
-                    onChange={handleChange}
-                  />
-                </div>
-                <div className="col-sm-6">
-                  <label className="form-label fw-semibold">Lot Number</label>
-                  <input
-                    type="text"
-                    name="lot_number"
-                    className="form-control"
-                    value={form.lot_number}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-              <div className="row g-3 mb-3">
-                <div className="col-sm-4">
-                  <label className="form-label fw-semibold">
-                    Administered <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    name="administered_at"
-                    className="form-control"
-                    value={form.administered_at}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-                <div className="col-sm-4">
-                  <label className="form-label fw-semibold">
-                    Expiration Date
-                  </label>
-                  <input
-                    type="date"
-                    name="expiration_date"
-                    className="form-control"
-                    value={form.expiration_date}
-                    onChange={handleChange}
-                  />
-                </div>
-                <div className="col-sm-4">
-                  <label className="form-label fw-semibold">Due Date</label>
-                  <input
-                    type="date"
-                    name="due_date"
-                    className="form-control"
-                    value={form.due_date}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-              <div className="mb-0">
-                <label className="form-label fw-semibold">Notes</label>
-                <textarea
-                  name="notes"
-                  className="form-control"
-                  rows={2}
-                  value={form.notes}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={onClose}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={saving}
-              >
-                {saving ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm me-1"
-                      role="status"
-                      aria-hidden="true"
-                    />
-                    Saving…
-                  </>
-                ) : item ? (
-                  "Save Changes"
-                ) : (
-                  "Record Vaccination"
+          )}
+
+          {/* ── New Vaccination tab ── */}
+          {(activeTab === "new" || item) && (
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="modal-body">
+                {apiError && (
+                  <div className="alert alert-danger py-2 small" role="alert">
+                    {apiError}
+                  </div>
                 )}
-              </button>
-            </div>
-          </form>
+
+                {/* Vaccine name — catalog / manual toggle */}
+                <div className="mb-3">
+                  <div
+                    className="btn-group btn-group-sm mb-3"
+                    role="group"
+                    aria-label="Vaccine entry mode"
+                  >
+                    <button
+                      type="button"
+                      className={`btn ${vaccineMode === "catalog" ? "btn-secondary" : "btn-outline-secondary"}`}
+                      onClick={() => setVaccineMode("catalog")}
+                    >
+                      <i className="bi bi-search me-1" aria-hidden="true" />
+                      Search Catalog
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${vaccineMode === "manual" ? "btn-secondary" : "btn-outline-secondary"}`}
+                      onClick={() => setVaccineMode("manual")}
+                    >
+                      <i className="bi bi-pencil me-1" aria-hidden="true" />
+                      Enter Manually
+                    </button>
+                  </div>
+
+                  {vaccineMode === "catalog" ? (
+                    <CodePicker
+                      id="vaccine_name"
+                      name="vaccine_name"
+                      codeType="vaccine"
+                      label="Vaccine Name"
+                      required
+                      placeholder="e.g. Rabies, DHPP, Bordetella"
+                      maxLength={100}
+                      value={form.vaccine_name}
+                      onChange={handleVaccineChange}
+                      error={errors.vaccine_name}
+                    />
+                  ) : (
+                    <div>
+                      <label htmlFor="vax-vaccine_name" className="form-label">
+                        Vaccine Name{" "}
+                        <span className="text-danger" aria-hidden="true">
+                          *
+                        </span>
+                      </label>
+                      <input
+                        id="vax-vaccine_name"
+                        name="vaccine_name"
+                        type="text"
+                        className={`form-control${errors.vaccine_name ? " is-invalid" : ""}`}
+                        value={form.vaccine_name}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. Rabies, DHPP, Bordetella"
+                      />
+                      {errors.vaccine_name && (
+                        <div className="invalid-feedback">
+                          {errors.vaccine_name}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="row g-3">
+                  {/* Date Administered */}
+                  <div className="col-sm-6 col-md-4">
+                    <DateInput
+                      id="administered_at"
+                      name="administered_at"
+                      label="Date Administered"
+                      required
+                      value={form.administered_at}
+                      onChange={(val) =>
+                        handleChange({
+                          target: { name: "administered_at", value: val },
+                        })
+                      }
+                      error={errors.administered_at}
+                    />
+                  </div>
+
+                  {/* Expiration Date */}
+                  <div className="col-sm-6 col-md-4">
+                    <DateInput
+                      id="expiration_date"
+                      name="expiration_date"
+                      label="Expiration Date"
+                      value={form.expiration_date}
+                      onChange={(val) =>
+                        handleChange({
+                          target: { name: "expiration_date", value: val },
+                        })
+                      }
+                      error={errors.expiration_date}
+                    />
+                  </div>
+
+                  {/* Next Due Date */}
+                  <div className="col-sm-6 col-md-4">
+                    <DateInput
+                      id="due_date"
+                      name="due_date"
+                      label="Next Due Date"
+                      value={form.due_date}
+                      onChange={(val) =>
+                        handleChange({
+                          target: { name: "due_date", value: val },
+                        })
+                      }
+                      error={errors.due_date}
+                    />
+                  </div>
+
+                  {/* Manufacturer */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="vax-manufacturer" className="form-label">
+                      Manufacturer
+                    </label>
+                    <input
+                      id="vax-manufacturer"
+                      name="manufacturer"
+                      type="text"
+                      className="form-control"
+                      value={form.manufacturer}
+                      onChange={handleChange}
+                      maxLength={100}
+                    />
+                  </div>
+
+                  {/* Lot Number */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="vax-lot_number" className="form-label">
+                      Lot Number
+                    </label>
+                    <input
+                      id="vax-lot_number"
+                      name="lot_number"
+                      type="text"
+                      className="form-control"
+                      value={form.lot_number}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  {/* Serial Number */}
+                  <div className="col-sm-6 col-md-4">
+                    <label htmlFor="vax-serial_number" className="form-label">
+                      Serial Number
+                    </label>
+                    <input
+                      id="vax-serial_number"
+                      name="serial_number"
+                      type="text"
+                      className="form-control"
+                      value={form.serial_number}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  {/* Administered By */}
+                  <div className="col-sm-6 col-md-6">
+                    <ProviderPicker
+                      id="administered_by"
+                      label="Administered By"
+                      value={form.administered_by}
+                      onChange={(uid) =>
+                        setForm((f) => ({ ...f, administered_by: uid }))
+                      }
+                      users={users}
+                      persons={persons}
+                    />
+                  </div>
+
+                  {/* Notes */}
+                  <div className="col-12">
+                    <label htmlFor="vax-notes" className="form-label">
+                      Notes
+                    </label>
+                    <textarea
+                      id="vax-notes"
+                      name="notes"
+                      className="form-control"
+                      rows={2}
+                      value={form.notes}
+                      onChange={handleChange}
+                      maxLength={2000}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={onClose}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-1"
+                        role="status"
+                        aria-hidden="true"
+                      />
+                      Saving…
+                    </>
+                  ) : item ? (
+                    "Save Changes"
+                  ) : (
+                    "Record Vaccination"
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* ── Link Existing tab ── */}
+          {activeTab === "existing" && !item && (
+            <>
+              <div className="modal-body">
+                {existingLoading ? (
+                  <div className="text-center py-4">
+                    <div
+                      className="spinner-border spinner-border-sm"
+                      role="status"
+                    >
+                      <span className="visually-hidden">Loading…</span>
+                    </div>
+                  </div>
+                ) : unlinked.length === 0 ? (
+                  <p className="text-secondary small fst-italic mb-0 text-center py-3">
+                    No unlinked vaccinations found for this patient.
+                  </p>
+                ) : (
+                  <ul
+                    className="list-group list-group-flush"
+                    style={{ backgroundColor: "#fff", color: "#212529" }}
+                  >
+                    {unlinked.map((vax) => (
+                      <li
+                        key={vax._id}
+                        className="list-group-item d-flex align-items-start justify-content-between gap-3 px-0 py-2"
+                        style={{ backgroundColor: "#fff", color: "#212529" }}
+                      >
+                        <div className="min-w-0 flex-grow-1">
+                          <div className="fw-semibold small">
+                            {vax.vaccine_name}
+                          </div>
+                          <div className="small text-secondary">
+                            {[
+                              fmt(vax.administered_at),
+                              vax.manufacturer,
+                              vax.lot_number ? `Lot ${vax.lot_number}` : null,
+                              vax.due_date
+                                ? `Due ${fmt(vax.due_date)}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </div>
+                        </div>
+                        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => handleAssociate(vax)}
+                            disabled={associating === vax._id}
+                          >
+                            {associating === vax._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                role="status"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <>
+                                <i
+                                  className="bi bi-link-45deg me-1"
+                                  aria-hidden="true"
+                                />
+                                Link
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={onClose}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
