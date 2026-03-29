@@ -125,6 +125,7 @@ const VisitFormPage = () => {
   const [savingClose, setSavingClose] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
+  const [dxToRemove, setDxToRemove] = useState(null); // diagnosis to unlink from visit
 
   // ── auto-save
   const [autoSave, setAutoSave] = useState(
@@ -361,6 +362,20 @@ const VisitFormPage = () => {
       toast.error("Failed to complete visit.");
     } finally {
       setCompleting(false);
+    }
+  };
+
+  // ── remove diagnosis from visit ─────────────────────────────────────────────
+  const handleRemoveDiagnosis = async () => {
+    if (!dxToRemove) return;
+    const dx = dxToRemove;
+    setDxToRemove(null);
+    try {
+      await diagnosesApi.update(dx._id, { visit_id: null });
+      setDiagnoses((prev) => prev.filter((d) => d._id !== dx._id));
+      toast.success("Diagnosis removed from this visit.");
+    } catch {
+      toast.error("Failed to remove diagnosis.");
     }
   };
 
@@ -625,14 +640,24 @@ const VisitFormPage = () => {
                       </div>
                     </div>
                     {!readOnly && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={() => openModal("diagnosis", dx)}
-                        aria-label="Edit diagnosis"
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true" />
-                      </button>
+                      <div className="d-flex gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => openModal("diagnosis", dx)}
+                          aria-label="Edit diagnosis"
+                        >
+                          <i className="bi bi-pencil" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => setDxToRemove(dx)}
+                          aria-label="Remove diagnosis from visit"
+                        >
+                          <i className="bi bi-x-lg" aria-hidden="true" />
+                        </button>
+                      </div>
                     )}
                   </li>
                 ))}
@@ -971,6 +996,16 @@ const VisitFormPage = () => {
         onCancel={() => setShowCompleteConfirm(false)}
         variant="success"
         confirmLabel="Complete Visit"
+      />
+
+      <ConfirmModal
+        show={!!dxToRemove}
+        title="Remove Diagnosis"
+        message={`Remove "${dxToRemove?.description}" from this visit? The diagnosis will remain in the patient's record.`}
+        onConfirm={handleRemoveDiagnosis}
+        onCancel={() => setDxToRemove(null)}
+        variant="danger"
+        confirmLabel="Remove"
       />
     </div>
   );
