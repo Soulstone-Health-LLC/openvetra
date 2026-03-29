@@ -60,13 +60,19 @@ const createVisit = asyncHandler(async (req, res) => {
 const getVisits = asyncHandler(async (req, res) => {
   const filter = {};
 
-  if (req.query.date) {
+  if (req.query.start && req.query.end) {
+    const start = new Date(req.query.start);
+    const end = new Date(req.query.end);
+    if (!isNaN(start) && !isNaN(end)) {
+      filter.visit_date = { $gte: start, $lte: end };
+    }
+  } else if (req.query.date) {
     const day = new Date(req.query.date);
     if (!isNaN(day.getTime())) {
       const start = new Date(day);
-      start.setHours(0, 0, 0, 0);
+      start.setUTCHours(0, 0, 0, 0);
       const end = new Date(day);
-      end.setHours(23, 59, 59, 999);
+      end.setUTCHours(23, 59, 59, 999);
       filter.visit_date = { $gte: start, $lte: end };
     }
   }

@@ -44,12 +44,6 @@ const SPECIES_LABELS = {
   other: "Other",
 };
 
-const SEX_LABELS = {
-  male: "Male",
-  female: "Female",
-  unknown: "Unknown",
-};
-
 const DIAGNOSIS_STATUS_BADGE = {
   working: "secondary",
   confirmed: "primary",
@@ -225,7 +219,13 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
         <div className="d-flex align-items-start justify-content-between gap-2 flex-wrap">
           <div>
             <h2 className="h5 mb-1 fw-bold">
-              {patient.name}
+              <Link
+                to={`/admin/patients/${patient._id}`}
+                className="btn btn-link p-0 h5 fw-bold text-start text-decoration-none"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {patient.name}
+              </Link>
               {patient.is_deceased && (
                 <span
                   className="badge text-bg-dark ms-2 fw-normal"
@@ -235,34 +235,20 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
                 </span>
               )}
             </h2>
-            <div className="d-flex flex-wrap gap-1 mb-2">
-              {patient.species && (
-                <span
-                  className="badge text-bg-secondary"
-                  style={{ fontWeight: 400 }}
-                >
-                  {SPECIES_LABELS[patient.species] ?? patient.species}
-                </span>
-              )}
-              {patient.breed && (
-                <span
-                  className="badge text-bg-light text-dark border"
-                  style={{ fontWeight: 400 }}
-                >
-                  {patient.breed}
-                </span>
-              )}
-              {patient.sex && patient.sex !== "unknown" && (
-                <span
-                  className="badge text-bg-light text-dark border"
-                  style={{ fontWeight: 400 }}
-                >
-                  {SEX_LABELS[patient.sex]}
-                  {patient.is_altered ? " · Altered" : ""}
-                </span>
-              )}
+            <div className="small mb-2" style={{ color: "#212529" }}>
+              <i className="bi bi-heart-pulse me-1" aria-hidden="true" />
+              {[
+                SPECIES_LABELS[patient.species] ?? patient.species,
+                patient.breed,
+                patient.sex && patient.sex !== "unknown"
+                  ? patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1)
+                  : null,
+                patient.is_altered ? "Altered" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
-            <div className="small text-secondary">
+            <div className="small" style={{ color: "#212529" }}>
               {client && (
                 <span className="me-3">
                   <i className="bi bi-person me-1" aria-hidden="true" />
@@ -298,14 +284,6 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
             </div>
           </div>
           <div className="d-flex flex-column align-items-end gap-2">
-            <Link
-              to={`/admin/patients/${patient._id}`}
-              className="btn btn-sm btn-outline-secondary"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <i className="bi bi-box-arrow-up-right me-1" aria-hidden="true" />
-              Full Record
-            </Link>
             {renderPanelAction()}
           </div>
         </div>

@@ -100,6 +100,7 @@ const VisitWalkInCard = ({
               patient.sex
                 ? patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1)
                 : null,
+              patient.is_altered ? "Altered" : null,
             ]
               .filter(Boolean)
               .join(" · ")}

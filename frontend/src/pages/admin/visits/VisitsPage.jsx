@@ -174,8 +174,20 @@ const VisitsPage = () => {
   useEffect(() => {
     let cancelled = false;
 
-    const dateStr = toDateString(selectedDate);
-    const apptParams = { date: dateStr };
+    // Build UTC-aware boundaries for the selected local calendar day.
+    // visit_date is stored as new Date().toISOString() (UTC). For users in
+    // UTC- timezones a visit created in the evening has a UTC timestamp that
+    // falls on the *next* calendar day, so a plain YYYY-MM-DD UTC filter
+    // would miss it.  Sending local-midnight → local-end-of-day in UTC
+    // keeps the filter aligned with the user's local date.
+    const dayStart = new Date(selectedDate);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(selectedDate);
+    dayEnd.setHours(23, 59, 59, 999);
+    const startISO = dayStart.toISOString();
+    const endISO = dayEnd.toISOString();
+
+    const apptParams = { start: startISO, end: endISO };
     if (providerFilter.length > 0)
       apptParams.provider_id = providerFilter.join(",");
     if (locationFilter.length > 0)
@@ -183,7 +195,7 @@ const VisitsPage = () => {
 
     Promise.all([
       appointmentsApi.getAll(apptParams),
-      visitsApi.getAll({ date: dateStr }),
+      visitsApi.getAll({ start: startISO, end: endISO }),
     ])
       .then(([apptRes, visitRes]) => {
         if (cancelled) return;
