@@ -985,6 +985,7 @@ const VisitFormPage = () => {
         patientId={visit.patient_id}
         clientId={client?._id}
         locationId={visit.location_id}
+        visitDate={visit.visit_date}
         item={modal.type === "service" ? modal.item : null}
       />
 
