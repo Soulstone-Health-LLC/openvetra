@@ -63,7 +63,7 @@ under one unified platform.
 - Provide an authenticated pet owner portal for clients to view their pets' health
   records, upcoming appointments, vaccination status, and visit summaries
 - Track services rendered per visit for operational reporting
-- Generate invoices from service items and record client payments to track outstanding balances
+- Post charges to the ledger from services, vaccinations, lab results, and prescriptions; generate statements from posted charges; record payments and track outstanding balances
 - Be self-hostable via Docker Compose with a single command
 - Meet WCAG 2.1 AA accessibility standards throughout
 - Maintain a clean, auditable open-source codebase under AGPL-3.0
@@ -106,6 +106,7 @@ assist the veterinarian.
 - Record vaccinations and lab results
 - View and update patient records
 - View appointments
+- Post and unpost charges to the ledger; record payments and create payment allocations
 - Cannot create or delete prescriptions or diagnoses
 - Cannot manage user accounts or practice settings
 
@@ -117,6 +118,7 @@ Front-desk staff who manage scheduling and client communication.
 - Create and update client records
 - View patient records (read-only on clinical data)
 - Upload documents
+- Post and unpost charges to the ledger; update billing fields on vaccinations, lab results, and prescriptions; record payments and create payment allocations
 - Cannot access clinical notes, prescriptions, diagnoses, or reports
 
 ### Admin (Authenticated)
@@ -158,6 +160,10 @@ A client of the veterinary practice who has registered for the pet owner portal.
 | Manage locations            | ✓     | ✗            | ✗        | ✗            | ✗            |
 | Practice settings           | ✓     | ✗            | ✗        | ✗            | ✗            |
 | View audit log              | ✓     | ✗            | ✗        | ✗            | ✗            |
+| Post / unpost charges       | ✓     | ✓            | ✓        | ✓            | ✗            |
+| Record payments             | ✓     | ✓            | ✓        | ✓            | ✗            |
+| Create payment allocations  | ✓     | ✓            | ✓        | ✓            | ✗            |
+| View billing / balance      | ✓     | ✓            | ✓        | ✓            | ✓ (own)      |
 
 > **Role Implementation:** Roles are stored across two fields. `app_role` on the `User`
 > document controls system access (`"admin"` \| `"staff"` \| `"pet_owner"`). `staff_role`
@@ -192,7 +198,7 @@ A client of the veterinary practice who has registered for the pet owner portal.
 │  /api/v1/invoices     /api/v1/payments                       │
 │  /api/v1/allocations  /api/v1/codes                          │
 │  /api/v1/documents    /api/v1/reports                        │
-│  /api/v1/portal                                              │
+│  /api/v1/charges      /api/v1/portal                         │
 └───────────────────────────┬─────────────────────────────────┘
                             │ Mongoose ODM
                             ▼
@@ -226,14 +232,14 @@ locations.
 
 ### User
 
-| Field         | Type    | Notes                                                                                    |
-| ------------- | ------- | ---------------------------------------------------------------------------------------- |
-| email         | String  | Required, unique, lowercase                                                              |
-| password_hash | String  | bcryptjs, 10 rounds                                                                      |
-| is_active     | Boolean | Default true                                                                             |
-| app_role      | String  | `admin` \| `staff` \| `pet_owner` — default `pet_owner`                                  |
-| createdAt     | Date    | Auto (timestamps)                                                                        |
-| updatedAt     | Date    | Auto (timestamps)                                                                        |
+| Field         | Type    | Notes                                                   |
+| ------------- | ------- | ------------------------------------------------------- |
+| email         | String  | Required, unique, lowercase                             |
+| password_hash | String  | bcryptjs, 10 rounds                                     |
+| is_active     | Boolean | Default true                                            |
+| app_role      | String  | `admin` \| `staff` \| `pet_owner` — default `pet_owner` |
+| createdAt     | Date    | Auto (timestamps)                                       |
+| updatedAt     | Date    | Auto (timestamps)                                       |
 
 > `createdAt` and `updatedAt` are Mongoose auto-timestamps. They are not duplicates
 > of the AuditLog — they serve different purposes. `createdAt`/`updatedAt` answer
@@ -247,20 +253,20 @@ locations.
 Separated from `User` for security. A Person profile is created for every staff
 user account. Pet owner client records use the `Client` model instead.
 
-| Field       | Type     | Notes                                              |
-| ----------- | -------- | -------------------------------------------------- |
-| user_id     | ObjectId | Ref: User, required, unique                        |
-| first_name  | String   | Required, max 50                                   |
-| middle_name | String   | Optional, max 50                                   |
-| last_name   | String   | Required, max 50                                   |
-| suffix      | String   | Enum: Jr., Sr., II, III, IV, V, DVM, VMD, CVT, RVT |
-| staff_role  | String   | Optional — `veterinarian` \| `vet tech` \| `office staff`   |
-| is_active   | Boolean  | Default true                                       |
-| created_by  | ObjectId | Ref: User                                          |
-| updated_by  | ObjectId | Ref: User                                          |
-| createdAt   | Date     | Auto (timestamps)                                  |
-| updatedAt   | Date     | Auto (timestamps)                                  |
-| Virtuals    |          | `full_name`, `display_name`                        |
+| Field       | Type     | Notes                                                     |
+| ----------- | -------- | --------------------------------------------------------- |
+| user_id     | ObjectId | Ref: User, required, unique                               |
+| first_name  | String   | Required, max 50                                          |
+| middle_name | String   | Optional, max 50                                          |
+| last_name   | String   | Required, max 50                                          |
+| suffix      | String   | Enum: Jr., Sr., II, III, IV, V, DVM, VMD, CVT, RVT        |
+| staff_role  | String   | Optional — `veterinarian` \| `vet tech` \| `office staff` |
+| is_active   | Boolean  | Default true                                              |
+| created_by  | ObjectId | Ref: User                                                 |
+| updated_by  | ObjectId | Ref: User                                                 |
+| createdAt   | Date     | Auto (timestamps)                                         |
+| updatedAt   | Date     | Auto (timestamps)                                         |
+| Virtuals    |          | `full_name`, `display_name`                               |
 
 ---
 
@@ -400,53 +406,83 @@ prior appointment.
 
 ### VaccinationRecord
 
-Represents a single vaccine administered to a patient.
+Represents a single vaccine administered to a patient. Vaccination records may be
+posted to the charge ledger to generate a billable charge for the client.
 
-| Field           | Type     | Notes                                             |
-| --------------- | -------- | ------------------------------------------------- |
-| patient_id      | ObjectId | Ref: Patient, required                            |
-| visit_id        | ObjectId | Ref: Visit, optional                              |
-| location_id     | ObjectId | Ref: Location, required                           |
-| vaccine_name    | String   | Required, max 100 — e.g., "Rabies 1-Year", "DHPP" |
-| manufacturer    | String   | Optional, max 100                                 |
-| lot_number      | String   | Optional                                          |
-| serial_number   | String   | Optional                                          |
-| administered_at | Date     | Required                                          |
-| expiration_date | Date     | Optional — vaccine vial expiration date           |
-| due_date        | Date     | Optional — when the next booster is due           |
-| administered_by | ObjectId | Ref: User                                         |
-| notes           | String   | Optional                                          |
-| created_by      | ObjectId | Ref: User                                         |
-| updated_by      | ObjectId | Ref: User                                         |
-| createdAt       | Date     | Auto (timestamps)                                 |
-| updatedAt       | Date     | Auto (timestamps)                                 |
+| Field           | Type     | Notes                                                                          |
+| --------------- | -------- | ------------------------------------------------------------------------------ |
+| patient_id      | ObjectId | Ref: Patient, required                                                         |
+| visit_id        | ObjectId | Ref: Visit, optional                                                           |
+| location_id     | ObjectId | Ref: Location, required                                                        |
+| vaccine_name    | String   | Required, max 100 — e.g., "Rabies 1-Year", "DHPP"                              |
+| manufacturer    | String   | Optional, max 100                                                              |
+| lot_number      | String   | Optional                                                                       |
+| serial_number   | String   | Optional                                                                       |
+| administered_at | Date     | Required                                                                       |
+| expiration_date | Date     | Optional — vaccine vial expiration date                                        |
+| due_date        | Date     | Optional — when the next booster is due                                        |
+| administered_by | ObjectId | Ref: User                                                                      |
+| status          | String   | Enum: `recorded` \| `in error`, default `recorded`                             |
+| unit_price      | Number   | Optional — charge amount per unit; required before posting to the ledger       |
+| quantity        | Number   | Default 1 — billing units                                                      |
+| is_taxable      | Boolean  | Default false — whether this charge carries tax                                |
+| tax_rate        | Number   | Default 0 — percentage (e.g., 8.5); ignored when `is_taxable` is false         |
+| tax_amount      | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0 |
+| total_amount    | Number   | Computed: `quantity × unit_price + tax_amount`                                 |
+| is_posted       | Boolean  | Default false — true when explicitly posted to the charge ledger               |
+| posted_at       | Date     | Optional — timestamp when the record was posted                                |
+| posted_by       | ObjectId | Ref: User, optional — who posted the record                                    |
+| notes           | String   | Optional                                                                       |
+| created_by      | ObjectId | Ref: User                                                                      |
+| updated_by      | ObjectId | Ref: User                                                                      |
+| createdAt       | Date     | Auto (timestamps)                                                              |
+| updatedAt       | Date     | Auto (timestamps)                                                              |
+
+> When `status` is set to `"in error"`, `is_posted` is automatically forced to `false`.
+> The charge is immediately removed from ledger computations and will not appear on
+> statements. No manual unpost step is required.
 
 ---
 
 ### Prescription
 
 Represents a medication prescribed to a patient during or following a visit.
+Prescriptions may be posted to the charge ledger to generate a billable charge
+for the client.
 
-| Field           | Type     | Notes                                                                           |
-| --------------- | -------- | ------------------------------------------------------------------------------- |
-| patient_id      | ObjectId | Ref: Patient, required                                                          |
-| visit_id        | ObjectId | Ref: Visit, optional                                                            |
-| location_id     | ObjectId | Ref: Location, required                                                         |
-| medication_name | String   | Required, max 200                                                               |
-| dosage          | String   | Required — e.g., "10 mg/kg"                                                     |
-| frequency       | String   | Required — e.g., "twice daily"                                                  |
-| route           | String   | Enum: `oral` \| `topical` \| `injectable` \| `ophthalmic` \| `otic` \| `other`  |
-| quantity        | String   | Required — e.g., "30 tablets"                                                   |
-| refills         | Number   | Default 0                                                                       |
-| start_date      | Date     | Required                                                                        |
-| end_date        | Date     | Optional                                                                        |
-| prescribed_by   | ObjectId | Ref: User — must hold `staff_role: "veterinarian"` or `app_role: "admin"`       |
-| notes           | String   | Optional — instructions or clinical rationale                                   |
-| status          | String   | Enum: `active` \| `completed` \| `discontinued` \| `in error`, default `active` |
-| created_by      | ObjectId | Ref: User                                                                       |
-| updated_by      | ObjectId | Ref: User                                                                       |
-| createdAt       | Date     | Auto (timestamps)                                                               |
-| updatedAt       | Date     | Auto (timestamps)                                                               |
+| Field            | Type     | Notes                                                                             |
+| ---------------- | -------- | --------------------------------------------------------------------------------- |
+| patient_id       | ObjectId | Ref: Patient, required                                                            |
+| visit_id         | ObjectId | Ref: Visit, optional                                                              |
+| location_id      | ObjectId | Ref: Location, required                                                           |
+| medication_name  | String   | Required, max 200                                                                 |
+| dosage           | String   | Required — e.g., "10 mg/kg"                                                       |
+| frequency        | String   | Required — e.g., "twice daily"                                                    |
+| route            | String   | Enum: `oral` \| `topical` \| `injectable` \| `ophthalmic` \| `otic` \| `other`    |
+| quantity         | String   | Required — e.g., "30 tablets" (clinical dispensing quantity)                      |
+| refills          | Number   | Default 0                                                                         |
+| start_date       | Date     | Required                                                                          |
+| end_date         | Date     | Optional                                                                          |
+| prescribed_by    | ObjectId | Ref: User — must hold `staff_role: "veterinarian"` or `app_role: "admin"`         |
+| notes            | String   | Optional — instructions or clinical rationale                                     |
+| status           | String   | Enum: `active` \| `completed` \| `discontinued` \| `in error`, default `active`   |
+| unit_price       | Number   | Optional — charge amount per billing unit; required before posting to the ledger  |
+| billing_quantity | Number   | Default 1 — number of billing units (distinct from the clinical `quantity`)       |
+| is_taxable       | Boolean  | Default false — whether this charge carries tax                                   |
+| tax_rate         | Number   | Default 0 — percentage (e.g., 8.5); ignored when `is_taxable` is false            |
+| tax_amount       | Number   | Computed: `billing_quantity × unit_price × (tax_rate / 100)` when taxable, else 0 |
+| total_amount     | Number   | Computed: `billing_quantity × unit_price + tax_amount`                            |
+| is_posted        | Boolean  | Default false — true when explicitly posted to the charge ledger                  |
+| posted_at        | Date     | Optional — timestamp when the record was posted                                   |
+| posted_by        | ObjectId | Ref: User, optional — who posted the record                                       |
+| created_by       | ObjectId | Ref: User                                                                         |
+| updated_by       | ObjectId | Ref: User                                                                         |
+| createdAt        | Date     | Auto (timestamps)                                                                 |
+| updatedAt        | Date     | Auto (timestamps)                                                                 |
+
+> When `status` is set to `"in error"`, `is_posted` is automatically forced to `false`.
+> The charge is immediately removed from ledger computations and will not appear on
+> statements. No manual unpost step is required.
 
 ---
 
@@ -476,42 +512,56 @@ Represents a clinical diagnosis recorded during a visit.
 ### LabResult
 
 Represents a single laboratory test result associated with a patient, optionally
-linked to a visit.
+linked to a visit. Lab results may be posted to the charge ledger to generate a
+billable charge for the client.
 
-| Field           | Type     | Notes                                                                      |
-| --------------- | -------- | -------------------------------------------------------------------------- |
-| patient_id      | ObjectId | Ref: Patient, required                                                     |
-| visit_id        | ObjectId | Ref: Visit, optional                                                       |
-| location_id     | ObjectId | Ref: Location, required                                                    |
-| test_name       | String   | Required, max 200 — e.g., "CBC", "Chemistry Panel", "Urinalysis"           |
-| result_value    | String   | Required — numeric or descriptive result                                   |
-| unit            | String   | Optional — e.g., "g/dL", "cells/µL"                                        |
-| reference_range | String   | Optional — e.g., "3.8–5.4 g/dL"                                            |
-| status          | String   | Enum: `pending` \| `final` \| `corrected` \| `in error`, default `pending` |
-| collected_at    | Date     | Optional                                                                   |
-| resulted_at     | Date     | Optional                                                                   |
-| notes           | String   | Optional — interpretation or follow-up notes                               |
-| created_by      | ObjectId | Ref: User                                                                  |
-| updated_by      | ObjectId | Ref: User                                                                  |
-| createdAt       | Date     | Auto (timestamps)                                                          |
-| updatedAt       | Date     | Auto (timestamps)                                                          |
+| Field           | Type     | Notes                                                                          |
+| --------------- | -------- | ------------------------------------------------------------------------------ |
+| patient_id      | ObjectId | Ref: Patient, required                                                         |
+| visit_id        | ObjectId | Ref: Visit, optional                                                           |
+| location_id     | ObjectId | Ref: Location, required                                                        |
+| test_name       | String   | Required, max 200 — e.g., "CBC", "Chemistry Panel", "Urinalysis"               |
+| result_value    | String   | Required — numeric or descriptive result                                       |
+| unit            | String   | Optional — e.g., "g/dL", "cells/µL"                                            |
+| reference_range | String   | Optional — e.g., "3.8–5.4 g/dL"                                                |
+| status          | String   | Enum: `pending` \| `final` \| `corrected` \| `in error`, default `pending`     |
+| collected_at    | Date     | Optional                                                                       |
+| resulted_at     | Date     | Optional                                                                       |
+| unit_price      | Number   | Optional — charge amount per unit; required before posting to the ledger       |
+| quantity        | Number   | Default 1 — billing units                                                      |
+| is_taxable      | Boolean  | Default false — whether this charge carries tax                                |
+| tax_rate        | Number   | Default 0 — percentage (e.g., 8.5); ignored when `is_taxable` is false         |
+| tax_amount      | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0 |
+| total_amount    | Number   | Computed: `quantity × unit_price + tax_amount`                                 |
+| is_posted       | Boolean  | Default false — true when explicitly posted to the charge ledger               |
+| posted_at       | Date     | Optional — timestamp when the record was posted                                |
+| posted_by       | ObjectId | Ref: User, optional — who posted the record                                    |
+| notes           | String   | Optional — interpretation or follow-up notes                                   |
+| created_by      | ObjectId | Ref: User                                                                      |
+| updated_by      | ObjectId | Ref: User                                                                      |
+| createdAt       | Date     | Auto (timestamps)                                                              |
+| updatedAt       | Date     | Auto (timestamps)                                                              |
+
+> When `status` is set to `"in error"`, `is_posted` is automatically forced to `false`.
+> The charge is immediately removed from ledger computations and will not appear on
+> statements. No manual unpost step is required.
 
 ---
 
 ### ServiceItem
 
-Represents a billable charge posted to a client's account. Functions as the primary
-ledger charge entry — what service was rendered, at what price, and whether it carries
-tax. Charges are entered directly or by using the Code Catalog as a lookup to
-pre-populate the form — no reference to the catalog is stored on the charge itself
-(snapshot pattern). The client (owner/responsible party) is the billing entity;
-patient and visit are for clinical context.
+Represents a billable service charge recorded against a client's account. Service
+items are created in an unposted state and must be explicitly posted to appear on
+the client ledger and statements. Charges are entered directly or by using the Code
+Catalog as a lookup to pre-populate the form — no reference to the catalog is stored
+on the charge itself (snapshot pattern). The client (owner/responsible party) is the
+billing entity; patient and visit are for clinical context.
 
 | Field        | Type     | Notes                                                                          |
 | ------------ | -------- | ------------------------------------------------------------------------------ |
 | client_id    | ObjectId | Ref: Client, required — the billing party                                      |
 | patient_id   | ObjectId | Ref: Patient, required                                                         |
-| visit_id     | ObjectId | Ref: Visit, optional — charges may be posted outside a formal visit            |
+| visit_id     | ObjectId | Ref: Visit, optional — charges may be recorded outside a formal visit          |
 | location_id  | ObjectId | Ref: Location, required                                                        |
 | service_name | String   | Required, max 200 — entered directly or copied from Code Catalog lookup        |
 | quantity     | Number   | Default 1                                                                      |
@@ -521,11 +571,18 @@ patient and visit are for clinical context.
 | tax_amount   | Number   | Computed: `quantity × unit_price × (tax_rate / 100)` when `is_taxable`, else 0 |
 | total_amount | Number   | Computed: `quantity × unit_price + tax_amount`                                 |
 | status       | String   | Enum: `recorded` \| `in error`, default `recorded`                             |
+| is_posted    | Boolean  | Default false — true when explicitly posted to the charge ledger               |
+| posted_at    | Date     | Optional — timestamp when the charge was posted                                |
+| posted_by    | ObjectId | Ref: User, optional — who posted the charge                                    |
 | notes        | String   | Optional                                                                       |
 | created_by   | ObjectId | Ref: User                                                                      |
 | updated_by   | ObjectId | Ref: User                                                                      |
 | createdAt    | Date     | Auto (timestamps)                                                              |
 | updatedAt    | Date     | Auto (timestamps)                                                              |
+
+> When `status` is set to `"in error"`, `is_posted` is automatically forced to `false`.
+> The charge is immediately removed from ledger computations and will not appear on
+> statements. No manual unpost step is required.
 
 ---
 
@@ -569,8 +626,9 @@ copied as a snapshot at the time of entry. Codes may follow standard systems
 
 Records a single payment received from a client. Payments belong to a client (the
 billing party) and are not tied to a specific invoice. Balance is derived at query
-time as `sum(recorded ServiceItems) − sum(recorded Payments)` for a given client or
-patient scope. No payment processing integration — payments are entered manually.
+time as `sum(posted charges across all source types, status ≠ "in error") − sum(recorded Payments)`
+for a given client or patient scope. No payment processing integration — payments are
+entered manually.
 
 | Field          | Type     | Notes                                                                              |
 | -------------- | -------- | ---------------------------------------------------------------------------------- |
@@ -599,31 +657,35 @@ patient scope. No payment processing integration — payments are entered manual
 
 ### PaymentAllocation
 
-Links a specific `Payment` to a specific `ServiceItem` (charge), recording how much
-of a payment was applied to a given charge. Enables per-charge allocation tracking
-for scenarios such as insurance payments, split payments, or partial charge coverage.
-A single payment may be split across multiple charges; a single charge may receive
-allocations from multiple payments.
+Links a specific `Payment` to a posted charge, recording how much of a payment was
+applied to a given charge. Charges may come from any of the four billable source
+types: `ServiceItem`, `VaccinationRecord`, `LabResult`, or `Prescription`. Enables
+per-charge allocation tracking for scenarios such as insurance payments, split
+payments, or partial charge coverage. A single payment may be split across multiple
+charges; a single charge may receive allocations from multiple payments.
 
-| Field           | Type     | Notes                                                    |
-| --------------- | -------- | -------------------------------------------------------- |
-| payment_id      | ObjectId | Ref: Payment, required                                   |
-| service_item_id | ObjectId | Ref: ServiceItem, required — the charge being paid down  |
-| client_id       | ObjectId | Ref: Client, required — denormalized for query speed     |
-| amount          | Number   | Required — portion of the payment applied to this charge |
-| notes           | String   | Optional — e.g., "insurance EOB", "partial payment"      |
-| allocated_by    | ObjectId | Ref: User                                                |
-| allocated_at    | Date     | Default: now                                             |
-| created_by      | ObjectId | Ref: User                                                |
-| updated_by      | ObjectId | Ref: User                                                |
-| createdAt       | Date     | Auto (timestamps)                                        |
-| updatedAt       | Date     | Auto (timestamps)                                        |
+| Field              | Type     | Notes                                                                             |
+| ------------------ | -------- | --------------------------------------------------------------------------------- |
+| payment_id         | ObjectId | Ref: Payment, required                                                            |
+| charge_source_type | String   | Enum: `service_item` \| `vaccination` \| `lab_result` \| `prescription`, required |
+| charge_source_id   | ObjectId | Required — references the document of the type identified by `charge_source_type` |
+| client_id          | ObjectId | Ref: Client, required — denormalized for query speed                              |
+| amount             | Number   | Required — portion of the payment applied to this charge                          |
+| notes              | String   | Optional — e.g., "insurance EOB", "partial payment"                               |
+| allocated_by       | ObjectId | Ref: User                                                                         |
+| allocated_at       | Date     | Default: now                                                                      |
+| created_by         | ObjectId | Ref: User                                                                         |
+| updated_by         | ObjectId | Ref: User                                                                         |
+| createdAt          | Date     | Auto (timestamps)                                                                 |
+| updatedAt          | Date     | Auto (timestamps)                                                                 |
 
-> The sum of all `PaymentAllocation.amount` values for a given `service_item_id`
+> The sum of all `PaymentAllocation.amount` values for a given `charge_source_id`
 > represents the allocated balance against that charge. The `balance` for a charge
-> is `ServiceItem.total_amount − sum(allocations)`. Allocations against a voided
-> payment are excluded from balance computations. No DELETE endpoint — allocations
-> are corrected by creating a reversing allocation entry with a negative `amount`.
+> is `charge.total_amount − sum(allocations)`. Allocations against a voided payment
+> are excluded from balance computations. The `charge_source.client_id` must equal
+> `payment.client_id` — allocations cannot cross clients. No DELETE endpoint —
+> allocations are corrected by creating a reversing allocation entry with a negative
+> `amount`.
 
 ---
 
@@ -769,15 +831,15 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Persons — `/api/v1/persons`
 
-| Method | Path          | Auth              | Description               |
-| ------ | ------------- | ----------------- | ------------------------- |
-| POST   | /             | Private           | Create a person profile   |
-| GET    | /profile      | Private           | Get own person profile    |
-| PUT    | /profile      | Private           | Update own person profile |
-| GET    | /user/:userId | Private           | Get person by user ID     |
-| GET    | /             | Admin, Staff      | List all persons          |
-| GET    | /:id          | Admin, Staff      | Get person by ID          |
-| PUT    | /:id          | Admin             | Update a person profile   |
+| Method | Path          | Auth         | Description               |
+| ------ | ------------- | ------------ | ------------------------- |
+| POST   | /             | Private      | Create a person profile   |
+| GET    | /profile      | Private      | Get own person profile    |
+| PUT    | /profile      | Private      | Update own person profile |
+| GET    | /user/:userId | Private      | Get person by user ID     |
+| GET    | /             | Admin, Staff | List all persons          |
+| GET    | /:id          | Admin, Staff | Get person by ID          |
+| PUT    | /:id          | Admin        | Update a person profile   |
 
 ---
 
@@ -796,22 +858,22 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Clients — `/api/v1/clients`
 
-| Method | Path               | Auth                                                    | Description                                  |
-| ------ | ------------------ | ------------------------------------------------------- | -------------------------------------------- |
-| POST   | /                  | Admin, Office Staff                                 | Create a client record                       |
-| GET    | /                  | Admin, Veterinarian, Vet Tech, Office Staff         | List all clients                             |
-| GET    | /:id               | Admin, Veterinarian, Vet Tech, Office Staff         | Get client by ID                             |
-| PUT    | /:id               | Admin, Office Staff                                 | Update a client record                       |
-| PUT    | /:id/activate      | Admin                                               | Activate a client record                     |
-| PUT    | /:id/deactivate    | Admin                                               | Deactivate a client record                   |
-| POST   | /:id/invite-portal | Admin                                               | Send pet owner portal invite to client email |
+| Method | Path               | Auth                                        | Description                                  |
+| ------ | ------------------ | ------------------------------------------- | -------------------------------------------- |
+| POST   | /                  | Admin, Office Staff                         | Create a client record                       |
+| GET    | /                  | Admin, Veterinarian, Vet Tech, Office Staff | List all clients                             |
+| GET    | /:id               | Admin, Veterinarian, Vet Tech, Office Staff | Get client by ID                             |
+| PUT    | /:id               | Admin, Office Staff                         | Update a client record                       |
+| PUT    | /:id/activate      | Admin                                       | Activate a client record                     |
+| PUT    | /:id/deactivate    | Admin                                       | Deactivate a client record                   |
+| POST   | /:id/invite-portal | Admin                                       | Send pet owner portal invite to client email |
 
 ---
 
 ### Patients — `/api/v1/patients`
 
-| Method | Path              | Auth                                                    | Description                              |
-| ------ | ----------------- | ------------------------------------------------------- | ---------------------------------------- |
+| Method | Path              | Auth                                        | Description                              |
+| ------ | ----------------- | ------------------------------------------- | ---------------------------------------- |
 | POST   | /                 | Admin, Veterinarian, Vet Tech               | Create a patient record                  |
 | GET    | /                 | Admin, Veterinarian, Vet Tech, Office Staff | List all patients                        |
 | GET    | /:id              | Admin, Veterinarian, Vet Tech, Office Staff | Get patient by ID                        |
@@ -824,22 +886,22 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Appointments — `/api/v1/appointments`
 
-| Method | Path                | Auth                                                    | Description                  |
-| ------ | ------------------- | ------------------------------------------------------- | ---------------------------- |
+| Method | Path                | Auth                                        | Description                  |
+| ------ | ------------------- | ------------------------------------------- | ---------------------------- |
 | POST   | /                   | Admin, Veterinarian, Office Staff           | Create an appointment        |
 | GET    | /                   | Admin, Veterinarian, Vet Tech, Office Staff | List all appointments        |
 | GET    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Get appointment by ID        |
 | PUT    | /:id                | Admin, Veterinarian, Office Staff           | Update an appointment        |
 | PUT    | /:id/status         | Admin, Veterinarian, Office Staff           | Update appointment status    |
 | DELETE | /:id                | Admin                                       | Delete an appointment        |
-| GET    | /patient/:patientId | Private                                                 | List appointments by patient |
+| GET    | /patient/:patientId | Private                                     | List appointments by patient |
 
 ---
 
 ### Visits — `/api/v1/visits`
 
-| Method | Path                | Auth                                      | Description             |
-| ------ | ------------------- | ----------------------------------------- | ----------------------- |
+| Method | Path                | Auth                          | Description             |
+| ------ | ------------------- | ----------------------------- | ----------------------- |
 | POST   | /                   | Admin, Veterinarian, Vet Tech | Create a visit record   |
 | GET    | /                   | Admin, Veterinarian, Vet Tech | List all visits         |
 | GET    | /:id                | Admin, Veterinarian, Vet Tech | Get visit by ID         |
@@ -851,34 +913,38 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Vaccinations — `/api/v1/vaccinations`
 
-| Method | Path                | Auth                                      | Description                  |
-| ------ | ------------------- | ----------------------------------------- | ---------------------------- |
-| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a vaccination         |
-| GET    | /                   | Admin, Veterinarian, Vet Tech | List all vaccination records |
-| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get vaccination record by ID |
-| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a vaccination record  |
-| DELETE | /:id                | Admin                         | Delete a vaccination record  |
-| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List vaccinations by patient |
+| Method | Path                | Auth                                        | Description                                                                         |
+| ------ | ------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| POST   | /                   | Admin, Veterinarian, Vet Tech               | Record a vaccination                                                                |
+| GET    | /                   | Admin, Veterinarian, Vet Tech               | List all vaccination records                                                        |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech               | Get vaccination record by ID                                                        |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Update a vaccination record; Office Staff limited to billing fields only            |
+| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the vaccination to the charge ledger; requires `unit_price` to be set          |
+| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the vaccination from the charge ledger; blocked if payment allocations exist |
+| DELETE | /:id                | Admin                                       | Delete a vaccination record                                                         |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech               | List vaccinations by patient                                                        |
 
 ---
 
 ### Prescriptions — `/api/v1/prescriptions`
 
-| Method | Path                | Auth                            | Description                   |
-| ------ | ------------------- | ------------------------------- | ----------------------------- |
-| POST   | /                   | Admin, Veterinarian | Create a prescription         |
-| GET    | /                   | Admin, Veterinarian | List all prescriptions        |
-| GET    | /:id                | Admin, Veterinarian | Get prescription by ID        |
-| PUT    | /:id                | Admin, Veterinarian | Update a prescription         |
-| PUT    | /:id/status         | Admin, Veterinarian | Update prescription status    |
-| GET    | /patient/:patientId | Admin, Veterinarian | List prescriptions by patient |
+| Method | Path                | Auth                                        | Description                                                                          |
+| ------ | ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| POST   | /                   | Admin, Veterinarian                         | Create a prescription                                                                |
+| GET    | /                   | Admin, Veterinarian                         | List all prescriptions                                                               |
+| GET    | /:id                | Admin, Veterinarian                         | Get prescription by ID                                                               |
+| PUT    | /:id                | Admin, Veterinarian, Office Staff           | Update a prescription; Office Staff limited to billing fields only                   |
+| PUT    | /:id/status         | Admin, Veterinarian                         | Update prescription status                                                           |
+| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the prescription to the charge ledger; requires `unit_price` to be set          |
+| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the prescription from the charge ledger; blocked if payment allocations exist |
+| GET    | /patient/:patientId | Admin, Veterinarian                         | List prescriptions by patient                                                        |
 
 ---
 
 ### Diagnoses — `/api/v1/diagnoses`
 
-| Method | Path                | Auth                            | Description               |
-| ------ | ------------------- | ------------------------------- | ------------------------- |
+| Method | Path                | Auth                | Description               |
+| ------ | ------------------- | ------------------- | ------------------------- |
 | POST   | /                   | Admin, Veterinarian | Record a diagnosis        |
 | GET    | /                   | Admin, Veterinarian | List all diagnoses        |
 | GET    | /:id                | Admin, Veterinarian | Get diagnosis by ID       |
@@ -889,28 +955,35 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ### Lab Results — `/api/v1/lab-results`
 
-| Method | Path                | Auth                                      | Description                 |
-| ------ | ------------------- | ----------------------------------------- | --------------------------- |
-| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a lab result         |
-| GET    | /                   | Admin, Veterinarian, Vet Tech | List all lab results        |
-| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get lab result by ID        |
-| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a lab result         |
-| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List lab results by patient |
+| Method | Path                | Auth                                        | Description                                                                        |
+| ------ | ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| POST   | /                   | Admin, Veterinarian, Vet Tech               | Record a lab result                                                                |
+| GET    | /                   | Admin, Veterinarian, Vet Tech               | List all lab results                                                               |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech               | Get lab result by ID                                                               |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Update a lab result; Office Staff limited to billing fields only                   |
+| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the lab result to the charge ledger; requires `unit_price` to be set          |
+| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the lab result from the charge ledger; blocked if payment allocations exist |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech               | List lab results by patient                                                        |
 
 ---
 
 ### Service Items — `/api/v1/services`
 
-| Method | Path                | Auth                                      | Description                   |
-| ------ | ------------------- | ----------------------------------------- | ----------------------------- |
-| POST   | /                   | Admin, Veterinarian, Vet Tech | Record a service item         |
-| GET    | /                   | Admin, Veterinarian, Vet Tech | List all service items        |
-| GET    | /:id                | Admin, Veterinarian, Vet Tech | Get service item by ID        |
-| PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a service item         |
-| DELETE | /:id                | Admin                         | Delete a service item         |
-| GET    | /client/:clientId   | Admin, Veterinarian, Vet Tech | List service items by client  |
-| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List service items by patient |
-| GET    | /visit/:visitId     | Admin, Veterinarian, Vet Tech | List service items by visit   |
+Service items are created in an unposted state (`is_posted=false`) and must be
+explicitly posted to appear on the client ledger and statements.
+
+| Method | Path                | Auth                                        | Description                                                                          |
+| ------ | ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| POST   | /                   | Admin, Veterinarian, Vet Tech, Office Staff | Record a service item (created unposted)                                             |
+| GET    | /                   | Admin, Veterinarian, Vet Tech, Office Staff | List all service items                                                               |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Get service item by ID                                                               |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Update a service item                                                                |
+| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the service item to the charge ledger                                           |
+| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the service item from the charge ledger; blocked if payment allocations exist |
+| DELETE | /:id                | Admin                                       | Delete a service item                                                                |
+| GET    | /client/:clientId   | Admin, Veterinarian, Vet Tech, Office Staff | List service items by client                                                         |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech, Office Staff | List service items by patient                                                        |
+| GET    | /visit/:visitId     | Admin, Veterinarian, Vet Tech, Office Staff | List service items by visit                                                          |
 
 ---
 
@@ -919,28 +992,34 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 Invoices are generated on-the-fly from the charge and payment ledger. No invoice
 documents are stored — every request reflects the current ledger state.
 
-| Method | Path                    | Auth                                          | Description                                                    |
-| ------ | ----------------------- | --------------------------------------------- | -------------------------------------------------------------- |
-| GET    | /client/:clientId       | Admin, Veterinarian, Office Staff | Generate current statement for a client (all charges/payments) |
-| GET    | /client/:clientId/pdf   | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement for a client               |
-| GET    | /patient/:patientId     | Admin, Veterinarian, Office Staff | Generate statement scoped to a single patient                  |
-| GET    | /patient/:patientId/pdf | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement scoped to a patient        |
+**Optional query parameters (all endpoints):** `visit_id` — scope statement to
+charges linked to a specific visit; `date_from` / `date_to` — ISO date range
+applied to charge `createdAt`.
 
-> Responses include all `recorded` charges and payments, computed subtotals, tax
-> totals, and current balance. No data is written to the database by these endpoints.
+| Method | Path                    | Auth                              | Description                                                               |
+| ------ | ----------------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| GET    | /client/:clientId       | Admin, Veterinarian, Office Staff | Generate current statement for a client (all posted charges and payments) |
+| GET    | /client/:clientId/pdf   | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement for a client                          |
+| GET    | /patient/:patientId     | Admin, Veterinarian, Office Staff | Generate statement scoped to a single patient                             |
+| GET    | /patient/:patientId/pdf | Admin, Veterinarian, Office Staff | Generate and stream a PDF statement scoped to a patient                   |
+
+> Responses include all posted charges (`is_posted=true`, `status` ≠ `"in error"`)
+> across service items, vaccinations, lab results, and prescriptions, plus all
+> recorded payments; computed subtotals, tax totals, and current balance. No data
+> is written to the database by these endpoints.
 
 ---
 
 ### Payments — `/api/v1/payments`
 
-| Method | Path              | Auth                            | Description                   |
-| ------ | ----------------- | ------------------------------- | ----------------------------- |
-| POST   | /                 | Admin, Office Staff | Record a payment              |
-| GET    | /                 | Admin, Office Staff | List all payments             |
-| GET    | /:id              | Admin, Office Staff | Get payment by ID             |
-| PUT    | /:id              | Admin               | Update a payment (notes only) |
-| PUT    | /:id/void         | Admin               | Void a payment                |
-| GET    | /client/:clientId | Admin, Office Staff | List payments by client       |
+| Method | Path              | Auth                          | Description                   |
+| ------ | ----------------- | ----------------------------- | ----------------------------- |
+| POST   | /                 | Admin, Vet Tech, Office Staff | Record a payment              |
+| GET    | /                 | Admin, Office Staff           | List all payments             |
+| GET    | /:id              | Admin, Office Staff           | Get payment by ID             |
+| PUT    | /:id              | Admin                         | Update a payment (notes only) |
+| PUT    | /:id/void         | Admin                         | Void a payment                |
+| GET    | /client/:clientId | Admin, Vet Tech, Office Staff | List payments by client       |
 
 > No DELETE endpoint. Voiding a payment (`status → voided`) excludes it from all
 > balance computations. The live balance is always derived at query time.
@@ -949,19 +1028,41 @@ documents are stored — every request reflects the current ledger state.
 
 ### Payment Allocations — `/api/v1/allocations`
 
-| Method | Path                         | Auth                            | Description                                            |
-| ------ | ---------------------------- | ------------------------------- | ------------------------------------------------------ |
-| POST   | /                            | Admin, Office Staff | Create an allocation (link a payment to a charge)      |
-| GET    | /payment/:paymentId          | Admin, Office Staff | List allocations for a payment                         |
-| GET    | /service-item/:serviceItemId | Admin, Office Staff | List allocations against a charge                      |
-| GET    | /client/:clientId            | Admin, Office Staff | List all allocations for a client                      |
-| GET    | /:id                         | Admin, Office Staff | Get allocation by ID                                   |
-| DELETE | /:id                         | Admin               | Delete an allocation (data-correction only — see note) |
+| Method | Path                                      | Auth                          | Description                                            |
+| ------ | ----------------------------------------- | ----------------------------- | ------------------------------------------------------ |
+| POST   | /                                         | Admin, Vet Tech, Office Staff | Create an allocation (link a payment to a charge)      |
+| GET    | /payment/:paymentId                       | Admin, Vet Tech, Office Staff | List allocations for a payment                         |
+| GET    | /charge/:chargeSourceType/:chargeSourceId | Admin, Vet Tech, Office Staff | List allocations against a specific charge             |
+| GET    | /client/:clientId                         | Admin, Vet Tech, Office Staff | List all allocations for a client                      |
+| GET    | /:id                                      | Admin, Vet Tech, Office Staff | Get allocation by ID                                   |
+| DELETE | /:id                                      | Admin                         | Delete an allocation (data-correction only — see note) |
 
-> Allocations cannot cross clients — `payment.client_id` must equal
-> `service_item.client_id`. Deletion is available for data-correction by Admin
-> and Admin only; the preferred correction mechanism is a reversing entry
-> with a negative `amount`.
+> Allocations cannot cross clients — `charge_source.client_id` must equal
+> `payment.client_id`. The `:chargeSourceType` path parameter accepts:
+> `service_item`, `vaccination`, `lab_result`, or `prescription`. Deletion is
+> available for data-correction by Admin only; the preferred correction mechanism
+> is a reversing entry with a negative `amount`.
+
+---
+
+### Charges — `/api/v1/charges`
+
+A read-only aggregation endpoint that queries across all charge source types.
+
+| Method | Path      | Auth                                        | Description                                   |
+| ------ | --------- | ------------------------------------------- | --------------------------------------------- |
+| GET    | /unposted | Admin, Veterinarian, Vet Tech, Office Staff | List unposted charges across all source types |
+
+**Query parameters for `GET /unposted`:** `patient_id`, `visit_id`, `date` (ISO
+date — matches charge `createdAt` date), `location_id`.
+
+Each result item includes: `charge_source_type` (`service_item`, `vaccination`,
+`lab_result`, or `prescription`), `charge_source_id`, display name (service or
+item name), `quantity`, `unit_price`, `total_amount`, `patient_id`, `visit_id`,
+`location_id`, `created_by`, and `createdAt`.
+
+> Only records with `is_posted=false` and `status` ≠ `"in error"` are returned.
+> This endpoint does not write to the database.
 
 ---
 
@@ -975,56 +1076,58 @@ coding system), `q` (keyword search across `code` and `description`),
 `is_active` (default `true`), `as_of` (ISO date — return only codes effective on that
 date; default: today; pass `all` to skip the date filter).
 
-| Method | Path            | Auth                                                    | Description                        |
-| ------ | --------------- | ------------------------------------------------------- | ---------------------------------- |
-| POST   | /               | Admin                                           | Create a code catalog entry        |
-| GET    | /               | Admin, Veterinarian, Vet Tech, Office Staff     | List / search code catalog entries |
-| GET    | /:id            | Admin, Veterinarian, Vet Tech, Office Staff     | Get a code catalog entry by ID     |
-| PUT    | /:id            | Admin                                           | Update a code catalog entry        |
-| PUT    | /:id/activate   | Admin                                                   | Activate a code catalog entry      |
-| PUT    | /:id/deactivate | Admin                                                   | Deactivate a code catalog entry    |
-| DELETE | /:id            | Admin                                                   | Delete a code catalog entry        |
+| Method | Path            | Auth                                        | Description                        |
+| ------ | --------------- | ------------------------------------------- | ---------------------------------- |
+| POST   | /               | Admin                                       | Create a code catalog entry        |
+| GET    | /               | Admin, Veterinarian, Vet Tech, Office Staff | List / search code catalog entries |
+| GET    | /:id            | Admin, Veterinarian, Vet Tech, Office Staff | Get a code catalog entry by ID     |
+| PUT    | /:id            | Admin                                       | Update a code catalog entry        |
+| PUT    | /:id/activate   | Admin                                       | Activate a code catalog entry      |
+| PUT    | /:id/deactivate | Admin                                       | Deactivate a code catalog entry    |
+| DELETE | /:id            | Admin                                       | Delete a code catalog entry        |
 
 ---
 
 ### Documents — `/api/v1/documents`
 
-| Method | Path                | Auth                                                    | Description               |
-| ------ | ------------------- | ------------------------------------------------------- | ------------------------- |
+| Method | Path                | Auth                                        | Description               |
+| ------ | ------------------- | ------------------------------------------- | ------------------------- |
 | POST   | /                   | Admin, Veterinarian, Vet Tech, Office Staff | Upload a document         |
 | GET    | /                   | Admin, Veterinarian, Vet Tech               | List all documents        |
 | GET    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Get document by ID        |
 | PUT    | /:id                | Admin, Veterinarian, Vet Tech               | Update document metadata  |
 | DELETE | /:id                | Admin                                       | Delete a document         |
-| GET    | /patient/:patientId | Private                                                 | List documents by patient |
-| GET    | /client/:clientId   | Private                                                 | List documents by client  |
+| GET    | /patient/:patientId | Private                                     | List documents by patient |
+| GET    | /client/:clientId   | Private                                     | List documents by client  |
 
 ---
 
 ### Reporting — `/api/v1/reports`
 
-| Method | Path               | Auth                                      | Description                                                                  |
-| ------ | ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| Method | Path               | Auth                          | Description                                                                  |
+| ------ | ------------------ | ----------------------------- | ---------------------------------------------------------------------------- |
 | GET    | /appointments      | Admin, Veterinarian           | Appointment counts by status, type, provider, and location over a date range |
 | GET    | /vaccinations-due  | Admin, Veterinarian, Vet Tech | Patients with vaccinations due or overdue                                    |
 | GET    | /patient-activity  | Admin, Veterinarian           | Patient visit frequency and last visit date                                  |
 | GET    | /services-rendered | Admin                         | Service items rendered by type over a date range                             |
 | GET    | /revenue-summary   | Admin                         | Total charges, payments received, and outstanding balances over a date range |
 | GET    | /top-diagnoses     | Admin, Veterinarian           | Most frequent diagnoses over a date range                                    |
-| GET    | /audit-log         | Admin                                     | Full audit log across all resources                                          |
+| GET    | /audit-log         | Admin                         | Full audit log across all resources                                          |
 
 ---
 
 ### Pet Owner Portal — `/api/v1/portal`
 
-| Method | Path                        | Auth      | Description                                        |
-| ------ | --------------------------- | --------- | -------------------------------------------------- |
-| GET    | /patients                   | Pet Owner | List own pets                                      |
-| GET    | /patients/:id               | Pet Owner | Get own pet profile and health summary             |
-| GET    | /patients/:id/appointments  | Pet Owner | List upcoming and past appointments for a pet      |
-| GET    | /patients/:id/vaccinations  | Pet Owner | List vaccination records and due dates for a pet   |
-| GET    | /patients/:id/visits        | Pet Owner | List visit summaries for a pet (no raw SOAP notes) |
-| GET    | /patients/:id/prescriptions | Pet Owner | List active prescriptions for a pet                |
+| Method | Path                        | Auth      | Description                                                     |
+| ------ | --------------------------- | --------- | --------------------------------------------------------------- |
+| GET    | /patients                   | Pet Owner | List own pets                                                   |
+| GET    | /patients/:id               | Pet Owner | Get own pet profile and health summary                          |
+| GET    | /patients/:id/appointments  | Pet Owner | List upcoming and past appointments for a pet                   |
+| GET    | /patients/:id/vaccinations  | Pet Owner | List vaccination records and due dates for a pet                |
+| GET    | /patients/:id/visits        | Pet Owner | List visit summaries for a pet (no raw SOAP notes)              |
+| GET    | /patients/:id/prescriptions | Pet Owner | List active prescriptions for a pet                             |
+| GET    | /billing                    | Pet Owner | Outstanding balance and posted charges with per-charge balances |
+| GET    | /payments                   | Pet Owner | Payment history with nested allocation detail                   |
 
 > Portal routes enforce that the authenticated pet owner's `User._id` matches the
 > `Client.portal_user_id` of the patient's client. Requests for other clients' pets
@@ -1117,15 +1220,19 @@ to pages and actions is gated by the authenticated user's role.
 
 - List view filterable by patient, date range, vaccine name, and due status
 - Create / edit form with fields for vaccine name, manufacturer, lot number, dates,
-  and administered-by
+  and administered-by; includes billing fields (unit price, quantity, taxable flag, tax rate)
+- Post / unpost action available per record (Admin, Veterinarian, Vet Tech, Office Staff); posting requires unit price to be set; unpost is blocked when payment allocations exist
+- Setting status to `in error` automatically unposts the record and removes it from the ledger
 - Overdue indicator for vaccinations where `due_date` is in the past and no newer
   record exists for the same vaccine type
 
 #### Prescriptions
 
 - List view filterable by patient, status, and prescribing provider
-- Create / edit form (Veterinarian, Admin only)
-- Status workflow: active → completed / discontinued; `in error` available at any stage to flag an erroneously recorded prescription
+- Create / edit form (Veterinarian, Admin only); includes billing fields (unit price, billing quantity, taxable flag, tax rate)
+- Post / unpost action available per record (Admin, Veterinarian, Vet Tech, Office Staff); posting requires unit price to be set; unpost is blocked when payment allocations exist
+- Office Staff may update billing fields only (unit price, billing quantity, taxable flag, tax rate)
+- Status workflow: active → completed / discontinued; `in error` available at any stage; setting `in error` automatically unposts the record
 - Display active prescriptions prominently on the patient detail view
 
 #### Diagnoses
@@ -1138,29 +1245,34 @@ to pages and actions is gated by the authenticated user's role.
 
 - List view filterable by patient, test name, status, and date range
 - Create / edit form with test name, result value, units, reference range, status,
-  and dates
-- Status workflow: pending → final → corrected; `in error` available at any stage to flag an erroneously recorded result
+  and dates; includes billing fields (unit price, quantity, taxable flag, tax rate)
+- Post / unpost action available per record (Admin, Veterinarian, Vet Tech, Office Staff); posting requires unit price to be set; unpost is blocked when payment allocations exist
+- Office Staff may update billing fields only (unit price, quantity, taxable flag, tax rate)
+- Status workflow: pending → final → corrected; `in error` available at any stage; setting `in error` automatically unposts the record
 
 #### Service Items
 
 - Accessible from within the visit record form and the patient detail view
 - Create / edit form with service name, quantity, unit price, taxable flag, and tax rate
 - Optional Code Catalog lookup to pre-populate service name, unit price, and tax rate
-- List view shows charges by client/patient with computed totals per charge
-- Status workflow: `in error` available at any stage to flag an erroneously recorded charge
+- New service items are created unposted — a "Post to ledger" action must be taken explicitly
+- List view shows charges by client/patient with computed totals per charge, posting status, and posted-by info
+- Post / unpost action available per charge (Admin, Veterinarian, Vet Tech, Office Staff); unpost is blocked when payment allocations exist
+- Status workflow: `in error` available at any stage to flag an erroneously recorded charge; setting `in error` automatically unposts the charge
 
 #### Invoices (Statements)
 
 - No stored invoice records — statements are generated on-demand from the live ledger
-- "Generate Statement" action available from the client record and patient record
-- Statement view shows all recorded charges, all recorded payments, computed subtotal, tax total, total charges, total payments, and current balance
+- "Generate Statement" action available from the client record, patient record, and individual visit record
+- Statement view shows all posted charges (`is_posted=true`) across service items, vaccinations, lab results, and prescriptions; all recorded payments; computed subtotal, tax total, total charges, total payments, and current balance
+- Statements can be filtered by date range or scoped to a specific visit
 - PDF export streams the statement directly; no file is saved to the server
-- Scoping: full client statement (all patients) or single-patient statement
+- Scoping: full client statement (all patients), single-patient statement, or single-visit statement
 
 #### Payments
 
 - Payments are recorded at the client level, not tied to a specific invoice
-- Record payment form: client, amount, payment method, date, optional check number or card last four, and notes
+- Record payment form: client, amount, payment method, date, optional check number or card last four, and notes (Admin, Vet Tech, Office Staff)
 - Multiple payments per client are supported; current balance is derived at query time
 - Void payment action (Admin only) with confirmation
 - Payment history tab on client record showing all payments with current balance
@@ -1253,6 +1365,22 @@ linked client.
 - Each row shows medication name, dosage, frequency, route, start date, and prescribing
   veterinarian
 - No ability to request refills (out of scope for initial release)
+
+#### Billing Summary
+
+- Displays the current outstanding balance (sum of posted charges minus allocated
+  payments for this client)
+- List of all posted charges with `is_posted=true`, showing: charge source type
+  (service, vaccine, lab result, or prescription), item name, date, total amount,
+  total allocated payments, and remaining balance per charge
+- Read-only; no payment entry, allocation, or charge modification from the portal
+
+#### Payment History
+
+- Lists all recorded payments for the client in reverse chronological order
+- Each payment row shows amount, payment method, date, and current status
+- Each payment is expandable to show the full allocation detail: which charges the
+  payment was applied to and the amount allocated per charge
 
 ### General Portal UX Requirements
 
