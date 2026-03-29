@@ -122,10 +122,22 @@ const getLabResultsByPatient = asyncHandler(async (req, res) => {
   res.json(labResults);
 });
 
+// ─── LIST LAB RESULTS BY VISIT ────────────────────────────────────────────────
+// @desc    Get all lab results for a specific visit
+// @route   GET /api/v1/lab-results/visit/:visitId
+// @access  Admin, Super User, Veterinarian, Vet Tech
+const getLabResultsByVisit = asyncHandler(async (req, res) => {
+  const labResults = await LabResult.find({
+    visit_id: req.params.visitId,
+  }).sort({ createdAt: -1 });
+  res.json(labResults);
+});
+
 export {
   createLabResult,
   getLabResults,
   getLabResultById,
   updateLabResult,
   getLabResultsByPatient,
+  getLabResultsByVisit,
 };

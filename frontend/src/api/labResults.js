@@ -6,3 +6,4 @@ export const create = (data) => api.post("/lab-results", data);
 export const update = (id, data) => api.put(`/lab-results/${id}`, data);
 export const getByPatient = (patientId) =>
   api.get(`/lab-results/patient/${patientId}`);
+export const getByVisit = (visitId) => api.get(`/lab-results/visit/${visitId}`);

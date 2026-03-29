@@ -244,6 +244,17 @@ const getDueDashboard = asyncHandler(async (req, res) => {
   });
 });
 
+// ─── LIST VACCINATIONS BY VISIT ───────────────────────────────────────────────
+// @desc    Get all vaccinations for a specific visit
+// @route   GET /api/v1/vaccinations/visit/:visitId
+// @access  Admin, Super User, Veterinarian, Vet Tech
+const getVaccinationsByVisit = asyncHandler(async (req, res) => {
+  const vaccinations = await Vaccination.find({
+    visit_id: req.params.visitId,
+  }).sort({ createdAt: -1 });
+  res.json(vaccinations);
+});
+
 export {
   createVaccination,
   getVaccinations,
@@ -251,5 +262,6 @@ export {
   updateVaccination,
   deleteVaccination,
   getVaccinationsByPatient,
+  getVaccinationsByVisit,
   getDueDashboard,
 };

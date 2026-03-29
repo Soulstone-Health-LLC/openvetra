@@ -5,6 +5,7 @@ import {
   getDiagnosisById,
   updateDiagnosis,
   getDiagnosesByPatient,
+  getDiagnosesByVisit,
 } from "../controllers/diagnosisControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -19,6 +20,13 @@ router.get(
   protect,
   requireRole(...diagnosingStaff),
   getDiagnosesByPatient,
+);
+
+router.get(
+  "/visit/:visitId",
+  protect,
+  requireRole(...diagnosingStaff),
+  getDiagnosesByVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────

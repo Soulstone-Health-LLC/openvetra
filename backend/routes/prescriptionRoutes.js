@@ -6,6 +6,7 @@ import {
   updatePrescription,
   updatePrescriptionStatus,
   getPrescriptionsByPatient,
+  getPrescriptionsByVisit,
 } from "../controllers/prescriptionControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -20,6 +21,13 @@ router.get(
   protect,
   requireRole(...prescribingStaff),
   getPrescriptionsByPatient,
+);
+
+router.get(
+  "/visit/:visitId",
+  protect,
+  requireRole(...prescribingStaff),
+  getPrescriptionsByVisit,
 );
 
 router.put(

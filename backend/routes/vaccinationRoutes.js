@@ -6,6 +6,7 @@ import {
   updateVaccination,
   deleteVaccination,
   getVaccinationsByPatient,
+  getVaccinationsByVisit,
   getDueDashboard,
 } from "../controllers/vaccinationControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
@@ -28,6 +29,13 @@ router.get(
   protect,
   requireRole(...clinicalStaff),
   getVaccinationsByPatient,
+);
+
+router.get(
+  "/visit/:visitId",
+  protect,
+  requireRole(...clinicalStaff),
+  getVaccinationsByVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────

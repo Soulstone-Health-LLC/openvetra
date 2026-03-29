@@ -1,8 +1,979 @@
-const VisitFormPage = () => (
-  <div>
-    <h1 className="h3 mb-4">Visit</h1>
-    {/* TODO: implement – SOAP notes, service items, diagnoses, prescriptions, complete action */}
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+
+import * as visitsApi from "../../../api/visits.js";
+import * as appointmentsApi from "../../../api/appointments.js";
+import * as patientsApi from "../../../api/patients.js";
+import * as clientsApi from "../../../api/clients.js";
+import * as locationsApi from "../../../api/locations.js";
+import * as diagnosesApi from "../../../api/diagnoses.js";
+import * as prescriptionsApi from "../../../api/prescriptions.js";
+import * as vaccinationsApi from "../../../api/vaccinations.js";
+import * as labResultsApi from "../../../api/labResults.js";
+import * as servicesApi from "../../../api/services.js";
+
+import PatientCard from "../../../components/common/PatientCard.jsx";
+import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
+import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
+import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
+import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
+import LabResultModal from "../../../components/visits/LabResultModal.jsx";
+import ServiceModal from "../../../components/visits/ServiceModal.jsx";
+import SoapEditor from "../../../components/visits/SoapEditor.jsx";
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+const fmt = (iso) => {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
+
+// Quill's empty state is "<p><br></p>" — treat that as no content
+const quillVal = (v) => (!v || v === "<p><br></p>" ? undefined : v);
+
+const AUTO_SAVE_KEY = "visitFormAutoSave";
+
+const EMPTY_FORM = {
+  chief_complaint: "",
+  weight_kg: "",
+  temperature_c: "",
+  heart_rate_bpm: "",
+  respiratory_rate: "",
+  subjective: "",
+  objective: "",
+  assessment: "",
+  plan: "",
+  additional_notes: "",
+};
+
+const visitToForm = (visit) => ({
+  chief_complaint: visit.chief_complaint ?? "",
+  weight_kg: visit.weight_kg ?? "",
+  temperature_c: visit.temperature_c ?? "",
+  heart_rate_bpm: visit.heart_rate_bpm ?? "",
+  respiratory_rate: visit.respiratory_rate ?? "",
+  subjective: visit.subjective ?? "",
+  objective: visit.objective ?? "",
+  assessment: visit.assessment ?? "",
+  plan: visit.plan ?? "",
+  additional_notes: visit.additional_notes ?? "",
+});
+
+// ─── clinical item section card ───────────────────────────────────────────────
+
+const SectionCard = ({ title, icon, items, readOnly, onAdd, children }) => (
+  <div className="card mb-3">
+    <div className="card-header d-flex align-items-center justify-content-between py-2">
+      <span className="fw-semibold">
+        <i className={`bi ${icon} me-2`} aria-hidden="true" />
+        {title}
+        <span className="badge bg-secondary ms-2">{items.length}</span>
+      </span>
+      {!readOnly && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus me-1" aria-hidden="true" />
+          Add
+        </button>
+      )}
+    </div>
+    <div className="card-body py-2 px-3">{children}</div>
   </div>
 );
+
+const EmptyNote = ({ label }) => (
+  <p className="text-secondary small fst-italic mb-0">
+    No {label} recorded for this visit.
+  </p>
+);
+
+// ─── main component ────────────────────────────────────────────────────────────
+
+const VisitFormPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  // ── loading / error
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState(null);
+
+  // ── core data
+  const [visit, setVisit] = useState(null);
+  const [appointment, setAppointment] = useState(null);
+  const [patient, setPatient] = useState(null);
+  const [client, setClient] = useState(null);
+  const [locationName, setLocationName] = useState(null);
+
+  // ── clinical items
+  const [diagnoses, setDiagnoses] = useState([]);
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [vaccinations, setVaccinations] = useState([]);
+  const [labResults, setLabResults] = useState([]);
+  const [services, setServices] = useState([]);
+
+  // ── form
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [savingClose, setSavingClose] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
+
+  // ── auto-save
+  const [autoSave, setAutoSave] = useState(
+    () => localStorage.getItem(AUTO_SAVE_KEY) === "true",
+  );
+  const [autoSaveStatus, setAutoSaveStatus] = useState(null); // "saving" | "saved" | null
+  const [autoSaveCountdown, setAutoSaveCountdown] = useState(null); // seconds until next save
+  const isDirtyRef = useRef(false);
+  const lastDirtyAtRef = useRef(null); // timestamp of last edit (drives countdown display)
+  const autoSaveTimeoutRef = useRef(null);
+  const tickerRef = useRef(null); // 1-second tick for countdown display
+
+  // ── modals: { type: "diagnosis"|"rx"|"vacc"|"lab"|"service"|null, item: doc|null }
+  const [modal, setModal] = useState({ type: null, item: null });
+
+  const readOnly = visit?.status === "completed";
+
+  // ── load ────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const visitRes = await visitsApi.getById(id);
+        const v = visitRes.data;
+        if (cancelled) return;
+        setVisit(v);
+        setFormData(visitToForm(v));
+
+        const [patientRes, dxRes, rxRes, vaccRes, labRes, svcRes] =
+          await Promise.all([
+            patientsApi.getById(v.patient_id),
+            diagnosesApi.getByVisit(id),
+            prescriptionsApi.getByVisit(id),
+            vaccinationsApi.getByVisit(id),
+            labResultsApi.getByVisit(id),
+            servicesApi.getByVisit(id),
+          ]);
+
+        if (cancelled) return;
+        const p = patientRes.data;
+        setPatient(p);
+        setDiagnoses(dxRes.data ?? []);
+        setPrescriptions(rxRes.data ?? []);
+        setVaccinations(vaccRes.data ?? []);
+        setLabResults(labRes.data ?? []);
+        setServices(svcRes.data ?? []);
+
+        const [clientRes, locationRes, apptRes] = await Promise.all([
+          p.primary_client_id
+            ? clientsApi.getById(p.primary_client_id)
+            : Promise.resolve(null),
+          v.location_id
+            ? locationsApi.getById(v.location_id)
+            : Promise.resolve(null),
+          v.appointment_id
+            ? appointmentsApi.getById(v.appointment_id)
+            : Promise.resolve(null),
+        ]);
+        if (cancelled) return;
+        if (clientRes) setClient(clientRes.data);
+        if (locationRes) setLocationName(locationRes.data?.name ?? null);
+        if (apptRes) setAppointment(apptRes.data);
+      } catch {
+        if (!cancelled) setPageError("Failed to load visit. Please refresh.");
+      } finally {
+        if (!cancelled) setPageLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  // ── save helper ─────────────────────────────────────────────────────────────
+  const doSave = useCallback(
+    async (data) => {
+      const payload = {
+        chief_complaint: data.chief_complaint || undefined,
+        weight_kg: data.weight_kg !== "" ? Number(data.weight_kg) : undefined,
+        temperature_c:
+          data.temperature_c !== "" ? Number(data.temperature_c) : undefined,
+        heart_rate_bpm:
+          data.heart_rate_bpm !== "" ? Number(data.heart_rate_bpm) : undefined,
+        respiratory_rate:
+          data.respiratory_rate !== ""
+            ? Number(data.respiratory_rate)
+            : undefined,
+        subjective: quillVal(data.subjective),
+        objective: quillVal(data.objective),
+        assessment: quillVal(data.assessment),
+        plan: quillVal(data.plan),
+        additional_notes: quillVal(data.additional_notes),
+      };
+      const res = await visitsApi.update(id, payload);
+      setVisit(res.data);
+      return res.data;
+    },
+    [id],
+  );
+
+  // Keep a ref to latest formData so the auto-save interval avoids stale closures
+  const formDataRef = useRef(formData);
+  useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
+
+  // ── cancel / schedule auto-save ──────────────────────────────────────────────
+  const cancelAutoSave = useCallback(() => {
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+      autoSaveTimeoutRef.current = null;
+    }
+    lastDirtyAtRef.current = null;
+    setAutoSaveCountdown(null);
+  }, []);
+
+  const scheduleAutoSave = useCallback(() => {
+    if (autoSaveTimeoutRef.current) return; // already scheduled for this dirty cycle
+    autoSaveTimeoutRef.current = setTimeout(async () => {
+      autoSaveTimeoutRef.current = null;
+      if (!isDirtyRef.current) return;
+      isDirtyRef.current = false;
+      lastDirtyAtRef.current = null;
+      setAutoSaveCountdown(null);
+      setAutoSaveStatus("saving");
+      try {
+        await doSave(formDataRef.current);
+        setAutoSaveStatus("saved");
+        setTimeout(() => setAutoSaveStatus(null), 3000);
+      } catch {
+        setAutoSaveStatus(null);
+        toast.error("Auto-save failed.");
+      }
+    }, 15000);
+  }, [doSave]);
+
+  // Cancel pending save when auto-save is disabled, visit goes read-only, or component unmounts
+  useEffect(() => {
+    if (!autoSave || readOnly) cancelAutoSave();
+    return () => {
+      if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
+    };
+  }, [autoSave, readOnly, cancelAutoSave]);
+
+  // ── 1-second ticker: drives the countdown display ────────────────────────────
+  useEffect(() => {
+    if (tickerRef.current) clearInterval(tickerRef.current);
+    if (!autoSave || readOnly) {
+      setAutoSaveCountdown(null);
+      return;
+    }
+
+    tickerRef.current = setInterval(() => {
+      if (!isDirtyRef.current || lastDirtyAtRef.current === null) {
+        setAutoSaveCountdown(null);
+        return;
+      }
+      const elapsed = (Date.now() - lastDirtyAtRef.current) / 1000;
+      const remaining = Math.ceil(15 - elapsed);
+      setAutoSaveCountdown(remaining > 0 ? remaining : null);
+    }, 1000);
+
+    return () => clearInterval(tickerRef.current);
+  }, [autoSave, readOnly]);
+
+  const handleToggleAutoSave = (e) => {
+    const val = e.target.checked;
+    setAutoSave(val);
+    localStorage.setItem(AUTO_SAVE_KEY, String(val));
+  };
+
+  // ── form change ─────────────────────────────────────────────────────────────
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    isDirtyRef.current = true;
+    if (lastDirtyAtRef.current === null) {
+      lastDirtyAtRef.current = Date.now();
+      if (autoSave && !readOnly) scheduleAutoSave();
+    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleRichChange = (name) => (value) => {
+    isDirtyRef.current = true;
+    if (lastDirtyAtRef.current === null) {
+      lastDirtyAtRef.current = Date.now();
+      if (autoSave && !readOnly) scheduleAutoSave();
+    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  // ── save handlers ───────────────────────────────────────────────────────────
+  const handleSave = async () => {
+    cancelAutoSave();
+    setSaving(true);
+    try {
+      await doSave(formData);
+      isDirtyRef.current = false;
+      toast.success("Visit saved.");
+    } catch {
+      toast.error("Failed to save visit.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveAndClose = async () => {
+    cancelAutoSave();
+    setSavingClose(true);
+    try {
+      await doSave(formData);
+      isDirtyRef.current = false;
+      navigate("/admin/visits");
+    } catch {
+      toast.error("Failed to save visit.");
+      setSavingClose(false);
+    }
+  };
+
+  // ── complete ────────────────────────────────────────────────────────────────
+  const handleComplete = async () => {
+    setShowCompleteConfirm(false);
+    setCompleting(true);
+    try {
+      await doSave(formData);
+      const res = await visitsApi.complete(id);
+      setVisit(res.data);
+      toast.success("Visit marked as completed.");
+    } catch {
+      toast.error("Failed to complete visit.");
+    } finally {
+      setCompleting(false);
+    }
+  };
+
+  // ── modal helpers ───────────────────────────────────────────────────────────
+  const openModal = (type, item = null) => setModal({ type, item });
+  const closeModal = () => setModal({ type: null, item: null });
+
+  const handleSaved = (setter) => (doc) => {
+    setter((prev) => {
+      const idx = prev.findIndex((x) => x._id === doc._id);
+      return idx === -1
+        ? [doc, ...prev]
+        : prev.map((x) => (x._id === doc._id ? doc : x));
+    });
+    closeModal();
+  };
+
+  // ── page states ─────────────────────────────────────────────────────────────
+  if (pageLoading) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border" role="status">
+          <span className="visually-hidden">Loading…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageError || !visit) {
+    return (
+      <div className="alert alert-danger m-4">
+        {pageError ?? "Visit not found."}
+      </div>
+    );
+  }
+
+  const primaryClient = client
+    ? { _id: client._id, name: `${client.first_name} ${client.last_name}` }
+    : null;
+
+  return (
+    <div className={!readOnly ? "pb-5 mb-3" : ""}>
+      {/* ── PatientCard ─────────────────────────────────────────────── */}
+      {patient && (
+        <PatientCard
+          patient={patient}
+          primaryClient={primaryClient}
+          locationName={locationName}
+        />
+      )}
+
+      {/* ── Page header ──────────────────────────────────────────── */}
+      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          <nav aria-label="breadcrumb">
+            <ol className="breadcrumb mb-0">
+              <li className="breadcrumb-item">
+                <Link to="/admin/visits">Visits</Link>
+              </li>
+              <li className="breadcrumb-item active" aria-current="page">
+                {fmt(visit.visit_date)}
+                {patient ? ` — ${patient.name}` : ""}
+              </li>
+            </ol>
+          </nav>
+          {readOnly ? (
+            <span className="badge text-bg-success">Completed</span>
+          ) : (
+            <span className="badge text-bg-warning text-dark">In Progress</span>
+          )}
+        </div>
+        {!readOnly && (
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            onClick={() => setShowCompleteConfirm(true)}
+            disabled={completing}
+          >
+            {completing ? (
+              <>
+                <span
+                  className="spinner-border spinner-border-sm me-1"
+                  role="status"
+                  aria-hidden="true"
+                />
+                Completing…
+              </>
+            ) : (
+              <>
+                <i className="bi bi-check2-circle me-1" aria-hidden="true" />
+                Complete Visit
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* ── Vitals row ───────────────────────────────────────────── */}
+      <div className="card mb-4">
+        <div className="card-header fw-semibold py-2">
+          <i className="bi bi-heart-pulse me-2" aria-hidden="true" />
+          Vitals
+        </div>
+        <div className="card-body">
+          <div className="row g-3">
+            <div className="col-12 col-md-4">
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <label className="form-label fw-semibold small mb-0">
+                  Chief Complaint
+                </label>
+                {!readOnly && appointment?.reason && (
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 text-decoration-none small"
+                    title={`Copy from appointment: "${appointment.reason}"`}
+                    onClick={() => {
+                      isDirtyRef.current = true;
+                      if (lastDirtyAtRef.current === null) {
+                        lastDirtyAtRef.current = Date.now();
+                        if (autoSave && !readOnly) scheduleAutoSave();
+                      }
+                      setFormData((prev) => ({
+                        ...prev,
+                        chief_complaint: appointment.reason,
+                      }));
+                    }}
+                  >
+                    <i className="bi bi-clipboard me-1" aria-hidden="true" />
+                    Copy from appointment
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                name="chief_complaint"
+                className="form-control"
+                value={formData.chief_complaint}
+                onChange={handleChange}
+                disabled={readOnly}
+              />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label fw-semibold small">
+                Weight (kg)
+              </label>
+              <input
+                type="number"
+                name="weight_kg"
+                className="form-control"
+                value={formData.weight_kg}
+                onChange={handleChange}
+                min="0"
+                step="0.1"
+                disabled={readOnly}
+              />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label fw-semibold small">Temp (°C)</label>
+              <input
+                type="number"
+                name="temperature_c"
+                className="form-control"
+                value={formData.temperature_c}
+                onChange={handleChange}
+                min="0"
+                step="0.1"
+                disabled={readOnly}
+              />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label fw-semibold small">HR (bpm)</label>
+              <input
+                type="number"
+                name="heart_rate_bpm"
+                className="form-control"
+                value={formData.heart_rate_bpm}
+                onChange={handleChange}
+                min="0"
+                disabled={readOnly}
+              />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label fw-semibold small">Resp Rate</label>
+              <input
+                type="number"
+                name="respiratory_rate"
+                className="form-control"
+                value={formData.respiratory_rate}
+                onChange={handleChange}
+                min="0"
+                disabled={readOnly}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Two-column layout ─────────────────────────────────────── */}
+      <div className="row g-4">
+        {/* ── SOAP Notes ── */}
+        <div className="col-lg-7">
+          <div className="card h-100">
+            <div className="card-header fw-semibold py-2">
+              <i className="bi bi-file-text me-2" aria-hidden="true" />
+              SOAP Notes
+            </div>
+            <div className="card-body">
+              {[
+                { name: "subjective", label: "Subjective" },
+                { name: "objective", label: "Objective" },
+                { name: "assessment", label: "Assessment" },
+                { name: "plan", label: "Plan" },
+                { name: "additional_notes", label: "Additional Notes" },
+              ].map(({ name, label }) => (
+                <div className="mb-3" key={name}>
+                  <label className="form-label fw-semibold small">
+                    {label}
+                  </label>
+                  <SoapEditor
+                    value={formData[name]}
+                    onChange={handleRichChange(name)}
+                    readOnly={readOnly}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* ── Clinical Items column ── */}
+        <div className="col-lg-5">
+          {/* Diagnoses */}
+          <SectionCard
+            title="Diagnoses"
+            icon="bi-search"
+            items={diagnoses}
+            readOnly={readOnly}
+            onAdd={() => openModal("diagnosis")}
+          >
+            {diagnoses.length === 0 ? (
+              <EmptyNote label="diagnoses" />
+            ) : (
+              <ul className="list-unstyled mb-0">
+                {diagnoses.map((dx) => (
+                  <li
+                    key={dx._id}
+                    className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="small fw-semibold">
+                        {dx.description}
+                        {dx.code && (
+                          <span className="text-secondary ms-1">
+                            ({dx.code})
+                          </span>
+                        )}
+                      </div>
+                      <div className="small text-secondary">
+                        {[dx.status, dx.nature, fmt(dx.diagnosed_at)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                        onClick={() => openModal("diagnosis", dx)}
+                        aria-label="Edit diagnosis"
+                      >
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          {/* Prescriptions */}
+          <SectionCard
+            title="Prescriptions"
+            icon="bi-capsule"
+            items={prescriptions}
+            readOnly={readOnly}
+            onAdd={() => openModal("rx")}
+          >
+            {prescriptions.length === 0 ? (
+              <EmptyNote label="prescriptions" />
+            ) : (
+              <ul className="list-unstyled mb-0">
+                {prescriptions.map((rx) => (
+                  <li
+                    key={rx._id}
+                    className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="small fw-semibold">
+                        {rx.medication_name}
+                      </div>
+                      <div className="small text-secondary">
+                        {[rx.status, rx.dosage, rx.frequency, rx.route]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                        onClick={() => openModal("rx", rx)}
+                        aria-label="Edit prescription"
+                      >
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          {/* Vaccinations */}
+          <SectionCard
+            title="Vaccinations"
+            icon="bi-shield-plus"
+            items={vaccinations}
+            readOnly={readOnly}
+            onAdd={() => openModal("vacc")}
+          >
+            {vaccinations.length === 0 ? (
+              <EmptyNote label="vaccinations" />
+            ) : (
+              <ul className="list-unstyled mb-0">
+                {vaccinations.map((v) => (
+                  <li
+                    key={v._id}
+                    className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="small fw-semibold">{v.vaccine_name}</div>
+                      <div className="small text-secondary">
+                        Given {fmt(v.administered_at)}
+                        {v.due_date && ` · Due ${fmt(v.due_date)}`}
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                        onClick={() => openModal("vacc", v)}
+                        aria-label="Edit vaccination"
+                      >
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          {/* Lab Results */}
+          <SectionCard
+            title="Lab Results"
+            icon="bi-thermometer"
+            items={labResults}
+            readOnly={readOnly}
+            onAdd={() => openModal("lab")}
+          >
+            {labResults.length === 0 ? (
+              <EmptyNote label="lab results" />
+            ) : (
+              <ul className="list-unstyled mb-0">
+                {labResults.map((lab) => (
+                  <li
+                    key={lab._id}
+                    className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="small fw-semibold">{lab.test_name}</div>
+                      <div className="small text-secondary">
+                        {[
+                          lab.status,
+                          lab.result_value
+                            ? `${lab.result_value}${lab.unit ? ` ${lab.unit}` : ""}`
+                            : null,
+                          lab.reference_range
+                            ? `ref: ${lab.reference_range}`
+                            : null,
+                          fmt(lab.resulted_at ?? lab.collected_at),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                        onClick={() => openModal("lab", lab)}
+                        aria-label="Edit lab result"
+                      >
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          {/* Services */}
+          <SectionCard
+            title="Services"
+            icon="bi-receipt"
+            items={services.filter((s) => s.status !== "in error")}
+            readOnly={readOnly}
+            onAdd={() => openModal("service")}
+          >
+            {services.length === 0 ? (
+              <EmptyNote label="services" />
+            ) : (
+              <ul className="list-unstyled mb-0">
+                {services.map((svc) => (
+                  <li
+                    key={svc._id}
+                    className={`d-flex align-items-start justify-content-between gap-2 py-1 border-bottom${svc.status === "in error" ? " opacity-50 text-decoration-line-through" : ""}`}
+                  >
+                    <div className="min-w-0 flex-grow-1">
+                      <div className="small fw-semibold">
+                        {svc.service_name}
+                      </div>
+                      <div className="small text-secondary">
+                        {svc.quantity} × ${Number(svc.unit_price).toFixed(2)} ={" "}
+                        ${Number(svc.total_amount).toFixed(2)}
+                        {svc.status === "in error" && (
+                          <span className="ms-2 badge bg-danger">In Error</span>
+                        )}
+                      </div>
+                    </div>
+                    {!readOnly && svc.status !== "in error" && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                        onClick={() => openModal("service", svc)}
+                        aria-label="Edit service"
+                      >
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        </div>
+      </div>
+
+      {/* ── Save row ─────────────────────────────────────────────── */}
+      {!readOnly && (
+        <div className="visit-save-bar">
+          {" "}
+          {/* Auto-save toggle + status */}
+          <div className="d-flex align-items-center gap-2">
+            <div className="form-check form-switch mb-0">
+              <input
+                type="checkbox"
+                role="switch"
+                id="autoSaveToggle"
+                className="form-check-input"
+                checked={autoSave}
+                onChange={handleToggleAutoSave}
+              />
+              <label
+                className="form-check-label small"
+                htmlFor="autoSaveToggle"
+              >
+                Auto-save
+              </label>
+            </div>
+            {autoSaveStatus === "saving" && (
+              <span className="small text-secondary">
+                <span
+                  className="spinner-border spinner-border-sm me-1"
+                  role="status"
+                  aria-hidden="true"
+                />
+                Saving…
+              </span>
+            )}
+            {autoSaveStatus === "saved" && (
+              <span className="small text-success">
+                <i className="bi bi-check-circle me-1" aria-hidden="true" />
+                Saved
+              </span>
+            )}
+            {autoSave &&
+              !readOnly &&
+              autoSaveStatus === null &&
+              autoSaveCountdown !== null && (
+                <span className="small text-secondary" aria-live="polite">
+                  <i className="bi bi-clock me-1" aria-hidden="true" />
+                  Saving in {autoSaveCountdown}s
+                </span>
+              )}
+          </div>
+          {/* Save buttons */}
+          <div className="d-flex gap-2">
+            <button
+              type="button"
+              className="btn btn-outline-primary"
+              onClick={handleSave}
+              disabled={saving || savingClose}
+            >
+              {saving ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm me-1"
+                    role="status"
+                    aria-hidden="true"
+                  />
+                  Saving…
+                </>
+              ) : (
+                "Save"
+              )}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveAndClose}
+              disabled={saving || savingClose}
+            >
+              {savingClose ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm me-1"
+                    role="status"
+                    aria-hidden="true"
+                  />
+                  Saving…
+                </>
+              ) : (
+                "Save and Close"
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modals ───────────────────────────────────────────────── */}
+      <DiagnosisModal
+        show={modal.type === "diagnosis"}
+        onClose={closeModal}
+        onSaved={handleSaved(setDiagnoses)}
+        visitId={id}
+        patientId={visit.patient_id}
+        item={modal.type === "diagnosis" ? modal.item : null}
+      />
+
+      <PrescriptionModal
+        show={modal.type === "rx"}
+        onClose={closeModal}
+        onSaved={handleSaved(setPrescriptions)}
+        visitId={id}
+        patientId={visit.patient_id}
+        locationId={visit.location_id}
+        item={modal.type === "rx" ? modal.item : null}
+      />
+
+      <VaccinationModal
+        show={modal.type === "vacc"}
+        onClose={closeModal}
+        onSaved={handleSaved(setVaccinations)}
+        visitId={id}
+        patientId={visit.patient_id}
+        locationId={visit.location_id}
+        item={modal.type === "vacc" ? modal.item : null}
+      />
+
+      <LabResultModal
+        show={modal.type === "lab"}
+        onClose={closeModal}
+        onSaved={handleSaved(setLabResults)}
+        visitId={id}
+        patientId={visit.patient_id}
+        locationId={visit.location_id}
+        item={modal.type === "lab" ? modal.item : null}
+      />
+
+      <ServiceModal
+        show={modal.type === "service"}
+        onClose={closeModal}
+        onSaved={handleSaved(setServices)}
+        visitId={id}
+        patientId={visit.patient_id}
+        clientId={client?._id}
+        locationId={visit.location_id}
+        item={modal.type === "service" ? modal.item : null}
+      />
+
+      <ConfirmModal
+        show={showCompleteConfirm}
+        title="Complete Visit"
+        message="Are you sure you want to mark this visit as completed? This will save all current notes and lock the record."
+        onConfirm={handleComplete}
+        onCancel={() => setShowCompleteConfirm(false)}
+        variant="success"
+        confirmLabel="Complete Visit"
+      />
+    </div>
+  );
+};
 
 export default VisitFormPage;

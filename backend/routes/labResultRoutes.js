@@ -5,6 +5,7 @@ import {
   getLabResultById,
   updateLabResult,
   getLabResultsByPatient,
+  getLabResultsByVisit,
 } from "../controllers/labResultControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -19,6 +20,13 @@ router.get(
   protect,
   requireRole(...labStaff),
   getLabResultsByPatient,
+);
+
+router.get(
+  "/visit/:visitId",
+  protect,
+  requireRole(...labStaff),
+  getLabResultsByVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────

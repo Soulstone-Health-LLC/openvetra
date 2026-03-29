@@ -129,10 +129,22 @@ const getDiagnosesByPatient = asyncHandler(async (req, res) => {
   res.json(diagnoses);
 });
 
+// ─── LIST DIAGNOSES BY VISIT ──────────────────────────────────────────────────
+// @desc    Get all diagnoses for a specific visit
+// @route   GET /api/v1/diagnoses/visit/:visitId
+// @access  Admin, Super User, Veterinarian
+const getDiagnosesByVisit = asyncHandler(async (req, res) => {
+  const diagnoses = await Diagnosis.find({
+    visit_id: req.params.visitId,
+  }).sort({ createdAt: -1 });
+  res.json(diagnoses);
+});
+
 export {
   createDiagnosis,
   getDiagnoses,
   getDiagnosisById,
   updateDiagnosis,
   getDiagnosesByPatient,
+  getDiagnosesByVisit,
 };

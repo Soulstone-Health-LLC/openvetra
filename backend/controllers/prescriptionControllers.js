@@ -158,6 +158,17 @@ const getPrescriptionsByPatient = asyncHandler(async (req, res) => {
   res.json(prescriptions);
 });
 
+// ─── LIST PRESCRIPTIONS BY VISIT ─────────────────────────────────────────────
+// @desc    Get all prescriptions for a specific visit
+// @route   GET /api/v1/prescriptions/visit/:visitId
+// @access  Admin, Super User, Veterinarian
+const getPrescriptionsByVisit = asyncHandler(async (req, res) => {
+  const prescriptions = await Prescription.find({
+    visit_id: req.params.visitId,
+  }).sort({ createdAt: -1 });
+  res.json(prescriptions);
+});
+
 export {
   createPrescription,
   getPrescriptions,
@@ -165,4 +176,5 @@ export {
   updatePrescription,
   updatePrescriptionStatus,
   getPrescriptionsByPatient,
+  getPrescriptionsByVisit,
 };

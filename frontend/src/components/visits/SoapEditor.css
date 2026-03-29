@@ -1,0 +1,36 @@
+/* ── Quill editor customization for SOAP notes ────────────────────── */
+
+/* Give each editor a reasonable min-height */
+.soap-editor .ql-container {
+  min-height: 80px;
+  max-height: 300px;
+  overflow-y: auto;
+  font-size: 0.875rem;
+}
+
+/* Match Bootstrap's form-control border radius / border */
+.soap-editor .ql-toolbar.ql-snow,
+.soap-editor .ql-container.ql-snow {
+  border-color: var(--bs-border-color, #dee2e6);
+}
+
+.soap-editor .ql-toolbar.ql-snow {
+  border-radius: 0.375rem 0.375rem 0 0;
+  padding: 4px 8px;
+}
+
+.soap-editor .ql-container.ql-snow {
+  border-radius: 0 0 0.375rem 0.375rem;
+}
+
+/* Read-only: hide toolbar entirely, style like a plain read field */
+.soap-editor--readonly .ql-toolbar {
+  display: none;
+}
+
+.soap-editor--readonly .ql-container.ql-snow {
+  border-radius: 0.375rem;
+  background-color: var(--bs-secondary-bg, #e9ecef);
+  color: var(--bs-secondary-color, #6c757d);
+  cursor: default;
+}

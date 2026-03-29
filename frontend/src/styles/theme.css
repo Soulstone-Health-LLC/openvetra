@@ -268,6 +268,15 @@
   border-color:     #dc3545;
   box-shadow:       0 0 0 0.2rem rgba(220, 53, 69, 0.3);
 }
+/* Form switch — unchecked track is invisible on dark bg without this */
+.panel-light .form-check-input[type="checkbox"] {
+  background-color: #adb5bd;
+  border-color: #adb5bd;
+}
+.panel-light .form-check-input[type="checkbox"]:checked {
+  background-color: var(--bs-primary);
+  border-color: var(--bs-primary);
+}
 /* Cards — reset from global dark styles (white on near-white = 1.1:1 ❌ without this) */
 .panel-light .card {
   --bs-card-bg:           #ffffff;
@@ -399,4 +408,29 @@
 .cal-week-slot:hover {
   background-color: rgba(98, 89, 202, 0.1);
   cursor: pointer;
+}
+
+/* ── Visit form — sticky save bar ────────────────────────────────── */
+.visit-save-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #fff;
+  border-top: 1px solid var(--bs-border-color, #dee2e6);
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+@media (min-width: 768px) {
+  .visit-save-bar {
+    left: 220px;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
 }
