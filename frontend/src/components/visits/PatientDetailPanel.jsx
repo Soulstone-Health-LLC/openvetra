@@ -44,33 +44,6 @@ const SPECIES_LABELS = {
   other: "Other",
 };
 
-const DIAGNOSIS_STATUS_BADGE = {
-  working: "secondary",
-  confirmed: "primary",
-  resolved: "success",
-  "in error": "danger",
-};
-
-const DIAGNOSIS_NATURE_BADGE = {
-  acute: "danger",
-  chronic: "warning",
-  "self-limiting": "info",
-};
-
-const PRESCRIPTION_STATUS_BADGE = {
-  active: "success",
-  completed: "secondary",
-  discontinued: "danger",
-  "in error": "danger",
-};
-
-const LAB_STATUS_BADGE = {
-  pending: "warning",
-  final: "success",
-  corrected: "info",
-  "in error": "danger",
-};
-
 // ─── sub-components ────────────────────────────────────────────────────────────
 
 const SectionHeader = ({ id, label, count, icon, defaultOpen = false }) => (
@@ -321,7 +294,7 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
               id="dx"
               label="Diagnoses"
               count={diagnoses.length}
-              icon="bi-stethoscope"
+              icon="bi-search"
               defaultOpen={true}
             />
             <div
@@ -348,24 +321,14 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
                               ({dx.code})
                             </span>
                           )}
-                          <div className="d-flex flex-wrap gap-1 mt-1">
-                            <span
-                              className={`badge text-bg-${DIAGNOSIS_STATUS_BADGE[dx.status] ?? "secondary"}`}
-                              style={{ fontWeight: 400 }}
-                            >
-                              {dx.status}
-                            </span>
-                            {dx.nature && (
-                              <span
-                                className={`badge text-bg-${DIAGNOSIS_NATURE_BADGE[dx.nature] ?? "secondary"}`}
-                                style={{ fontWeight: 400 }}
-                              >
-                                {dx.nature}
-                              </span>
-                            )}
-                            <span className="text-secondary small">
-                              {formatDate(dx.diagnosed_at)}
-                            </span>
+                          <div className="small text-secondary mt-1">
+                            {[
+                              dx.status,
+                              dx.nature ?? null,
+                              formatDate(dx.diagnosed_at),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </div>
                         </div>
                       </li>
@@ -458,21 +421,18 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
                         key={rx._id}
                         className="py-1 border-bottom last-no-border"
                       >
-                        <div className="d-flex align-items-start justify-content-between gap-1 flex-wrap">
-                          <span className="small fw-semibold">
-                            {rx.medication_name}
-                          </span>
-                          <span
-                            className={`badge text-bg-${PRESCRIPTION_STATUS_BADGE[rx.status] ?? "secondary"}`}
-                            style={{ fontWeight: 400 }}
-                          >
-                            {rx.status}
-                          </span>
-                        </div>
+                        <span className="small fw-semibold">
+                          {rx.medication_name}
+                        </span>
                         <div className="small text-secondary mt-1">
-                          {rx.dosage}
-                          {rx.frequency ? ` · ${rx.frequency}` : ""}
-                          {rx.route ? ` · ${rx.route}` : ""}
+                          {[
+                            rx.status,
+                            rx.dosage,
+                            rx.frequency ?? null,
+                            rx.route ?? null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       </li>
                     ))}
@@ -505,34 +465,22 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
                         key={lab._id}
                         className="py-1 border-bottom last-no-border"
                       >
-                        <div className="d-flex align-items-start justify-content-between gap-1 flex-wrap">
-                          <span className="small fw-semibold">
-                            {lab.test_name}
-                          </span>
-                          <span
-                            className={`badge text-bg-${LAB_STATUS_BADGE[lab.status] ?? "secondary"}`}
-                            style={{ fontWeight: 400 }}
-                          >
-                            {lab.status}
-                          </span>
-                        </div>
+                        <span className="small fw-semibold">
+                          {lab.test_name}
+                        </span>
                         <div className="small text-secondary mt-1">
-                          {lab.result_value}
-                          {lab.unit ? ` ${lab.unit}` : ""}
-                          {lab.reference_range && (
-                            <span
-                              className="ms-2"
-                              style={{ fontSize: "0.78em" }}
-                            >
-                              ref: {lab.reference_range}
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className="small text-secondary"
-                          style={{ fontSize: "0.78em" }}
-                        >
-                          {formatDate(lab.resulted_at ?? lab.collected_at)}
+                          {[
+                            lab.status,
+                            lab.result_value
+                              ? `${lab.result_value}${lab.unit ? ` ${lab.unit}` : ""}`
+                              : null,
+                            lab.reference_range
+                              ? `ref: ${lab.reference_range}`
+                              : null,
+                            formatDate(lab.resulted_at ?? lab.collected_at),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       </li>
                     ))}

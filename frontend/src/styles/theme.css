@@ -287,7 +287,10 @@
 }
 .panel-light .accordion-button:not(.collapsed) {
   background-color: #6259ca;
-  color: #ffffff;
+  color: #ffffff !important;
+}
+.panel-light .accordion-button:not(.collapsed) i {
+  color: #ffffff !important;
 }
 
 /* ── Panel-light: WCAG 2.1 AA — universal dark-text rule ────────────────── */
