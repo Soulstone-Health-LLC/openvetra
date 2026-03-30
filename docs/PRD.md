@@ -372,13 +372,13 @@ Represents a scheduled visit at a practice location.
 ### Visit (Encounter)
 
 Represents a completed clinical encounter. A Visit is created when an appointment
-is marked `in-progress` or `completed`, or as a walk-in encounter without a
-prior appointment.
+is marked `in-progress`, and is linked to that appointment. Every visit must
+be associated with an appointment.
 
 | Field            | Type     | Notes                                                          |
 | ---------------- | -------- | -------------------------------------------------------------- |
 | patient_id       | ObjectId | Ref: Patient, required                                         |
-| appointment_id   | ObjectId | Ref: Appointment, optional                                     |
+| appointment_id   | ObjectId | Ref: Appointment, required                                     |
 | location_id      | ObjectId | Ref: Location, required                                        |
 | provider_id      | ObjectId | Ref: User — the attending veterinarian                         |
 | visit_date       | Date     | Required                                                       |

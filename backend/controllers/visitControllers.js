@@ -25,6 +25,11 @@ const createVisit = asyncHandler(async (req, res) => {
     status,
   } = req.body;
 
+  if (!appointment_id) {
+    res.status(400);
+    throw new Error("Appointment is required. All visits must be linked to an appointment.");
+  }
+
   const visit = new Visit({
     patient_id,
     appointment_id,
@@ -125,8 +130,8 @@ const updateVisit = asyncHandler(async (req, res) => {
     additional_notes,
   } = req.body;
 
-  if (appointment_id !== undefined)
-    visit.appointment_id = appointment_id || undefined;
+  if (appointment_id !== undefined && appointment_id)
+    visit.appointment_id = appointment_id;
   if (location_id !== undefined) visit.location_id = location_id;
   if (provider_id !== undefined) visit.provider_id = provider_id || undefined;
   if (visit_date !== undefined) visit.visit_date = visit_date;

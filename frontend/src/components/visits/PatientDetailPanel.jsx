@@ -92,6 +92,7 @@ const PatientDetailPanel = ({
   client,
   appointment,
   visit,
+  visitsLoading = false,
   onStatusChange,
   onEditAppointment,
 }) => {
@@ -367,7 +368,7 @@ const PatientDetailPanel = ({
               type="button"
               className="btn btn-sm btn-primary"
               onClick={handleOpenVisit}
-              disabled={openingVisit}
+              disabled={openingVisit || (visitsLoading && !visit)}
             >
               {openingVisit ? (
                 <span

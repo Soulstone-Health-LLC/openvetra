@@ -11,6 +11,7 @@ const visitSchema = new mongoose.Schema(
     appointment_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Appointment",
+      required: [true, "Appointment is required"],
     },
     location_id: {
       type: mongoose.Schema.Types.ObjectId,

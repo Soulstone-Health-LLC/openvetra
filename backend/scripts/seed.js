@@ -681,7 +681,7 @@ try {
     zip_code: "62704",
     portal_user_id: portalUser5._id,
   });
-  // Walk-in client (no portal account)
+  // Client with no portal account
   const client6 = await upsertClient({
     first_name: "Robert",
     last_name: "Simmons",
@@ -692,7 +692,7 @@ try {
     state: "IL",
     zip_code: "62702",
   });
-  // Walk-in client — Priya Sharma (first-time, no portal)
+  // Priya Sharma (new client, no portal)
   const client7 = await upsertClient({
     first_name: "Priya",
     last_name: "Sharma",
@@ -703,7 +703,7 @@ try {
     state: "IL",
     zip_code: "62703",
   });
-  // Walk-in client — Derek Mills (first-time, no portal)
+  // Derek Mills (new client, no portal)
   const client8 = await upsertClient({
     first_name: "Derek",
     last_name: "Mills",
@@ -842,7 +842,7 @@ try {
     primary_client_id: client5._id,
     location_id: location._id,
   });
-  // Robert's dog (walk-in)
+  // Robert's dog
   const patient9 = await upsertPatient({
     name: "Rex",
     species: "canine",
@@ -855,7 +855,7 @@ try {
     primary_client_id: client6._id,
     location_id: location._id,
   });
-  // Priya's cat — walk-in (first visit today)
+  // Priya's cat
   const patient10 = await upsertPatient({
     name: "Mango",
     species: "feline",
@@ -868,7 +868,7 @@ try {
     primary_client_id: client7._id,
     location_id: location._id,
   });
-  // Derek's dog — walk-in (first visit today)
+  // Derek's dog
   const patient11 = await upsertPatient({
     name: "Cooper",
     species: "canine",
@@ -882,7 +882,96 @@ try {
     location_id: location._id,
   });
 
-  // ── 8. VISITS ────────────────────────────────────────────────────────────────
+  // ── 8. APPOINTMENTS (PAST) ───────────────────────────────────────────────────
+  console.log("\n── Appointments (Past) ──");
+
+  async function createAppointment(data) {
+    const dayStart = new Date(data.scheduled_at);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(data.scheduled_at);
+    dayEnd.setHours(23, 59, 59, 999);
+    const existing = await Appointment.findOne({
+      patient_id: data.patient_id,
+      scheduled_at: { $gte: dayStart, $lte: dayEnd },
+    });
+    if (existing) {
+      return existing;
+    }
+    const a = await Appointment.create({ ...data, created_by: admin._id });
+    console.log(
+      `  ✓ appointment  ${data.appointment_type}  ${data.scheduled_at.toDateString()}`,
+    );
+    return a;
+  }
+
+  const appt1 = await createAppointment({
+    patient_id: patient1._id,
+    client_id: client1._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: daysAgo(90),
+    duration_minutes: 30,
+    appointment_type: "wellness",
+    status: "completed",
+    reason: "Annual wellness exam",
+  });
+  const appt2 = await createAppointment({
+    patient_id: patient3._id,
+    client_id: client2._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: daysAgo(45),
+    duration_minutes: 30,
+    appointment_type: "sick",
+    status: "completed",
+    reason: "Weight loss and increased appetite",
+  });
+  const appt3 = await createAppointment({
+    patient_id: patient6._id,
+    client_id: client4._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: daysAgo(30),
+    duration_minutes: 45,
+    appointment_type: "sick",
+    status: "completed",
+    reason: "Rear limb stiffness",
+  });
+  const appt4 = await createAppointment({
+    patient_id: patient4._id,
+    client_id: client3._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: daysAgo(60),
+    duration_minutes: 30,
+    appointment_type: "wellness",
+    status: "completed",
+    reason: "Annual wellness exam",
+  });
+  const appt5 = await createAppointment({
+    patient_id: patient1._id,
+    client_id: client1._id,
+    location_id: location._id,
+    provider_id: vet1._id,
+    scheduled_at: daysAgo(10),
+    duration_minutes: 30,
+    appointment_type: "sick",
+    status: "completed",
+    reason: "Ear scratching",
+  });
+  const appt6 = await createAppointment({
+    patient_id: patient9._id,
+    client_id: client6._id,
+    location_id: location._id,
+    provider_id: vet2._id,
+    scheduled_at: daysAgo(20),
+    duration_minutes: 30,
+    appointment_type: "wellness",
+    status: "completed",
+    reason: "Annual wellness exam",
+  });
+
+  // ── 9. VISITS ────────────────────────────────────────────────────────────────
   console.log("\n── Visits ──");
 
   async function createVisit(data) {
@@ -908,6 +997,7 @@ try {
   // Bella — annual wellness 90 days ago
   const visit1 = await createVisit({
     patient_id: patient1._id,
+    appointment_id: appt1._id,
     location_id: location._id,
     provider_id: vet1._id,
     visit_date: daysAgo(90),
@@ -928,6 +1018,7 @@ try {
   // Luna — sick visit 45 days ago (hyperthyroidism)
   const visit2 = await createVisit({
     patient_id: patient3._id,
+    appointment_id: appt2._id,
     location_id: location._id,
     provider_id: vet1._id,
     visit_date: daysAgo(45),
@@ -949,6 +1040,7 @@ try {
   // Bear — sick visit 30 days ago (hip dysplasia)
   const visit3 = await createVisit({
     patient_id: patient6._id,
+    appointment_id: appt3._id,
     location_id: location._id,
     provider_id: vet2._id,
     visit_date: daysAgo(30),
@@ -970,6 +1062,7 @@ try {
   // Oliver — annual wellness 60 days ago
   const visit4 = await createVisit({
     patient_id: patient4._id,
+    appointment_id: appt4._id,
     location_id: location._id,
     provider_id: vet2._id,
     visit_date: daysAgo(60),
@@ -991,6 +1084,7 @@ try {
   // Bella — ear infection sick visit 10 days ago
   const visit5 = await createVisit({
     patient_id: patient1._id,
+    appointment_id: appt5._id,
     location_id: location._id,
     provider_id: vet1._id,
     visit_date: daysAgo(10),
@@ -1012,6 +1106,7 @@ try {
   // Rex — wellness 20 days ago
   const visit6 = await createVisit({
     patient_id: patient9._id,
+    appointment_id: appt6._id,
     location_id: location._id,
     provider_id: vet2._id,
     visit_date: daysAgo(20),
@@ -1027,95 +1122,8 @@ try {
     status: "completed",
   });
 
-  // ── 9. APPOINTMENTS ──────────────────────────────────────────────────────────
-  console.log("\n── Appointments ──");
-
-  async function createAppointment(data) {
-    const dayStart = new Date(data.scheduled_at);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(data.scheduled_at);
-    dayEnd.setHours(23, 59, 59, 999);
-    const existing = await Appointment.findOne({
-      patient_id: data.patient_id,
-      scheduled_at: { $gte: dayStart, $lte: dayEnd },
-    });
-    if (existing) {
-      return existing;
-    }
-    const a = await Appointment.create({ ...data, created_by: admin._id });
-    console.log(
-      `  ✓ appointment  ${data.appointment_type}  ${data.scheduled_at.toDateString()}`,
-    );
-    return a;
-  }
-
-  // Past appointments (linked to visits)
-  await createAppointment({
-    patient_id: patient1._id,
-    client_id: client1._id,
-    location_id: location._id,
-    provider_id: vet1._id,
-    scheduled_at: daysAgo(90),
-    duration_minutes: 30,
-    appointment_type: "wellness",
-    status: "completed",
-    reason: "Annual wellness exam",
-  });
-  await createAppointment({
-    patient_id: patient3._id,
-    client_id: client2._id,
-    location_id: location._id,
-    provider_id: vet1._id,
-    scheduled_at: daysAgo(45),
-    duration_minutes: 30,
-    appointment_type: "sick",
-    status: "completed",
-    reason: "Weight loss and increased appetite",
-  });
-  await createAppointment({
-    patient_id: patient6._id,
-    client_id: client4._id,
-    location_id: location._id,
-    provider_id: vet2._id,
-    scheduled_at: daysAgo(30),
-    duration_minutes: 45,
-    appointment_type: "sick",
-    status: "completed",
-    reason: "Rear limb stiffness",
-  });
-  await createAppointment({
-    patient_id: patient4._id,
-    client_id: client3._id,
-    location_id: location._id,
-    provider_id: vet2._id,
-    scheduled_at: daysAgo(60),
-    duration_minutes: 30,
-    appointment_type: "wellness",
-    status: "completed",
-    reason: "Annual wellness exam",
-  });
-  await createAppointment({
-    patient_id: patient1._id,
-    client_id: client1._id,
-    location_id: location._id,
-    provider_id: vet1._id,
-    scheduled_at: daysAgo(10),
-    duration_minutes: 30,
-    appointment_type: "sick",
-    status: "completed",
-    reason: "Ear scratching",
-  });
-  await createAppointment({
-    patient_id: patient9._id,
-    client_id: client6._id,
-    location_id: location._id,
-    provider_id: vet2._id,
-    scheduled_at: daysAgo(20),
-    duration_minutes: 30,
-    appointment_type: "wellness",
-    status: "completed",
-    reason: "Annual wellness exam",
-  });
+  // ── 10. APPOINTMENTS (UPCOMING & TODAY) ─────────────────────────────────────
+  console.log("\n── Appointments (Upcoming & Today) ──");
 
   // Upcoming appointments
   await createAppointment({
@@ -1196,7 +1204,7 @@ try {
     reason: "Hip dysplasia recheck",
   });
 
-  // ── TODAY: Full day schedule — all statuses + walk-in visits ─────────────────
+  // ── TODAY: Full day schedule — all statuses ────────────────────────────────
   function todayAt(h, m) {
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -1363,44 +1371,75 @@ try {
     reason: "Feather plucking — worsening over past 2 weeks",
   });
 
-  // ── TODAY: Walk-in visits (no appointment_id) ─────────────────────────────
-  // Mango (Priya Sharma's cat) — 9:45 AM — in-progress, upper respiratory
-  await createVisit({
+  // 10. Mango (Priya Sharma's cat) — 9:45 AM — in-progress, upper respiratory
+  const todayMangoAppt = await createAppointment({
     patient_id: patient10._id,
+    client_id: client7._id,
     location_id: location._id,
     provider_id: vet1._id,
-    visit_date: todayAt(9, 45),
-    chief_complaint: "Sneezing and nasal discharge since yesterday",
-    weight_kg: 4.1,
-    temperature_c: 39.3,
-    heart_rate_bpm: 190,
-    respiratory_rate: 32,
-    subjective:
-      "Owner reports Mango has been sneezing frequently since yesterday morning with clear nasal discharge. Eating slightly less than normal.",
+    scheduled_at: todayAt(9, 45),
+    duration_minutes: 20,
+    appointment_type: "sick",
     status: "in-progress",
+    reason: "Sneezing and nasal discharge since yesterday",
   });
+  if (!(await Visit.findOne({ appointment_id: todayMangoAppt._id }))) {
+    await Visit.create({
+      patient_id: patient10._id,
+      appointment_id: todayMangoAppt._id,
+      location_id: location._id,
+      provider_id: vet1._id,
+      visit_date: todayAt(9, 45),
+      chief_complaint: "Sneezing and nasal discharge since yesterday",
+      weight_kg: 4.1,
+      temperature_c: 39.3,
+      heart_rate_bpm: 190,
+      respiratory_rate: 32,
+      subjective:
+        "Owner reports Mango has been sneezing frequently since yesterday morning with clear nasal discharge. Eating slightly less than normal.",
+      status: "in-progress",
+      created_by: admin._id,
+    });
+    console.log("  ✓ visit  today 09:45 / in-progress (Mango — upper respiratory)");
+  }
 
-  // Cooper (Derek Mills's beagle) — 11:15 AM — completed, carpal sprain
-  await createVisit({
+  // 11. Cooper (Derek Mills's beagle) — 11:15 AM — completed, carpal sprain
+  const todayCooperAppt = await createAppointment({
     patient_id: patient11._id,
+    client_id: client8._id,
     location_id: location._id,
     provider_id: vet2._id,
-    visit_date: todayAt(11, 15),
-    chief_complaint: "Limping on right front leg after running at dog park",
-    weight_kg: 12.3,
-    temperature_c: 38.6,
-    heart_rate_bpm: 88,
-    respiratory_rate: 22,
-    subjective:
-      "Owner reports Cooper started limping after playing fetch at the dog park this morning. No known trauma witnessed. No prior lameness.",
-    objective:
-      "Mild soft-tissue swelling around right carpus. Pain elicited on carpal flexion. No crepitus. Neurovascular intact distally.",
-    assessment: "Carpal sprain / soft-tissue injury, right front limb.",
-    plan: "Administered meloxicam injection in-clinic. Dispensed carprofen 25 mg PO SID × 5 days. Strict leash-only activity. Recheck if not improved in 5 days or if lameness worsens.",
+    scheduled_at: todayAt(11, 15),
+    duration_minutes: 30,
+    appointment_type: "sick",
     status: "completed",
+    reason: "Limping on right front leg after running at dog park",
   });
+  if (!(await Visit.findOne({ appointment_id: todayCooperAppt._id }))) {
+    await Visit.create({
+      patient_id: patient11._id,
+      appointment_id: todayCooperAppt._id,
+      location_id: location._id,
+      provider_id: vet2._id,
+      visit_date: todayAt(11, 15),
+      chief_complaint: "Limping on right front leg after running at dog park",
+      weight_kg: 12.3,
+      temperature_c: 38.6,
+      heart_rate_bpm: 88,
+      respiratory_rate: 22,
+      subjective:
+        "Owner reports Cooper started limping after playing fetch at the dog park this morning. No known trauma witnessed. No prior lameness.",
+      objective:
+        "Mild soft-tissue swelling around right carpus. Pain elicited on carpal flexion. No crepitus. Neurovascular intact distally.",
+      assessment: "Carpal sprain / soft-tissue injury, right front limb.",
+      plan: "Administered meloxicam injection in-clinic. Dispensed carprofen 25 mg PO SID × 5 days. Strict leash-only activity. Recheck if not improved in 5 days or if lameness worsens.",
+      status: "completed",
+      created_by: admin._id,
+    });
+    console.log("  ✓ visit  today 11:15 / completed (Cooper — carpal sprain)");
+  }
 
-  // ── 10. VACCINATIONS ─────────────────────────────────────────────────────────
+  // ── 11. VACCINATIONS ─────────────────────────────────────────────────────────
   console.log("\n── Vaccinations ──");
 
   async function createVaccination(data) {
@@ -1610,7 +1649,7 @@ try {
     administered_by: vet2._id,
   });
 
-  // ── 11. DIAGNOSES ────────────────────────────────────────────────────────────
+  // ── 12. DIAGNOSES ────────────────────────────────────────────────────────────
   console.log("\n── Diagnoses ──");
 
   async function createDiagnosis(data) {
@@ -1688,7 +1727,7 @@ try {
     diagnosed_by: vet1._id,
   });
 
-  // ── 12. LAB RESULTS ──────────────────────────────────────────────────────────
+  // ── 13. LAB RESULTS ──────────────────────────────────────────────────────────
   console.log("\n── Lab Results ──");
 
   async function createLabResult(data) {
@@ -1791,7 +1830,7 @@ try {
     notes: "Sent to external lab",
   });
 
-  // ── 13. PRESCRIPTIONS ────────────────────────────────────────────────────────
+  // ── 14. PRESCRIPTIONS ────────────────────────────────────────────────────────
   console.log("\n── Prescriptions ──");
 
   async function createPrescription(data) {
@@ -1881,7 +1920,7 @@ try {
     status: "completed",
   });
 
-  // ── 14. SERVICE ITEMS ────────────────────────────────────────────────────────
+  // ── 15. SERVICE ITEMS ────────────────────────────────────────────────────────
   console.log("\n── Service Items ──");
 
   async function createServiceItem(data) {
@@ -2127,7 +2166,7 @@ try {
     unit_price: 38.0,
   });
 
-  // ── 15. PAYMENTS ─────────────────────────────────────────────────────────────
+  // ── 16. PAYMENTS ─────────────────────────────────────────────────────────────
   console.log("\n── Payments ──");
 
   async function createPayment(data) {
@@ -2214,7 +2253,7 @@ try {
     received_by: receptionist._id,
   });
 
-  // ── 16. PAYMENT ALLOCATIONS ──────────────────────────────────────────────────
+  // ── 17. PAYMENT ALLOCATIONS ──────────────────────────────────────────────────
   console.log("\n── Payment Allocations ──");
 
   async function createAllocation(paymentId, serviceItemId, clientId, amount) {

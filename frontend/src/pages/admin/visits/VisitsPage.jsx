@@ -7,9 +7,7 @@ import * as locationsApi from "../../../api/locations.js";
 import * as usersApi from "../../../api/users.js";
 import * as personsApi from "../../../api/persons.js";
 import VisitAppointmentCard from "../../../components/visits/VisitAppointmentCard.jsx";
-import VisitWalkInCard from "../../../components/visits/VisitWalkInCard.jsx";
 import PatientDetailPanel from "../../../components/visits/PatientDetailPanel.jsx";
-import CreateWalkInModal from "../../../components/visits/CreateWalkInModal.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -127,11 +125,7 @@ const VisitsPage = () => {
 
   // ── selection ──────────────────────────────────────────────────────────────
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
-  const [selectedWalkInVisitId, setSelectedWalkInVisitId] = useState(null);
   const panelRef = useRef(null);
-
-  // ── walk-in modal ─────────────────────────────────────────────────────────
-  const [showWalkInModal, setShowWalkInModal] = useState(false);
 
   // ── appointment edit modal ───────────────────────────────────────────────
   const [apptEditModal, setApptEditModal] = useState({ open: false, id: null });
@@ -258,51 +252,22 @@ const VisitsPage = () => {
     return m;
   }, [visits]);
 
-  // walk-in visits: no appointment_id, filtered by active provider/location filters
-  const walkInVisits = useMemo(() => {
-    return visits
-      .filter((v) => {
-        if (v.appointment_id) return false;
-        if (
-          providerFilter.length > 0 &&
-          !providerFilter.includes(String(v.provider_id))
-        )
-          return false;
-        if (
-          locationFilter.length > 0 &&
-          !locationFilter.includes(String(v.location_id))
-        )
-          return false;
-        return true;
-      })
-      .sort((a, b) => new Date(a.visit_date) - new Date(b.visit_date));
-  }, [visits, providerFilter, locationFilter]);
-
-  // merged display list: appointments + walk-ins, sorted by time
+  // display list: appointments sorted by scheduled time
   const displayList = useMemo(() => {
     const toMs = (iso) => {
       if (!iso) return Infinity;
       const ms = new Date(iso).getTime();
       return isNaN(ms) ? Infinity : ms;
     };
-    const items = [
-      ...appointments.map((a) => ({
-        type: "appointment",
+    return [...appointments]
+      .map((a) => ({
         id: a._id,
         time: toMs(a.scheduled_at),
         createdAt: toMs(a.createdAt),
         item: a,
-      })),
-      ...walkInVisits.map((v) => ({
-        type: "walkIn",
-        id: v._id,
-        time: toMs(v.visit_date),
-        createdAt: toMs(v.createdAt),
-        item: v,
-      })),
-    ];
-    return items.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
-  }, [appointments, walkInVisits]);
+      }))
+      .sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+  }, [appointments]);
 
   // ── stats (derived) ────────────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -321,34 +286,23 @@ const VisitsPage = () => {
     return { scheduled, inClinic, openVisits, completed };
   }, [appointments, visits]);
 
-  // ── selected appointment / walk-in ───────────────────────────────────────────────────
+  // ── selected appointment ─────────────────────────────────────────────────
   const selectedAppointment = useMemo(
     () => appointments.find((a) => a._id === selectedAppointmentId) ?? null,
     [appointments, selectedAppointmentId],
   );
-  const selectedWalkInVisit = useMemo(
-    () => walkInVisits.find((v) => v._id === selectedWalkInVisitId) ?? null,
-    [walkInVisits, selectedWalkInVisitId],
-  );
 
-  // Unified derived values covering both appointment and walk-in selections
-  const selectedVisit = selectedWalkInVisit
-    ? selectedWalkInVisit
-    : selectedAppointmentId
-      ? (visitMap.get(String(selectedAppointmentId)) ?? null)
-      : null;
+  const selectedVisit = selectedAppointmentId
+    ? (visitMap.get(String(selectedAppointmentId)) ?? null)
+    : null;
 
-  const activePatientId = selectedWalkInVisit
-    ? selectedWalkInVisit.patient_id
-    : (selectedAppointment?.patient_id ?? null);
-
-  const selectedPatient = activePatientId
-    ? (patientMap[activePatientId] ?? null)
+  const selectedPatient = selectedAppointment
+    ? (patientMap[selectedAppointment.patient_id] ?? null)
     : null;
 
   const selectedClient = selectedPatient
     ? (clientMap[selectedPatient.client_id] ??
-      (selectedAppointment ? clientMap[selectedAppointment.client_id] : null) ??
+      clientMap[selectedAppointment?.client_id] ??
       null)
     : null;
 
@@ -381,14 +335,12 @@ const VisitsPage = () => {
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
     setSelectedAppointmentId(null);
-    setSelectedWalkInVisitId(null);
   };
   const toggleLocation = (id) => {
     setLocationFilter((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
     setSelectedAppointmentId(null);
-    setSelectedWalkInVisitId(null);
   };
   const clearAllFilters = () => {
     setProviderFilter([]);
@@ -402,11 +354,6 @@ const VisitsPage = () => {
     setAppointments((prev) =>
       prev.map((a) => (a._id === updatedAppt._id ? updatedAppt : a)),
     );
-  };
-
-  const handleWalkInCreated = (newVisit) => {
-    setVisits((prev) => [...prev, newVisit]);
-    setShowWalkInModal(false);
   };
 
   const scrollPanelIntoView = () => {
@@ -424,13 +371,6 @@ const VisitsPage = () => {
 
   const handleSelectAppointment = (apptId) => {
     setSelectedAppointmentId((prev) => (prev === apptId ? prev : apptId));
-    setSelectedWalkInVisitId(null);
-    scrollPanelIntoView();
-  };
-
-  const handleSelectWalkIn = (visitId) => {
-    setSelectedWalkInVisitId((prev) => (prev === visitId ? prev : visitId));
-    setSelectedAppointmentId(null);
     scrollPanelIntoView();
   };
 
@@ -757,8 +697,7 @@ const VisitsPage = () => {
       <div className="row g-3 flex-grow-1" style={{ minHeight: 0 }}>
         {/* ── left: appointment list ── */}
         <div className="col-12 col-lg-5">
-          {/* ── new walk-in row ── */}
-          <div className="d-flex justify-content-between mb-2 gap-2">
+          <div className="d-flex mb-2">
             <button
               type="button"
               className="btn btn-sm btn-outline-primary"
@@ -766,14 +705,6 @@ const VisitsPage = () => {
             >
               <i className="bi bi-calendar-plus me-1" aria-hidden="true" />
               New Appointment
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-primary"
-              onClick={() => setShowWalkInModal(true)}
-            >
-              <i className="bi bi-person-walking me-1" aria-hidden="true" />
-              New Walk-In
             </button>
           </div>
 
@@ -798,33 +729,21 @@ const VisitsPage = () => {
                     className="bi bi-calendar-x fs-2 mb-2 d-block"
                     aria-hidden="true"
                   />
-                  No appointments or walk-in visits for{" "}
-                  {formatDisplayDate(selectedDate)}.
+                  No appointments for {formatDisplayDate(selectedDate)}.
                 </div>
               </div>
             ) : (
-              displayList.map(({ type, id, item }) =>
-                type === "appointment" ? (
-                  <VisitAppointmentCard
-                    key={id}
-                    appointment={item}
-                    visit={visitMap.get(String(id)) ?? null}
-                    patient={patientMap[item.patient_id] ?? null}
-                    providerName={getProviderName(item.provider_id)}
-                    isSelected={selectedAppointmentId === id}
-                    onClick={() => handleSelectAppointment(id)}
-                  />
-                ) : (
-                  <VisitWalkInCard
-                    key={id}
-                    visit={item}
-                    patient={patientMap[item.patient_id] ?? null}
-                    providerName={getProviderName(item.provider_id)}
-                    isSelected={selectedWalkInVisitId === id}
-                    onClick={() => handleSelectWalkIn(id)}
-                  />
-                ),
-              )
+              displayList.map(({ id, item }) => (
+                <VisitAppointmentCard
+                  key={id}
+                  appointment={item}
+                  visit={visitMap.get(String(id)) ?? null}
+                  patient={patientMap[item.patient_id] ?? null}
+                  providerName={getProviderName(item.provider_id)}
+                  isSelected={selectedAppointmentId === id}
+                  onClick={() => handleSelectAppointment(id)}
+                />
+              ))
             )}
           </div>
         </div>
@@ -837,6 +756,7 @@ const VisitsPage = () => {
             client={selectedClient}
             appointment={selectedAppointment}
             visit={selectedVisit}
+            visitsLoading={loading}
             onStatusChange={handleStatusChange}
             onEditAppointment={(apptId) =>
               setApptEditModal({ open: true, id: apptId })
@@ -868,18 +788,6 @@ const VisitsPage = () => {
         }}
       />
 
-      {/* ── create walk-in modal ── */}
-      <CreateWalkInModal
-        show={showWalkInModal}
-        onClose={() => setShowWalkInModal(false)}
-        onCreated={handleWalkInCreated}
-        patients={patients}
-        clients={clients}
-        locations={locations}
-        users={users}
-        persons={persons}
-        defaultDate={selectedDate}
-      />
     </div>
   );
 };
