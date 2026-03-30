@@ -9,6 +9,8 @@ import * as personsApi from "../../../api/persons.js";
 import VisitAppointmentCard from "../../../components/visits/VisitAppointmentCard.jsx";
 import VisitWalkInCard from "../../../components/visits/VisitWalkInCard.jsx";
 import PatientDetailPanel from "../../../components/visits/PatientDetailPanel.jsx";
+import CreateWalkInModal from "../../../components/visits/CreateWalkInModal.jsx";
+import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -127,6 +129,12 @@ const VisitsPage = () => {
   const [selectedAppointmentId, setSelectedAppointmentId] = useState(null);
   const [selectedWalkInVisitId, setSelectedWalkInVisitId] = useState(null);
   const panelRef = useRef(null);
+
+  // ── walk-in modal ─────────────────────────────────────────────────────────
+  const [showWalkInModal, setShowWalkInModal] = useState(false);
+
+  // ── appointment edit modal ───────────────────────────────────────────────
+  const [apptEditModal, setApptEditModal] = useState({ open: false, id: null });
 
   // ── persist prefs ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -401,6 +409,11 @@ const VisitsPage = () => {
     setAppointments((prev) =>
       prev.map((a) => (a._id === updatedAppt._id ? updatedAppt : a)),
     );
+  };
+
+  const handleWalkInCreated = (newVisit) => {
+    setVisits((prev) => [...prev, newVisit]);
+    setShowWalkInModal(false);
   };
 
   const scrollPanelIntoView = () => {
@@ -751,6 +764,26 @@ const VisitsPage = () => {
       <div className="row g-3 flex-grow-1" style={{ minHeight: 0 }}>
         {/* ── left: appointment list ── */}
         <div className="col-12 col-lg-5">
+          {/* ── new walk-in row ── */}
+          <div className="d-flex justify-content-between mb-2 gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary"
+              onClick={() => setApptEditModal({ open: true, id: null })}
+            >
+              <i className="bi bi-calendar-plus me-1" aria-hidden="true" />
+              New Appointment
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary"
+              onClick={() => setShowWalkInModal(true)}
+            >
+              <i className="bi bi-person-walking me-1" aria-hidden="true" />
+              New Walk-In
+            </button>
+          </div>
+
           <div
             className="d-flex flex-column gap-0"
             style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}
@@ -789,6 +822,9 @@ const VisitsPage = () => {
                     onClick={() => handleSelectAppointment(id)}
                     onStatusChange={handleStatusChange}
                     onVisitCreated={handleVisitCreated}
+                    onEditAppointment={(apptId) =>
+                      setApptEditModal({ open: true, id: apptId })
+                    }
                   />
                 ) : (
                   <VisitWalkInCard
@@ -816,6 +852,42 @@ const VisitsPage = () => {
           />
         </div>
       </div>
+
+      {/* ── appointment edit modal ── */}
+      <AppointmentFormModal
+        show={apptEditModal.open}
+        onClose={() => setApptEditModal({ open: false, id: null })}
+        appointmentId={apptEditModal.id}
+        defaultDate={toDateString(selectedDate)}
+        onSaved={(saved) => {
+          setAppointments((prev) => {
+            const idx = prev.findIndex((a) => a._id === saved._id);
+            return idx >= 0
+              ? prev.map((a) => (a._id === saved._id ? saved : a))
+              : [...prev, saved].sort(
+                  (a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at),
+                );
+          });
+          setApptEditModal({ open: false, id: null });
+        }}
+        onDeleted={(deletedId) => {
+          setAppointments((prev) => prev.filter((a) => a._id !== deletedId));
+          setApptEditModal({ open: false, id: null });
+        }}
+      />
+
+      {/* ── create walk-in modal ── */}
+      <CreateWalkInModal
+        show={showWalkInModal}
+        onClose={() => setShowWalkInModal(false)}
+        onCreated={handleWalkInCreated}
+        patients={patients}
+        clients={clients}
+        locations={locations}
+        users={users}
+        persons={persons}
+        defaultDate={selectedDate}
+      />
     </div>
   );
 };

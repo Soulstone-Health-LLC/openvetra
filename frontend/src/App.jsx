@@ -32,7 +32,6 @@ import PatientsPage from "./pages/admin/patients/PatientsPage.jsx";
 import PatientDetailPage from "./pages/admin/patients/PatientDetailPage.jsx";
 import PatientFormPage from "./pages/admin/patients/PatientFormPage.jsx";
 import AppointmentsPage from "./pages/admin/appointments/AppointmentsPage.jsx";
-import AppointmentFormPage from "./pages/admin/appointments/AppointmentFormPage.jsx";
 import VisitsPage from "./pages/admin/visits/VisitsPage.jsx";
 import VisitFormPage from "./pages/admin/visits/VisitFormPage.jsx";
 import VaccinationsPage from "./pages/admin/vaccinations/VaccinationsPage.jsx";
@@ -121,8 +120,6 @@ function App() {
             <Route path="patients/:id" element={<PatientDetailPage />} />
             <Route path="patients/:id/edit" element={<PatientFormPage />} />
             <Route path="appointments" element={<AppointmentsPage />} />
-            <Route path="appointments/new" element={<AppointmentFormPage />} />
-            <Route path="appointments/:id" element={<AppointmentFormPage />} />
             <Route path="visits" element={<VisitsPage />} />
             <Route path="visits/new" element={<VisitFormPage />} />
             <Route path="visits/:id" element={<VisitFormPage />} />

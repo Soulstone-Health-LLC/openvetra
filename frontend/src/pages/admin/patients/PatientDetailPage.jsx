@@ -14,6 +14,7 @@ import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
 import LabResultModal from "../../../components/visits/LabResultModal.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
+import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── constants / helpers ──────────────────────────────────────────────────────
 
@@ -576,70 +577,91 @@ const APPOINTMENT_STATUS_BADGE = {
   "no-show": "danger",
 };
 
-const AppointmentsTab = ({ appointments, patientId }) => {
+const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(appointments.length / PAGE_SIZE);
   const paginated = appointments.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
-  return appointments.length === 0 ? (
-    <p className="text-center py-3">No appointments found.</p>
-  ) : (
+  return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0" aria-label="Appointments">
-          <thead>
-            <tr>
-              <th scope="col">Date &amp; Time</th>
-              <th scope="col">Reason</th>
-              <th scope="col">Status</th>
-              <th scope="col"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map((appt) => (
-              <tr key={appt._id}>
-                <td style={{ whiteSpace: "nowrap" }}>
-                  {appt.scheduled_at
-                    ? new Date(appt.scheduled_at).toLocaleString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })
-                    : "—"}
-                </td>
-                <td>{appt.reason_for_visit ?? "—"}</td>
-                <td>
-                  <StatusBadge
-                    label={appt.status}
-                    map={APPOINTMENT_STATUS_BADGE}
-                  />
-                </td>
-                <td>
-                  <Link
-                    to={`/admin/appointments/${appt._id}/edit`}
-                    className="btn btn-sm btn-outline-secondary"
-                  >
-                    View
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Appointment
+        </button>
       </div>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={appointments.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
+      {appointments.length === 0 ? (
+        <p className="text-center py-3">No appointments found.</p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" aria-label="Appointments">
+              <thead>
+                <tr>
+                  <th scope="col">Date &amp; Time</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((appt) => (
+                  <tr key={appt._id}>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start"
+                        onClick={() => onEdit(appt)}
+                      >
+                        {appt.scheduled_at
+                          ? new Date(appt.scheduled_at).toLocaleString(
+                              undefined,
+                              {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              },
+                            )
+                          : "—"}
+                      </button>
+                    </td>
+                    <td>{appt.reason ?? appt.reason_for_visit ?? "—"}</td>
+                    <td>
+                      <StatusBadge
+                        label={appt.status}
+                        map={APPOINTMENT_STATUS_BADGE}
+                      />
+                    </td>
+                    <td className="text-end" style={{ width: "48px" }}>
+                      <ActionMenu
+                        ariaLabel="Appointment actions"
+                        items={[{ label: "Edit", onClick: () => onEdit(appt) }]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={appointments.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 };
@@ -676,6 +698,7 @@ const PatientDetailPage = () => {
   const [prescriptionModal, setPrescriptionModal] = useState(null); // null | { item: doc | null }
   const [labResultModal, setLabResultModal] = useState(null); // null | { item: doc | null }
   const [vaccinationModal, setVaccinationModal] = useState(null); // null | { item: doc | null }
+  const [apptModal, setApptModal] = useState({ open: false, id: null }); // appointment form modal
 
   useEffect(() => {
     let cancelled = false;
@@ -1009,7 +1032,11 @@ const PatientDetailPage = () => {
             />
           )}
           {activeTab === "appointments" && (
-            <AppointmentsTab appointments={appointments} />
+            <AppointmentsTab
+              appointments={appointments}
+              onAdd={() => setApptModal({ open: true, id: null })}
+              onEdit={(appt) => setApptModal({ open: true, id: appt._id })}
+            />
           )}
           {activeTab === "timeline" && <TimelineTab timeline={timeline} />}
         </div>
@@ -1053,6 +1080,27 @@ const PatientDetailPage = () => {
         visitId={undefined}
         patientId={id}
         item={vaccinationModal?.item ?? null}
+      />
+
+      {/* ── appointment form modal ───────────────────────────── */}
+      <AppointmentFormModal
+        show={apptModal.open}
+        onClose={() => setApptModal({ open: false, id: null })}
+        appointmentId={apptModal.id}
+        defaultPatientId={id}
+        onSaved={(saved) => {
+          setAppointments((prev) => {
+            const idx = prev.findIndex((a) => a._id === saved._id);
+            return idx >= 0
+              ? prev.map((a) => (a._id === saved._id ? saved : a))
+              : [...prev, saved];
+          });
+          setApptModal({ open: false, id: null });
+        }}
+        onDeleted={(deletedId) => {
+          setAppointments((prev) => prev.filter((a) => a._id !== deletedId));
+          setApptModal({ open: false, id: null });
+        }}
       />
 
       {/* ── confirmation modal ────────────────────────────────── */}

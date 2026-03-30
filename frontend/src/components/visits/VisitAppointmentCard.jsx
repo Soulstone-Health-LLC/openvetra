@@ -82,6 +82,7 @@ const VisitAppointmentCard = ({
   onClick,
   onStatusChange,
   onVisitCreated,
+  onEditAppointment,
 }) => {
   const navigate = useNavigate();
   const [actioning, setActioning] = useState(false);
@@ -239,7 +240,10 @@ const VisitAppointmentCard = ({
 
     items.push({
       label: "Edit Appointment",
-      onClick: () => navigate(`/admin/appointments/${appointment._id}`),
+      onClick: () =>
+        onEditAppointment
+          ? onEditAppointment(appointment._id)
+          : navigate(`/admin/appointments/${appointment._id}`),
     });
 
     items.push({ type: "divider" });
