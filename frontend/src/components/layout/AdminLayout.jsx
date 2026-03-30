@@ -154,13 +154,6 @@ const Sidebar = ({ offcanvasId }) => {
             Visits
           </SideNavLink>
           <SideNavLink
-            to="/admin/vaccinations"
-            icon="shield-plus"
-            offcanvasId={offcanvasId}
-          >
-            Vaccinations
-          </SideNavLink>
-          <SideNavLink
             to="/admin/prescriptions"
             icon="capsule"
             offcanvasId={offcanvasId}
@@ -168,11 +161,11 @@ const Sidebar = ({ offcanvasId }) => {
             Prescriptions
           </SideNavLink>
           <SideNavLink
-            to="/admin/diagnoses"
-            icon="search"
+            to="/admin/vaccinations"
+            icon="shield-plus"
             offcanvasId={offcanvasId}
           >
-            Diagnoses
+            Vaccinations
           </SideNavLink>
           <SideNavLink
             to="/admin/lab-results"
@@ -210,6 +203,20 @@ const Sidebar = ({ offcanvasId }) => {
         {isAdmin && (
           <NavGroup label="Management">
             <SideNavLink
+              to="/admin/clients"
+              icon="person-vcard"
+              offcanvasId={offcanvasId}
+            >
+              Clients
+            </SideNavLink>
+            <SideNavLink
+              to="/admin/settings"
+              icon="gear"
+              offcanvasId={offcanvasId}
+            >
+              Settings
+            </SideNavLink>
+            <SideNavLink
               to="/admin/users"
               icon="people"
               offcanvasId={offcanvasId}
@@ -230,13 +237,6 @@ const Sidebar = ({ offcanvasId }) => {
             >
               Code Catalog
             </SideNavLink>
-            <SideNavLink
-              to="/admin/clients"
-              icon="person-vcard"
-              offcanvasId={offcanvasId}
-            >
-              Clients
-            </SideNavLink>
           </NavGroup>
         )}
 
@@ -249,18 +249,6 @@ const Sidebar = ({ offcanvasId }) => {
             Reports
           </SideNavLink>
         </NavGroup>
-
-        {isAdmin && (
-          <NavGroup label="Practice">
-            <SideNavLink
-              to="/admin/settings"
-              icon="gear"
-              offcanvasId={offcanvasId}
-            >
-              Settings
-            </SideNavLink>
-          </NavGroup>
-        )}
       </ul>
 
       {/* ── Date / time footer ── */}
@@ -376,7 +364,10 @@ const AdminLayout = () => {
                     textTransform: "capitalize",
                   }}
                 >
-                  {user?.staff_role ?? (user?.app_role === "pet_owner" ? "Pet Owner" : user?.app_role ?? "")}
+                  {user?.staff_role ??
+                    (user?.app_role === "pet_owner"
+                      ? "Pet Owner"
+                      : (user?.app_role ?? ""))}
                 </div>
               </div>
             </button>
@@ -459,7 +450,12 @@ const AdminLayout = () => {
         <main
           id="main-content"
           className="flex-grow-1 p-3 p-md-4 panel-light"
-          style={{ overflowY: "auto", minHeight: 0, display: "flex", flexDirection: "column" }}
+          style={{
+            overflowY: "auto",
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+          }}
         >
           <Outlet />
         </main>

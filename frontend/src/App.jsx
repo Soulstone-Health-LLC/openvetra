@@ -38,8 +38,6 @@ import VaccinationsPage from "./pages/admin/vaccinations/VaccinationsPage.jsx";
 import VaccinationFormPage from "./pages/admin/vaccinations/VaccinationFormPage.jsx";
 import PrescriptionsPage from "./pages/admin/prescriptions/PrescriptionsPage.jsx";
 import PrescriptionFormPage from "./pages/admin/prescriptions/PrescriptionFormPage.jsx";
-import DiagnosesPage from "./pages/admin/diagnoses/DiagnosesPage.jsx";
-import DiagnosisFormPage from "./pages/admin/diagnoses/DiagnosisFormPage.jsx";
 import LabResultsPage from "./pages/admin/lab-results/LabResultsPage.jsx";
 import LabResultFormPage from "./pages/admin/lab-results/LabResultFormPage.jsx";
 
@@ -135,9 +133,6 @@ function App() {
               path="prescriptions/:id"
               element={<PrescriptionFormPage />}
             />
-            <Route path="diagnoses" element={<DiagnosesPage />} />
-            <Route path="diagnoses/new" element={<DiagnosisFormPage />} />
-            <Route path="diagnoses/:id" element={<DiagnosisFormPage />} />
             <Route path="lab-results" element={<LabResultsPage />} />
             <Route path="lab-results/new" element={<LabResultFormPage />} />
             <Route path="lab-results/:id" element={<LabResultFormPage />} />
