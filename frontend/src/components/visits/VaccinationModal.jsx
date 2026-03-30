@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../api/vaccinations.js";
+import * as locationsApi from "../../api/locations.js";
 import * as usersApi from "../../api/users.js";
 import * as personsApi from "../../api/persons.js";
 import CodePicker from "../common/CodePicker.jsx";
@@ -65,18 +66,25 @@ const VaccinationModal = ({
   const [apiError, setApiError] = useState(null);
   const [users, setUsers] = useState([]);
   const [persons, setPersons] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [selectedLocationId, setSelectedLocationId] = useState("");
 
   // ── existing-vaccinations state ──
   const [existing, setExisting] = useState([]);
   const [existingLoading, setExistingLoading] = useState(false);
   const [associating, setAssociating] = useState(null); // vax._id being linked
 
-  // Load providers once on mount
+  // Load providers and locations once on mount
   useEffect(() => {
-    Promise.all([usersApi.getAll(), personsApi.getAll()])
-      .then(([uRes, pRes]) => {
+    Promise.all([
+      usersApi.getAll(),
+      personsApi.getAll(),
+      locationsApi.getAll({ is_active: true }),
+    ])
+      .then(([uRes, pRes, locRes]) => {
         setUsers(uRes.data ?? []);
         setPersons(pRes.data ?? []);
+        setLocations(locRes.data ?? []);
       })
       .catch(() => {});
   }, []);
@@ -100,6 +108,9 @@ const VaccinationModal = ({
       setVaccineMode("catalog");
       setCatalogDueIntervalDays(null);
       setActiveTab("new");
+      setSelectedLocationId(
+        item?.location_id ? String(item.location_id) : (locationId ?? ""),
+      );
       setForm(
         item
           ? {
@@ -178,6 +189,8 @@ const VaccinationModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!locationId && !selectedLocationId)
+      errs.location_id = "Location is required.";
     if (!form.vaccine_name.trim())
       errs.vaccine_name = "Vaccine name is required.";
     if (!form.administered_at)
@@ -211,7 +224,7 @@ const VaccinationModal = ({
       const payload = {
         patient_id: patientId,
         visit_id: visitId,
-        location_id: locationId,
+        location_id: selectedLocationId || locationId,
         vaccine_name: form.vaccine_name.trim(),
         administered_at: form.administered_at,
         manufacturer: form.manufacturer.trim() || undefined,
@@ -280,7 +293,7 @@ const VaccinationModal = ({
           </div>
 
           {/* ── Tabs ── */}
-          {!item && (
+          {!item && !!visitId && (
             <div className="border-bottom px-3">
               <ul className="nav nav-underline nav-fill" role="tablist">
                 <li className="nav-item" role="presentation">
@@ -390,6 +403,43 @@ const VaccinationModal = ({
                 </div>
 
                 <div className="row g-3">
+                  {/* Location — shown when not pre-supplied by a visit */}
+                  {!locationId && (
+                    <div className="col-12">
+                      <label htmlFor="vax-location_id" className="form-label">
+                        Location{" "}
+                        <span className="text-danger" aria-hidden="true">
+                          *
+                        </span>
+                      </label>
+                      <select
+                        id="vax-location_id"
+                        className={`form-select${errors.location_id ? " is-invalid" : ""}`}
+                        value={selectedLocationId}
+                        onChange={(e) => {
+                          setSelectedLocationId(e.target.value);
+                          if (errors.location_id)
+                            setErrors((prev) => ({
+                              ...prev,
+                              location_id: undefined,
+                            }));
+                        }}
+                      >
+                        <option value="">— Select location —</option>
+                        {locations.map((loc) => (
+                          <option key={loc._id} value={loc._id}>
+                            {loc.name}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.location_id && (
+                        <div className="invalid-feedback">
+                          {errors.location_id}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Date Administered */}
                   <div className="col-sm-6 col-md-4">
                     <DateInput
@@ -551,7 +601,7 @@ const VaccinationModal = ({
           )}
 
           {/* ── Link Existing tab ── */}
-          {activeTab === "existing" && !item && (
+          {activeTab === "existing" && !item && !!visitId && (
             <>
               <div className="modal-body">
                 {existingLoading ? (
@@ -587,9 +637,7 @@ const VaccinationModal = ({
                               fmt(vax.administered_at),
                               vax.manufacturer,
                               vax.lot_number ? `Lot ${vax.lot_number}` : null,
-                              vax.due_date
-                                ? `Due ${fmt(vax.due_date)}`
-                                : null,
+                              vax.due_date ? `Due ${fmt(vax.due_date)}` : null,
                             ]
                               .filter(Boolean)
                               .join(" · ")}

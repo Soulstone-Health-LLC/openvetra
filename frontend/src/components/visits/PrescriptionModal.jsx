@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as prescriptionsApi from "../../api/prescriptions.js";
+import * as locationsApi from "../../api/locations.js";
 import * as usersApi from "../../api/users.js";
 import * as personsApi from "../../api/persons.js";
 import CodePicker from "../common/CodePicker.jsx";
@@ -84,6 +85,8 @@ const PrescriptionModal = ({
   const [apiError, setApiError] = useState(null);
   const [users, setUsers] = useState([]);
   const [persons, setPersons] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [selectedLocationId, setSelectedLocationId] = useState("");
 
   // ── existing-prescriptions state ──
   const [existing, setExisting] = useState([]);
@@ -92,12 +95,17 @@ const PrescriptionModal = ({
 
   const vetPersons = persons.filter((p) => p.staff_role === "veterinarian");
 
-  // Load providers once on mount (non-critical — silently ignore failures)
+  // Load providers and locations once on mount (non-critical — silently ignore failures)
   useEffect(() => {
-    Promise.all([usersApi.getAll(), personsApi.getAll()])
-      .then(([uRes, pRes]) => {
+    Promise.all([
+      usersApi.getAll(),
+      personsApi.getAll(),
+      locationsApi.getAll({ is_active: true }),
+    ])
+      .then(([uRes, pRes, locRes]) => {
         setUsers(uRes.data ?? []);
         setPersons(pRes.data ?? []);
+        setLocations(locRes.data ?? []);
       })
       .catch(() => {});
   }, []);
@@ -120,6 +128,9 @@ const PrescriptionModal = ({
       setErrors({});
       setMedicationMode("catalog");
       setActiveTab("new");
+      setSelectedLocationId(
+        item?.location_id ? String(item.location_id) : (locationId ?? ""),
+      );
       setForm(
         item
           ? {
@@ -199,6 +210,8 @@ const PrescriptionModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!locationId && !selectedLocationId)
+      errs.location_id = "Location is required.";
     if (!form.medication_name.trim())
       errs.medication_name = "Medication name is required.";
     if (!form.dosage.trim()) errs.dosage = "Dosage is required.";
@@ -224,7 +237,7 @@ const PrescriptionModal = ({
       const payload = {
         patient_id: patientId,
         visit_id: visitId,
-        location_id: locationId,
+        location_id: selectedLocationId || locationId,
         medication_name: form.medication_name.trim(),
         dosage: form.dosage.trim(),
         frequency: form.frequency.trim(),
@@ -296,7 +309,7 @@ const PrescriptionModal = ({
           </div>
 
           {/* ── Tabs ── */}
-          {!item && (
+          {!item && !!visitId && (
             <div className="border-bottom px-3">
               <ul className="nav nav-underline nav-fill" role="tablist">
                 <li className="nav-item" role="presentation">
@@ -380,7 +393,10 @@ const PrescriptionModal = ({
                     />
                   ) : (
                     <div>
-                      <label htmlFor="rx-medication_name" className="form-label">
+                      <label
+                        htmlFor="rx-medication_name"
+                        className="form-label"
+                      >
                         Medication Name{" "}
                         <span className="text-danger" aria-hidden="true">
                           *
@@ -406,6 +422,43 @@ const PrescriptionModal = ({
                 </div>
 
                 <div className="row g-3">
+                  {/* Location — shown when not pre-supplied by a visit */}
+                  {!locationId && (
+                    <div className="col-12">
+                      <label htmlFor="rx-location_id" className="form-label">
+                        Location{" "}
+                        <span className="text-danger" aria-hidden="true">
+                          *
+                        </span>
+                      </label>
+                      <select
+                        id="rx-location_id"
+                        className={`form-select${errors.location_id ? " is-invalid" : ""}`}
+                        value={selectedLocationId}
+                        onChange={(e) => {
+                          setSelectedLocationId(e.target.value);
+                          if (errors.location_id)
+                            setErrors((prev) => ({
+                              ...prev,
+                              location_id: undefined,
+                            }));
+                        }}
+                      >
+                        <option value="">— Select location —</option>
+                        {locations.map((loc) => (
+                          <option key={loc._id} value={loc._id}>
+                            {loc.name}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.location_id && (
+                        <div className="invalid-feedback">
+                          {errors.location_id}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Dosage */}
                   <div className="col-sm-6 col-md-4">
                     <label htmlFor="rx-dosage" className="form-label">
@@ -631,7 +684,7 @@ const PrescriptionModal = ({
           )}
 
           {/* ── Link Existing tab ── */}
-          {activeTab === "existing" && !item && (
+          {activeTab === "existing" && !item && !!visitId && (
             <>
               <div className="modal-body">
                 {existingLoading ? (

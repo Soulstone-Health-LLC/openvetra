@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as labResultsApi from "../../api/labResults.js";
+import * as locationsApi from "../../api/locations.js";
 import CodePicker from "../common/CodePicker.jsx";
 import DateInput from "../common/DateInput.jsx";
 
@@ -72,6 +73,16 @@ const LabResultModal = ({
   const [existing, setExisting] = useState([]);
   const [existingLoading, setExistingLoading] = useState(false);
   const [associating, setAssociating] = useState(null); // lr._id being linked
+  const [locations, setLocations] = useState([]);
+  const [selectedLocationId, setSelectedLocationId] = useState("");
+
+  // Load locations once on mount (non-critical — silently ignore failures)
+  useEffect(() => {
+    locationsApi
+      .getAll({ is_active: true })
+      .then((res) => setLocations(res.data ?? []))
+      .catch(() => {});
+  }, []);
 
   // Initialise Bootstrap modal once
   useEffect(() => {
@@ -91,6 +102,9 @@ const LabResultModal = ({
       setErrors({});
       setTestNameMode("catalog");
       setActiveTab("new");
+      setSelectedLocationId(
+        item?.location_id ? String(item.location_id) : (locationId ?? ""),
+      );
       setForm(
         item
           ? {
@@ -141,6 +155,8 @@ const LabResultModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!locationId && !selectedLocationId)
+      errs.location_id = "Location is required.";
     if (!form.test_name.trim()) errs.test_name = "Test name is required.";
     if (!form.result_value.trim())
       errs.result_value = "Result value is required.";
@@ -160,7 +176,7 @@ const LabResultModal = ({
       const payload = {
         patient_id: patientId,
         visit_id: visitId,
-        location_id: locationId,
+        location_id: selectedLocationId || locationId,
         test_name: form.test_name.trim(),
         result_value: form.result_value.trim(),
         unit: form.unit.trim() || undefined,
@@ -228,7 +244,7 @@ const LabResultModal = ({
           </div>
 
           {/* ── Tabs ── */}
-          {!item && (
+          {!item && !!visitId && (
             <div className="border-bottom px-3">
               <ul className="nav nav-underline nav-fill" role="tablist">
                 <li className="nav-item" role="presentation">
@@ -338,6 +354,43 @@ const LabResultModal = ({
                 </div>
 
                 <div className="row g-3">
+                  {/* Location — shown when not pre-supplied by a visit */}
+                  {!locationId && (
+                    <div className="col-12">
+                      <label htmlFor="lr-location_id" className="form-label">
+                        Location{" "}
+                        <span className="text-danger" aria-hidden="true">
+                          *
+                        </span>
+                      </label>
+                      <select
+                        id="lr-location_id"
+                        className={`form-select${errors.location_id ? " is-invalid" : ""}`}
+                        value={selectedLocationId}
+                        onChange={(e) => {
+                          setSelectedLocationId(e.target.value);
+                          if (errors.location_id)
+                            setErrors((prev) => ({
+                              ...prev,
+                              location_id: undefined,
+                            }));
+                        }}
+                      >
+                        <option value="">— Select location —</option>
+                        {locations.map((loc) => (
+                          <option key={loc._id} value={loc._id}>
+                            {loc.name}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.location_id && (
+                        <div className="invalid-feedback">
+                          {errors.location_id}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Result Value */}
                   <div className="col-sm-5">
                     <label htmlFor="lr-result_value" className="form-label">
@@ -495,7 +548,7 @@ const LabResultModal = ({
           )}
 
           {/* ── Link Existing tab ── */}
-          {activeTab === "existing" && !item && (
+          {activeTab === "existing" && !item && !!visitId && (
             <>
               <div className="modal-body">
                 {existingLoading ? (

@@ -265,7 +265,7 @@ const DiagnosisModal = ({
           </div>
 
           {/* ── Tabs ── */}
-          {!item && (
+          {!item && !!visitId && (
             <div className="border-bottom px-3">
               <ul className="nav nav-underline nav-fill" role="tablist">
                 <li className="nav-item" role="presentation">
@@ -535,7 +535,7 @@ const DiagnosisModal = ({
           )}
 
           {/* ── Link Existing tab ── */}
-          {activeTab === "existing" && !item && (
+          {activeTab === "existing" && !item && !!visitId && (
             <>
               <div className="modal-body">
                 {existingLoading ? (

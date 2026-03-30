@@ -10,6 +10,10 @@ import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
+import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
+import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
+import LabResultModal from "../../../components/visits/LabResultModal.jsx";
+import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 
 // ─── constants / helpers ──────────────────────────────────────────────────────
 
@@ -174,214 +178,335 @@ const VisitsTab = ({ visits }) => {
   );
 };
 
-const VaccinationsTab = ({ vaccinations, onToggleHide, actioning }) => {
+const VaccinationsTab = ({
+  vaccinations,
+  onAdd,
+  onEdit,
+  onToggleHide,
+  actioning,
+}) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(vaccinations.length / PAGE_SIZE);
   const paginated = vaccinations.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
-  return vaccinations.length === 0 ? (
-    <p className="text-center py-3">No vaccination records found.</p>
-  ) : (
+  return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0" aria-label="Vaccinations">
-          <thead>
-            <tr>
-              <th scope="col">Vaccine</th>
-              <th scope="col">Administered</th>
-              <th scope="col">Due Date</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map((v) => (
-              <tr key={v._id}>
-                <td>{v.vaccine_name}</td>
-                <td>{formatDate(v.administered_at)}</td>
-                <td>
-                  {v.due_date ? formatDate(v.due_date) : "—"}
-                  {v.due_date && v.hidden_from_overdue && (
-                    <span
-                      className="badge bg-secondary ms-2"
-                      title="Hidden from Overdue list"
-                    >
-                      Hidden
-                    </span>
-                  )}
-                </td>
-                <td className="text-end" style={{ width: "48px" }}>
-                  {v.due_date && (
-                    <ActionMenu
-                      ariaLabel="Actions"
-                      disabled={actioning}
-                      items={[
-                        {
-                          label: v.hidden_from_overdue
-                            ? "Show in Overdue"
-                            : "Hide from Overdue",
-                          onClick: () =>
-                            onToggleHide(v._id, !v.hidden_from_overdue),
-                        },
-                      ]}
-                    />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Vaccination
+        </button>
       </div>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={vaccinations.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
+      {vaccinations.length === 0 ? (
+        <p className="text-center py-3">No vaccination records found.</p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" aria-label="Vaccinations">
+              <thead>
+                <tr>
+                  <th scope="col">Vaccine</th>
+                  <th scope="col">Administered</th>
+                  <th scope="col">Due Date</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((v) => (
+                  <tr key={v._id}>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start"
+                        onClick={() => onEdit(v)}
+                      >
+                        <span className="btn-link">{v.vaccine_name}</span>
+                      </button>
+                    </td>
+                    <td>{formatDate(v.administered_at)}</td>
+                    <td>
+                      {v.due_date ? formatDate(v.due_date) : "—"}
+                      {v.due_date && v.hidden_from_overdue && (
+                        <span
+                          className="badge bg-secondary ms-2"
+                          title="Hidden from Overdue list"
+                        >
+                          Hidden
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-end" style={{ width: "48px" }}>
+                      <ActionMenu
+                        ariaLabel="Actions"
+                        disabled={actioning}
+                        items={[
+                          { label: "Edit", onClick: () => onEdit(v) },
+                          ...(v.due_date
+                            ? [
+                                {
+                                  label: v.hidden_from_overdue
+                                    ? "Show in Overdue"
+                                    : "Hide from Overdue",
+                                  onClick: () =>
+                                    onToggleHide(v._id, !v.hidden_from_overdue),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={vaccinations.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 };
 
-const PrescriptionsTab = ({ prescriptions }) => {
+const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(prescriptions.length / PAGE_SIZE);
   const paginated = prescriptions.slice(
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
-  return prescriptions.length === 0 ? (
-    <p className="text-center py-3">No prescriptions found.</p>
-  ) : (
+  return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0" aria-label="Prescriptions">
-          <thead>
-            <tr>
-              <th scope="col">Medication</th>
-              <th scope="col">Dosage</th>
-              <th scope="col">Start Date</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map((p) => (
-              <tr key={p._id}>
-                <td>{p.medication_name}</td>
-                <td>{p.dosage}</td>
-                <td>{formatDate(p.start_date)}</td>
-                <td>
-                  <StatusBadge label={p.status} map={PRESCRIPTION_BADGE} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Prescription
+        </button>
       </div>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={prescriptions.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
+      {prescriptions.length === 0 ? (
+        <p className="text-center py-3">No prescriptions found.</p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table
+              className="table table-hover mb-0"
+              aria-label="Prescriptions"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Medication</th>
+                  <th scope="col">Dosage</th>
+                  <th scope="col">Start Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((p) => (
+                  <tr key={p._id}>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start"
+                        onClick={() => onEdit(p)}
+                      >
+                        <span className="btn-link">{p.medication_name}</span>
+                      </button>
+                    </td>
+                    <td>{p.dosage}</td>
+                    <td>{formatDate(p.start_date)}</td>
+                    <td>
+                      <StatusBadge label={p.status} map={PRESCRIPTION_BADGE} />
+                    </td>
+                    <td className="text-end" style={{ width: "48px" }}>
+                      <ActionMenu
+                        ariaLabel="Actions"
+                        items={[{ label: "Edit", onClick: () => onEdit(p) }]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={prescriptions.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 };
 
-const DiagnosesTab = ({ diagnoses }) => {
+const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(diagnoses.length / PAGE_SIZE);
   const paginated = diagnoses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  return diagnoses.length === 0 ? (
-    <p className="text-center py-3">No diagnoses found.</p>
-  ) : (
+  return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0" aria-label="Diagnoses">
-          <thead>
-            <tr>
-              <th scope="col">Description</th>
-              <th scope="col">Date</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map((d) => (
-              <tr key={d._id}>
-                <td>{d.description}</td>
-                <td>{formatDate(d.diagnosed_at)}</td>
-                <td>
-                  <StatusBadge label={d.status} map={DIAGNOSIS_BADGE} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Diagnosis
+        </button>
       </div>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={diagnoses.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
+      {diagnoses.length === 0 ? (
+        <p className="text-center py-3">No diagnoses found.</p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" aria-label="Diagnoses">
+              <thead>
+                <tr>
+                  <th scope="col">Description</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((d) => (
+                  <tr key={d._id}>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start"
+                        onClick={() => onEdit(d)}
+                      >
+                        <span className="btn-link">{d.description}</span>
+                      </button>
+                    </td>
+                    <td>{formatDate(d.diagnosed_at)}</td>
+                    <td>
+                      <StatusBadge label={d.status} map={DIAGNOSIS_BADGE} />
+                    </td>
+                    <td className="text-end" style={{ width: "48px" }}>
+                      <ActionMenu
+                        ariaLabel="Actions"
+                        items={[{ label: "Edit", onClick: () => onEdit(d) }]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={diagnoses.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 };
 
-const LabResultsTab = ({ labResults }) => {
+const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(labResults.length / PAGE_SIZE);
   const paginated = labResults.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  return labResults.length === 0 ? (
-    <p className="text-center py-3">No lab results found.</p>
-  ) : (
+  return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0" aria-label="Lab Results">
-          <thead>
-            <tr>
-              <th scope="col">Test</th>
-              <th scope="col">Result</th>
-              <th scope="col">Date</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.map((r) => (
-              <tr key={r._id}>
-                <td>{r.test_name}</td>
-                <td>
-                  {r.result_value
-                    ? `${r.result_value}${r.units ? ` ${r.units}` : ""}`
-                    : "—"}
-                </td>
-                <td>{formatDate(r.collected_at ?? r.createdAt)}</td>
-                <td>
-                  <StatusBadge label={r.status} map={LAB_BADGE} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Add Lab Result
+        </button>
       </div>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={labResults.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
+      {labResults.length === 0 ? (
+        <p className="text-center py-3">No lab results found.</p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" aria-label="Lab Results">
+              <thead>
+                <tr>
+                  <th scope="col">Test</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((r) => (
+                  <tr key={r._id}>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-start"
+                        onClick={() => onEdit(r)}
+                      >
+                        <span className="btn-link">{r.test_name}</span>
+                      </button>
+                    </td>
+                    <td>
+                      {r.result_value
+                        ? `${r.result_value}${r.units ? ` ${r.units}` : ""}`
+                        : "—"}
+                    </td>
+                    <td>{formatDate(r.collected_at ?? r.createdAt)}</td>
+                    <td>
+                      <StatusBadge label={r.status} map={LAB_BADGE} />
+                    </td>
+                    <td className="text-end" style={{ width: "48px" }}>
+                      <ActionMenu
+                        ariaLabel="Actions"
+                        items={[{ label: "Edit", onClick: () => onEdit(r) }]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={labResults.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 };
@@ -523,12 +648,12 @@ const AppointmentsTab = ({ appointments, patientId }) => {
 
 const TABS = [
   { key: "overview", label: "Overview" },
-  { key: "visits", label: "Visits" },
-  { key: "vaccinations", label: "Vaccinations" },
-  { key: "prescriptions", label: "Prescriptions" },
-  { key: "diagnoses", label: "Diagnoses" },
-  { key: "lab-results", label: "Lab Results" },
   { key: "appointments", label: "Appointments" },
+  { key: "visits", label: "Visits" },
+  { key: "diagnoses", label: "Diagnoses" },
+  { key: "prescriptions", label: "Prescriptions" },
+  { key: "lab-results", label: "Lab Results" },
+  { key: "vaccinations", label: "Vaccinations" },
   { key: "timeline", label: "Timeline" },
 ];
 
@@ -547,6 +672,10 @@ const PatientDetailPage = () => {
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null); // { title, message, onConfirm, variant?, confirmLabel? }
   const [deceasedDate, setDeceasedDate] = useState("");
+  const [diagnosisModal, setDiagnosisModal] = useState(null); // null | { item: doc | null }
+  const [prescriptionModal, setPrescriptionModal] = useState(null); // null | { item: doc | null }
+  const [labResultModal, setLabResultModal] = useState(null); // null | { item: doc | null }
+  const [vaccinationModal, setVaccinationModal] = useState(null); // null | { item: doc | null }
 
   useEffect(() => {
     let cancelled = false;
@@ -683,6 +812,36 @@ const PatientDetailPage = () => {
       },
     });
   };
+  const makeTimelineSaved = (key, setModal) => (doc) => {
+    setTimelineData((prev) => {
+      const existing = prev?.[key] ?? [];
+      const idx = existing.findIndex((x) => x._id === doc._id);
+      const updated =
+        idx === -1
+          ? [doc, ...existing]
+          : existing.map((x) => (x._id === doc._id ? doc : x));
+      return { ...prev, [key]: updated };
+    });
+    setModal(null);
+  };
+
+  const handleDiagnosisSaved = makeTimelineSaved(
+    "diagnoses",
+    setDiagnosisModal,
+  );
+  const handlePrescriptionSaved = makeTimelineSaved(
+    "prescriptions",
+    setPrescriptionModal,
+  );
+  const handleLabResultSaved = makeTimelineSaved(
+    "lab_results",
+    setLabResultModal,
+  );
+  const handleVaccinationSaved = makeTimelineSaved(
+    "vaccinations",
+    setVaccinationModal,
+  );
+
   const handleToggleHideVaccination = async (vaccinationId, newValue) => {
     setActioning(true);
     try {
@@ -738,6 +897,28 @@ const PatientDetailPage = () => {
   const labResults = td.lab_results ?? [];
   const timeline = td.timeline ?? [];
 
+  // ── tab counts ────────────────────────────────────────────────────────────
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const tabCounts = {
+    appointments: appointments.filter(
+      (a) => a.scheduled_at && new Date(a.scheduled_at) >= todayStart,
+    ).length,
+    visits: visits.length,
+    diagnoses: diagnoses.filter(
+      (d) => d.status === "working" || d.status === "confirmed",
+    ).length,
+    prescriptions: prescriptions.filter((p) => p.status === "active").length,
+    "lab-results": labResults.filter((r) => r.status === "final").length,
+    vaccinations: vaccinations.filter((v) => {
+      if (!v.due_date) return false;
+      const due = new Date(v.due_date);
+      if (due < todayStart) return !v.hidden_from_overdue;
+      return true;
+    }).length,
+  };
+
   return (
     <div>
       {/* ── breadcrumb ────────────────────────────────────────── */}
@@ -778,6 +959,11 @@ const PatientDetailPage = () => {
                   onClick={() => setActiveTab(key)}
                 >
                   {label}
+                  {tabCounts[key] > 0 && (
+                    <span className="badge bg-secondary ms-2">
+                      {tabCounts[key]}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -795,16 +981,32 @@ const PatientDetailPage = () => {
           {activeTab === "vaccinations" && (
             <VaccinationsTab
               vaccinations={vaccinations}
+              onAdd={() => setVaccinationModal({ item: null })}
+              onEdit={(v) => setVaccinationModal({ item: v })}
               onToggleHide={handleToggleHideVaccination}
               actioning={actioning}
             />
           )}
           {activeTab === "prescriptions" && (
-            <PrescriptionsTab prescriptions={prescriptions} />
+            <PrescriptionsTab
+              prescriptions={prescriptions}
+              onAdd={() => setPrescriptionModal({ item: null })}
+              onEdit={(p) => setPrescriptionModal({ item: p })}
+            />
           )}
-          {activeTab === "diagnoses" && <DiagnosesTab diagnoses={diagnoses} />}
+          {activeTab === "diagnoses" && (
+            <DiagnosesTab
+              diagnoses={diagnoses}
+              onAdd={() => setDiagnosisModal({ item: null })}
+              onEdit={(d) => setDiagnosisModal({ item: d })}
+            />
+          )}
           {activeTab === "lab-results" && (
-            <LabResultsTab labResults={labResults} />
+            <LabResultsTab
+              labResults={labResults}
+              onAdd={() => setLabResultModal({ item: null })}
+              onEdit={(r) => setLabResultModal({ item: r })}
+            />
           )}
           {activeTab === "appointments" && (
             <AppointmentsTab appointments={appointments} />
@@ -812,6 +1014,46 @@ const PatientDetailPage = () => {
           {activeTab === "timeline" && <TimelineTab timeline={timeline} />}
         </div>
       </div>
+
+      {/* ── diagnosis modal ──────────────────────────────────── */}
+      <DiagnosisModal
+        show={!!diagnosisModal}
+        onClose={() => setDiagnosisModal(null)}
+        onSaved={handleDiagnosisSaved}
+        visitId={undefined}
+        patientId={id}
+        item={diagnosisModal?.item ?? null}
+      />
+
+      {/* ── prescription modal ───────────────────────────────── */}
+      <PrescriptionModal
+        show={!!prescriptionModal}
+        onClose={() => setPrescriptionModal(null)}
+        onSaved={handlePrescriptionSaved}
+        visitId={undefined}
+        patientId={id}
+        item={prescriptionModal?.item ?? null}
+      />
+
+      {/* ── lab result modal ─────────────────────────────────── */}
+      <LabResultModal
+        show={!!labResultModal}
+        onClose={() => setLabResultModal(null)}
+        onSaved={handleLabResultSaved}
+        visitId={undefined}
+        patientId={id}
+        item={labResultModal?.item ?? null}
+      />
+
+      {/* ── vaccination modal ────────────────────────────────── */}
+      <VaccinationModal
+        show={!!vaccinationModal}
+        onClose={() => setVaccinationModal(null)}
+        onSaved={handleVaccinationSaved}
+        visitId={undefined}
+        patientId={id}
+        item={vaccinationModal?.item ?? null}
+      />
 
       {/* ── confirmation modal ────────────────────────────────── */}
       {confirm && (
