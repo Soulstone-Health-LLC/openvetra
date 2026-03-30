@@ -1,9 +1,13 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import * as diagnosesApi from "../../api/diagnoses.js";
 import * as vaccinationsApi from "../../api/vaccinations.js";
 import * as prescriptionsApi from "../../api/prescriptions.js";
 import * as labResultsApi from "../../api/labResults.js";
+import * as appointmentsApi from "../../api/appointments.js";
+import * as visitsApi from "../../api/visits.js";
+import ActionMenu from "../common/ActionMenu.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -83,7 +87,14 @@ const EmptySection = ({ label }) => (
  *   appointment — selected appointment document (for action button context)
  *   visit       — linked visit document or null
  */
-const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
+const PatientDetailPanel = ({
+  patient,
+  client,
+  appointment,
+  visit,
+  onStatusChange,
+  onEditAppointment,
+}) => {
   const navigate = useNavigate();
 
   const [diagnoses, setDiagnoses] = useState([]);
@@ -142,25 +153,119 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
     };
   }, [patient?._id]);
 
-  // ── visit action button (mirrors card action) ────────────────────────────
-  const renderPanelAction = () => {
-    if (!appointment) return null;
-    const { status } = appointment;
+  // ── action menu ──────────────────────────────────────────────────────
+  const ALL_STATUSES = [
+    { value: "scheduled", label: "Scheduled" },
+    { value: "confirmed", label: "Confirmed" },
+    { value: "checked-in", label: "Checked In" },
+    { value: "in-progress", label: "In Progress" },
+    { value: "completed", label: "Completed" },
+    { type: "divider" },
+    { value: "no-show", label: "No Show", variant: "danger" },
+    { value: "cancelled", label: "Cancelled", variant: "danger" },
+  ];
 
-    if (status === "completed" && visit) {
-      return (
-        <button
-          type="button"
-          className="btn btn-outline-success btn-sm"
-          onClick={() => navigate(`/admin/visits/${visit._id}`)}
-        >
-          <i className="bi bi-clipboard2-check me-1" aria-hidden="true" />
-          View Visit
-        </button>
-      );
+  const buildMenuItems = () => {
+    const items = [];
+
+    if (appointment) {
+      items.push({
+        label: "Edit Appointment",
+        onClick: () =>
+          onEditAppointment
+            ? onEditAppointment(appointment._id)
+            : navigate(`/admin/appointments/${appointment._id}`),
+      });
+      items.push({ type: "divider" });
+      items.push({
+        type: "submenu",
+        label: "Change Status",
+        items: ALL_STATUSES.map((s) =>
+          s.type === "divider"
+            ? { type: "divider" }
+            : {
+                label: s.label,
+                variant: s.variant,
+                onClick: async () => {
+                  try {
+                    const r = await appointmentsApi.updateStatus(
+                      appointment._id,
+                      s.value,
+                    );
+                    onStatusChange?.(r.data);
+                    toast.success(`Status changed to ${s.label}.`);
+                  } catch {
+                    toast.error("Failed to update status.");
+                  }
+                },
+              },
+        ),
+      });
     }
-    return null;
+
+    if (visit) {
+      if (items.length > 0) items.push({ type: "divider" });
+      items.push({
+        label:
+          visit.status === "completed" ? "View Visit Note" : "Open Visit Note",
+        onClick: () => navigate(`/admin/visits/${visit._id}`),
+      });
+    }
+
+    return items;
   };
+
+  const menuItems = buildMenuItems();
+
+  const [openingVisit, setOpeningVisit] = useState(false);
+
+  const handleOpenVisit = async () => {
+    if (visit) {
+      navigate(`/admin/visits/${visit._id}`);
+      return;
+    }
+    if (!appointment) return;
+    setOpeningVisit(true);
+    try {
+      const visitPayload = {
+        patient_id: appointment.patient_id,
+        appointment_id: appointment._id,
+        location_id: appointment.location_id,
+        provider_id: appointment.provider_id,
+        visit_date: new Date().toISOString(),
+        status: "in-progress",
+      };
+      const visitRes = await visitsApi.create(visitPayload);
+      const newVisit = visitRes.data;
+      const apptRes = await appointmentsApi.updateStatus(
+        appointment._id,
+        "in-progress",
+      );
+      onStatusChange?.(apptRes.data);
+      toast.success("Visit started.");
+      navigate(`/admin/visits/${newVisit._id}`);
+    } catch {
+      toast.error("Failed to start visit.");
+    } finally {
+      setOpeningVisit(false);
+    }
+  };
+
+  const handleCheckIn = async () => {
+    try {
+      const r = await appointmentsApi.updateStatus(
+        appointment._id,
+        "checked-in",
+      );
+      onStatusChange?.(r.data);
+      toast.success("Patient checked in.");
+    } catch {
+      toast.error("Failed to check in.");
+    }
+  };
+
+  const showCheckIn =
+    appointment && ["scheduled", "confirmed"].includes(appointment.status);
 
   if (!patient) {
     return (
@@ -177,8 +282,8 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
     <div className="card h-100" style={{ overflowY: "auto" }}>
       {/* ── patient header ─────────────────────────────────────── */}
       <div className="card-body border-bottom pb-3">
-        <div className="d-flex align-items-start justify-content-between gap-2 flex-wrap">
-          <div>
+        <div className="d-flex align-items-start justify-content-between gap-2">
+          <div className="min-w-0 flex-grow-1">
             <h2 className="h5 mb-1 fw-bold">
               <Link
                 to={`/admin/patients/${patient._id}`}
@@ -244,8 +349,43 @@ const PatientDetailPanel = ({ patient, client, appointment, visit }) => {
               )}
             </div>
           </div>
-          <div className="d-flex flex-column align-items-end gap-2">
-            {renderPanelAction()}
+          <div className="d-flex align-items-center gap-2 flex-shrink-0 align-self-start">
+            {showCheckIn && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary"
+                onClick={handleCheckIn}
+              >
+                <i
+                  className="bi bi-box-arrow-in-right me-1"
+                  aria-hidden="true"
+                />
+                Check In
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={handleOpenVisit}
+              disabled={openingVisit}
+            >
+              {openingVisit ? (
+                <span
+                  className="spinner-border spinner-border-sm me-1"
+                  role="status"
+                  aria-hidden="true"
+                />
+              ) : (
+                <i className="bi bi-clipboard2-pulse me-1" aria-hidden="true" />
+              )}
+              Open Visit
+            </button>
+            {menuItems.length > 0 && (
+              <ActionMenu
+                ariaLabel="Appointment/visit actions"
+                items={menuItems}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -1,6 +1,3 @@
-import { useNavigate } from "react-router-dom";
-import ActionMenu from "../common/ActionMenu.jsx";
-
 // ─── constants ────────────────────────────────────────────────────────────────
 
 const VISIT_STATUS_COLORS = {
@@ -49,24 +46,14 @@ const VisitWalkInCard = ({
   isSelected,
   onClick,
 }) => {
-  const navigate = useNavigate();
-
-  const borderColor = VISIT_STATUS_COLORS[visit.status] ?? "#6c757d";
   const isInProgress = visit.status === "in-progress";
-
-  const menuItems = [
-    {
-      label: isInProgress ? "Open Visit Note" : "View Visit Note",
-      onClick: () => navigate(`/admin/visits/${visit._id}`),
-    },
-  ];
 
   return (
     <div
       className="card mb-2"
       style={{
         cursor: "pointer",
-        borderLeft: `4px solid ${borderColor}`,
+        borderLeft: "4px solid #6f42c1",
         backgroundColor: isSelected ? "rgba(13,110,253,0.06)" : undefined,
         transition: "background-color 0.15s",
       }}
@@ -85,14 +72,11 @@ const VisitWalkInCard = ({
           >
             {patient?.name ?? "Unknown Patient"}
           </div>
-          <div onClick={(e) => e.stopPropagation()}>
-            <ActionMenu ariaLabel="Visit actions" items={menuItems} />
-          </div>
         </div>
 
         {/* ── patient info row ── */}
         {patient && (
-          <div className="small text-secondary mb-1">
+          <div className="small mb-1">
             <i className="bi bi-heart-pulse me-1" aria-hidden="true" />
             {[
               SPECIES_LABELS[patient.species] ?? patient.species,
@@ -108,14 +92,14 @@ const VisitWalkInCard = ({
         )}
 
         {/* ── no appointment notice ── */}
-        <div className="small fst-italic text-secondary mb-1">
+        <div className="small fst-italic mb-1">
           <i className="bi bi-person-walking me-1" aria-hidden="true" />
           Walk-in · {formatTime(visit.visit_date)}
         </div>
 
         {/* ── provider ── */}
         {providerName && (
-          <div className="small text-secondary mb-1">
+          <div className="small mb-1">
             <i className="bi bi-person me-1" aria-hidden="true" />
             {providerName}
           </div>
@@ -124,38 +108,13 @@ const VisitWalkInCard = ({
         {/* ── chief complaint (if set) ── */}
         {visit.chief_complaint && (
           <div
-            className="small text-secondary text-truncate mb-2"
+            className="small text-truncate mb-2"
             title={visit.chief_complaint}
           >
             <i className="bi bi-chat-text me-1" aria-hidden="true" />
             {visit.chief_complaint}
           </div>
         )}
-
-        {/* ── bottom row: visit status + action ── */}
-        <div className="d-flex align-items-center justify-content-between gap-2 mt-1">
-          <span
-            className="small fw-semibold"
-            style={{ color: isInProgress ? "#fd7e14" : "#198754" }}
-          >
-            <i className="bi bi-clipboard2-pulse me-1" aria-hidden="true" />
-            {isInProgress ? "In Progress" : "Completed"}
-          </span>
-          <button
-            type="button"
-            className={`btn btn-sm ${isInProgress ? "btn-primary" : "btn-outline-primary"}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/admin/visits/${visit._id}`);
-            }}
-          >
-            <i
-              className={`bi ${isInProgress ? "bi-clipboard2-pulse" : "bi-clipboard2-check"} me-1`}
-              aria-hidden="true"
-            />
-            {isInProgress ? "Open Visit" : "View Visit"}
-          </button>
-        </div>
       </div>
     </div>
   );

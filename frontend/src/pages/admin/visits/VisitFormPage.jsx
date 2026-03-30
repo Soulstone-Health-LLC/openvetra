@@ -274,6 +274,45 @@ const VisitFormPage = () => {
     };
   }, [autoSave, readOnly, cancelAutoSave]);
 
+  // Keep refs to the current id and readOnly state for use in the unmount cleanup
+  const idRef = useRef(id);
+  const readOnlyRef = useRef(readOnly);
+  useEffect(() => {
+    idRef.current = id;
+  }, [id]);
+  useEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
+
+  // Save on unmount if there are unsaved changes (best-effort, fire-and-forget)
+  useEffect(() => {
+    return () => {
+      if (isDirtyRef.current && !readOnlyRef.current && idRef.current) {
+        const data = formDataRef.current;
+        const payload = {
+          chief_complaint: data.chief_complaint || undefined,
+          weight_kg: data.weight_kg !== "" ? Number(data.weight_kg) : undefined,
+          temperature_c:
+            data.temperature_c !== "" ? Number(data.temperature_c) : undefined,
+          heart_rate_bpm:
+            data.heart_rate_bpm !== ""
+              ? Number(data.heart_rate_bpm)
+              : undefined,
+          respiratory_rate:
+            data.respiratory_rate !== ""
+              ? Number(data.respiratory_rate)
+              : undefined,
+          subjective: quillVal(data.subjective),
+          objective: quillVal(data.objective),
+          assessment: quillVal(data.assessment),
+          plan: quillVal(data.plan),
+          additional_notes: quillVal(data.additional_notes),
+        };
+        visitsApi.update(idRef.current, payload).catch(() => {});
+      }
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── 1-second ticker: drives the countdown display ────────────────────────────
   useEffect(() => {
     if (tickerRef.current) clearInterval(tickerRef.current);

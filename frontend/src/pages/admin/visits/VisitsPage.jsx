@@ -404,13 +404,6 @@ const VisitsPage = () => {
     );
   };
 
-  const handleVisitCreated = (newVisit, updatedAppt) => {
-    setVisits((prev) => [...prev, newVisit]);
-    setAppointments((prev) =>
-      prev.map((a) => (a._id === updatedAppt._id ? updatedAppt : a)),
-    );
-  };
-
   const handleWalkInCreated = (newVisit) => {
     setVisits((prev) => [...prev, newVisit]);
     setShowWalkInModal(false);
@@ -820,11 +813,6 @@ const VisitsPage = () => {
                     providerName={getProviderName(item.provider_id)}
                     isSelected={selectedAppointmentId === id}
                     onClick={() => handleSelectAppointment(id)}
-                    onStatusChange={handleStatusChange}
-                    onVisitCreated={handleVisitCreated}
-                    onEditAppointment={(apptId) =>
-                      setApptEditModal({ open: true, id: apptId })
-                    }
                   />
                 ) : (
                   <VisitWalkInCard
@@ -849,6 +837,10 @@ const VisitsPage = () => {
             client={selectedClient}
             appointment={selectedAppointment}
             visit={selectedVisit}
+            onStatusChange={handleStatusChange}
+            onEditAppointment={(apptId) =>
+              setApptEditModal({ open: true, id: apptId })
+            }
           />
         </div>
       </div>
