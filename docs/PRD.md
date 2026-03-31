@@ -371,32 +371,45 @@ Represents a scheduled visit at a practice location.
 
 ### Visit (Encounter)
 
-Represents a completed clinical encounter. A Visit is created when an appointment
-is marked `in-progress`, and is linked to that appointment. Every visit must
-be associated with an appointment.
+Represents a clinical encounter. A Visit is created when an appointment is marked
+`in-progress`, and is linked to that appointment. Every visit must be associated
+with an appointment.
 
-| Field            | Type     | Notes                                                          |
-| ---------------- | -------- | -------------------------------------------------------------- |
-| patient_id       | ObjectId | Ref: Patient, required                                         |
-| appointment_id   | ObjectId | Ref: Appointment, required                                     |
-| location_id      | ObjectId | Ref: Location, required                                        |
-| provider_id      | ObjectId | Ref: User — the attending veterinarian                         |
-| visit_date       | Date     | Required                                                       |
-| chief_complaint  | String   | Optional — reason presented for this visit                     |
-| weight_kg        | Number   | Optional — body weight in kilograms                            |
-| temperature_c    | Number   | Optional — rectal temperature in Celsius                       |
-| heart_rate_bpm   | Number   | Optional — heart rate in beats per minute                      |
-| respiratory_rate | Number   | Optional — respiratory rate in breaths per minute              |
-| subjective       | String   | Optional — SOAP subjective: history and owner's account        |
-| objective        | String   | Optional — SOAP objective: physical exam findings              |
-| assessment       | String   | Optional — SOAP assessment: clinical interpretation            |
-| plan             | String   | Optional — SOAP plan: treatment approach and instructions      |
-| additional_notes | String   | Optional — free-form clinical notes outside the SOAP structure |
-| status           | String   | Enum: `in-progress` \| `completed`, default `in-progress`      |
-| created_by       | ObjectId | Ref: User                                                      |
-| updated_by       | ObjectId | Ref: User                                                      |
-| createdAt        | Date     | Auto (timestamps)                                              |
-| updatedAt        | Date     | Auto (timestamps)                                              |
+| Field                   | Type     | Notes                                                                                                          |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| patient_id              | ObjectId | Ref: Patient, required                                                                                         |
+| appointment_id          | ObjectId | Ref: Appointment, required                                                                                     |
+| location_id             | ObjectId | Ref: Location, required                                                                                        |
+| rendering_provider_id   | ObjectId | Ref: User — the provider who actually rendered the visit; defaults to the appointment's scheduled provider but is editable |
+| visit_date              | Date     | Required                                                                                                       |
+| chief_complaint         | String   | Optional — reason presented for this visit                                                                     |
+| weight_kg               | Number   | Optional — body weight in kilograms                                                                            |
+| temperature_c           | Number   | Optional — rectal temperature in Celsius                                                                       |
+| heart_rate_bpm          | Number   | Optional — heart rate in beats per minute                                                                      |
+| respiratory_rate        | Number   | Optional — respiratory rate in breaths per minute                                                              |
+| subjective              | String   | Optional — SOAP subjective: history and owner's account                                                        |
+| objective               | String   | Optional — SOAP objective: physical exam findings                                                              |
+| assessment              | String   | Optional — SOAP assessment: clinical interpretation                                                            |
+| plan                    | String   | Optional — SOAP plan: treatment approach and instructions                                                      |
+| additional_notes        | String   | Optional — free-form clinical notes outside the SOAP structure                                                 |
+| status                  | String   | Enum: `in-progress` \| `signed-off`, default `in-progress`                                                     |
+| created_by              | ObjectId | Ref: User                                                                                                      |
+| updated_by              | ObjectId | Ref: User                                                                                                      |
+| createdAt               | Date     | Auto (timestamps)                                                                                              |
+| updatedAt               | Date     | Auto (timestamps)                                                                                              |
+
+> The scheduled provider for the encounter is stored on the linked `Appointment`
+> document (`provider_id`). `rendering_provider_id` on the Visit captures who
+> actually rendered care — which may differ if a provider change occurs after the
+> visit is opened. It is pre-populated from the appointment's `provider_id` on visit
+> creation and can be updated while the visit is `in-progress`.
+
+> **Sign-off workflow:** When a visit is complete, the rendering provider signs off
+> on the encounter, changing its status from `in-progress` to `signed-off`. Only the
+> rendering provider (`rendering_provider_id`) or an administrator may sign off.
+> A signed-off encounter is read-only. Any clinical staff member with visit-edit
+> access may reopen a signed-off encounter (setting it back to `in-progress`), which
+> requires a confirmation prompt.
 
 > The SOAP fields (`subjective`, `objective`, `assessment`, `plan`) are all optional
 > strings. `additional_notes` captures free-form clinical observations that do not fit
@@ -906,7 +919,8 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 | GET    | /                   | Admin, Veterinarian, Vet Tech | List all visits         |
 | GET    | /:id                | Admin, Veterinarian, Vet Tech | Get visit by ID         |
 | PUT    | /:id                | Admin, Veterinarian, Vet Tech | Update a visit record   |
-| PUT    | /:id/complete       | Admin, Veterinarian           | Mark visit as completed |
+| PUT    | /:id/sign-off       | Admin, Veterinarian (rendering provider or admin only) | Sign off on the encounter |
+| PUT    | /:id/reopen         | Admin, Veterinarian, Vet Tech | Reopen a signed-off encounter  |
 | GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech | List visits by patient  |
 
 ---
@@ -1214,7 +1228,10 @@ to pages and actions is gated by the authenticated user's role.
   assessment, plan) and additional notes
 - Add vaccinations, prescriptions, diagnoses, lab results, and service items from
   within the visit record form
-- Mark visit as complete (requires confirmation)
+- Sign Off action (rendering provider or admin only): requires confirmation; saves all
+  current notes and locks the encounter (`signed-off`)
+- Reopen action (any clinical staff with visit-edit access): requires confirmation;
+  returns the encounter to `in-progress` and unlocks it for editing
 
 #### Vaccinations
 

@@ -149,8 +149,8 @@ const DashboardPage = () => {
           return d <= in30;
         });
 
-        // Open visits (status !== 'completed')
-        const openVisits = allVisits.filter((v) => v.status !== "completed");
+        // Open visits (status !== 'signed-off')
+        const openVisits = allVisits.filter((v) => v.status !== "signed-off");
 
         setStats({
           activePatients: allPatients.filter((p) => p.is_active !== false)

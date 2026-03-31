@@ -18,7 +18,7 @@ const visitSchema = new mongoose.Schema(
       ref: "Location",
       required: [true, "Location is required"],
     },
-    provider_id: {
+    rendering_provider_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
@@ -65,7 +65,7 @@ const visitSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ["in-progress", "completed"],
+        values: ["in-progress", "signed-off"],
         message: "Invalid status",
       },
       default: "in-progress",

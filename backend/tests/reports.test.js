@@ -228,7 +228,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
 
   describe("GET /reports/patient-activity", () => {
     beforeEach(async () => {
-      // Create a completed visit
+      // Create a signed-off visit
       await request(app)
         .post(VISITS)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -236,7 +236,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
           patient_id: patientId,
           location_id: locationId,
           visit_date: new Date().toISOString(),
-          status: "completed",
+          status: "signed-off",
         });
     });
 
@@ -264,7 +264,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
       expect(res.status).toBe(403);
     });
 
-    test("completed visit appears in patient activity results", async () => {
+    test("signed-off visit appears in patient activity results", async () => {
       const from = new Date(Date.now() - 60 * 1000).toISOString();
       const to = new Date(Date.now() + 60 * 1000).toISOString();
       const res = await request(app)
@@ -277,7 +277,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
       expect(entry).toHaveProperty("last_visit");
     });
 
-    test("only completed visits are counted", async () => {
+    test("only signed-off visits are counted", async () => {
       // Add an in-progress visit — should not appear in activity
       await request(app)
         .post(VISITS)
@@ -297,7 +297,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
       const entry = res.body.results.find(
         (r) => r.patient_name === "ReportPet",
       );
-      // visit_count should be 1 (only the completed one)
+      // visit_count should be 1 (only the signed-off one)
       expect(entry.visit_count).toBe(1);
     });
   });

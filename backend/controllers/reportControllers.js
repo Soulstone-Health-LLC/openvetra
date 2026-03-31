@@ -155,7 +155,7 @@ const getPatientActivity = asyncHandler(async (req, res) => {
 
   const match = {
     visit_date: { $gte: from, $lte: to },
-    status: "completed",
+    status: "signed-off",
   };
   const locId = req.query.location_id
     ? optionalObjectId(req.query.location_id)

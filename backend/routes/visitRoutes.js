@@ -4,7 +4,8 @@ import {
   getVisits,
   getVisitById,
   updateVisit,
-  completeVisit,
+  signOffVisit,
+  reopenVisit,
   getVisitsByPatient,
 } from "../controllers/visitControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
@@ -24,10 +25,17 @@ router.get(
 );
 
 router.put(
-  "/:id/complete",
+  "/:id/sign-off",
   protect,
   requireRole(...clinicalLead),
-  completeVisit,
+  signOffVisit,
+);
+
+router.put(
+  "/:id/reopen",
+  protect,
+  requireRole(...clinicalStaff),
+  reopenVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────

@@ -194,7 +194,7 @@ describe("GET /api/v1/portal", () => {
           location_id: locationId,
           visit_date: new Date().toISOString(),
           weight_kg: 4.5,
-          status: "completed",
+          status: "signed-off",
           assessment: "Healthy cat",
         });
 
@@ -305,7 +305,7 @@ describe("GET /api/v1/portal", () => {
           patient_id: patientId,
           location_id: locationId,
           visit_date: new Date().toISOString(),
-          status: "completed",
+          status: "signed-off",
           chief_complaint: "Sneezing",
           subjective: "Owner reports frequent sneezing for 3 days",
           objective: "Mild nasal discharge observed",
@@ -360,7 +360,7 @@ describe("GET /api/v1/portal", () => {
         .get(`${BASE}/patients/${patientId}/visits`)
         .set("Authorization", `Bearer ${petOwnerToken}`);
       expect(res.body.length).toBe(1);
-      res.body.forEach((v) => expect(v.status).toBe("completed"));
+      res.body.forEach((v) => expect(v.status).toBe("signed-off"));
     });
 
     test("pet owner cannot list another client's pet visits", async () => {

@@ -696,7 +696,15 @@ const VisitsPage = () => {
       {/* ── main two-column body ─────────────────────────────────────────── */}
       <div className="row g-3 flex-grow-1" style={{ minHeight: 0 }}>
         {/* ── left: appointment list ── */}
-        <div className="col-12 col-lg-5" style={{ maxHeight: "calc(100vh - 300px)", minHeight: 0, display: "flex", flexDirection: "column" }}>
+        <div
+          className="col-12 col-lg-5"
+          style={{
+            maxHeight: "calc(100vh - 300px)",
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
           <div className="d-flex mb-2 flex-shrink-0">
             <button
               type="button"
@@ -749,13 +757,20 @@ const VisitsPage = () => {
         </div>
 
         {/* ── right: patient detail panel ── */}
-        <div className="col-12 col-lg-7" ref={panelRef} style={{ maxHeight: "calc(100vh - 300px)", minHeight: 0 }}>
+        <div
+          className="col-12 col-lg-7"
+          ref={panelRef}
+          style={{ maxHeight: "calc(100vh - 300px)", minHeight: 0 }}
+        >
           <PatientDetailPanel
             key={selectedPatient?._id ?? "no-patient"}
             patient={selectedPatient}
             client={selectedClient}
             appointment={selectedAppointment}
             providerName={getProviderName(selectedAppointment?.provider_id)}
+            renderingProviderName={getProviderName(
+              selectedVisit?.rendering_provider_id,
+            )}
             visit={selectedVisit}
             visitsLoading={loading}
             onStatusChange={handleStatusChange}
@@ -788,7 +803,6 @@ const VisitsPage = () => {
           setApptEditModal({ open: false, id: null });
         }}
       />
-
     </div>
   );
 };

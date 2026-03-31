@@ -1012,7 +1012,7 @@ try {
       "Alert and bright. BCS 5/9. Coat in good condition. No masses palpated. Ears clear bilaterally. Dentition grade 1.",
     assessment: "Healthy adult dog. Due for annual vaccines.",
     plan: "Administered DA2PP, rabies, and bordetella. Heartworm test negative. Fecal float negative. Recommend dental cleaning in 6 months.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // Luna — sick visit 45 days ago (hyperthyroidism)
@@ -1034,7 +1034,7 @@ try {
     assessment:
       "Suspected hyperthyroidism. T4 markedly elevated at 8.2 µg/dL (ref 0.8–4.0).",
     plan: "Initiated methimazole 5 mg PO BID. Recheck T4 in 4 weeks. Educate owner on pill administration and monitoring.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // Bear — sick visit 30 days ago (hip dysplasia)
@@ -1056,7 +1056,7 @@ try {
     assessment:
       "Hip dysplasia with secondary osteoarthritis. Radiographs confirm bilateral shallow acetabular coverage.",
     plan: "Started carprofen 75 mg PO SID with food. Weight management counseling. Recheck radiographs in 3 months. Referral for orthopedic evaluation if no improvement.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // Oliver — annual wellness 60 days ago
@@ -1078,7 +1078,7 @@ try {
     assessment:
       "Healthy adult cat. Dental disease grade 2. Due for annual vaccines.",
     plan: "Administered FVRCP and rabies. FeLV/FIV test negative. Scheduled dental cleaning for next month.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // Bella — ear infection sick visit 10 days ago
@@ -1100,7 +1100,7 @@ try {
     assessment:
       "Bilateral otitis externa with mixed bacterial and yeast infection.",
     plan: "Clean ears. Prescribed Otomax BID for 10 days. Recheck in 2 weeks. Allergy workup recommended if recurrent.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // Rex — wellness 20 days ago
@@ -1119,7 +1119,7 @@ try {
     objective: "BCS 5/9. Coat in good condition. No abnormalities detected.",
     assessment: "Healthy adult dog.",
     plan: "Administered DA2PP, rabies. Heartworm test negative.",
-    status: "completed",
+    status: "signed-off",
   });
 
   // ── 10. APPOINTMENTS (UPCOMING & TODAY) ─────────────────────────────────────
@@ -1242,7 +1242,7 @@ try {
       assessment:
         "Resolving bilateral otitis externa. Excellent response to Otomax.",
       plan: "Discontinue Otomax. Monitor for recurrence. Allergy consult recommended if infection recurs within 6 months.",
-      status: "completed",
+      status: "signed-off",
       created_by: admin._id,
     });
     console.log("  ✓ visit  today 08:30 / completed (Bella — ear recheck)");
@@ -1433,7 +1433,7 @@ try {
         "Mild soft-tissue swelling around right carpus. Pain elicited on carpal flexion. No crepitus. Neurovascular intact distally.",
       assessment: "Carpal sprain / soft-tissue injury, right front limb.",
       plan: "Administered meloxicam injection in-clinic. Dispensed carprofen 25 mg PO SID × 5 days. Strict leash-only activity. Recheck if not improved in 5 days or if lameness worsens.",
-      status: "completed",
+      status: "signed-off",
       created_by: admin._id,
     });
     console.log("  ✓ visit  today 11:15 / completed (Cooper — carpal sprain)");

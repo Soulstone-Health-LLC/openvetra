@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../../../hooks/useAuth.js";
 import { toast } from "react-toastify";
 
 import * as visitsApi from "../../../api/visits.js";
@@ -7,6 +8,8 @@ import * as appointmentsApi from "../../../api/appointments.js";
 import * as patientsApi from "../../../api/patients.js";
 import * as clientsApi from "../../../api/clients.js";
 import * as locationsApi from "../../../api/locations.js";
+import * as personsApi from "../../../api/persons.js";
+import * as usersApi from "../../../api/users.js";
 import * as diagnosesApi from "../../../api/diagnoses.js";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
@@ -14,6 +17,8 @@ import * as labResultsApi from "../../../api/labResults.js";
 import * as servicesApi from "../../../api/services.js";
 
 import PatientCard from "../../../components/common/PatientCard.jsx";
+import ActionMenu from "../../../components/common/ActionMenu.jsx";
+import ProviderPicker from "../../../components/common/ProviderPicker.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
@@ -33,6 +38,17 @@ const fmt = (iso) => {
   });
 };
 
+const fmtDateTime = (iso) => {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
 // Quill's empty state is "<p><br></p>" — treat that as no content
 const quillVal = (v) => (!v || v === "<p><br></p>" ? undefined : v);
 
@@ -49,6 +65,7 @@ const EMPTY_FORM = {
   assessment: "",
   plan: "",
   additional_notes: "",
+  rendering_provider_id: "",
 };
 
 const visitToForm = (visit) => ({
@@ -62,6 +79,7 @@ const visitToForm = (visit) => ({
   assessment: visit.assessment ?? "",
   plan: visit.plan ?? "",
   additional_notes: visit.additional_notes ?? "",
+  rendering_provider_id: visit.rendering_provider_id ?? "",
 });
 
 // ─── clinical item section card ───────────────────────────────────────────────
@@ -100,6 +118,7 @@ const EmptyNote = ({ label }) => (
 const VisitFormPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // ── loading / error
   const [pageLoading, setPageLoading] = useState(true);
@@ -111,6 +130,9 @@ const VisitFormPage = () => {
   const [patient, setPatient] = useState(null);
   const [client, setClient] = useState(null);
   const [locationName, setLocationName] = useState(null);
+  const [providerName, setProviderName] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [persons, setPersons] = useState([]);
 
   // ── clinical items
   const [diagnoses, setDiagnoses] = useState([]);
@@ -123,8 +145,10 @@ const VisitFormPage = () => {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [savingClose, setSavingClose] = useState(false);
-  const [completing, setCompleting] = useState(false);
-  const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
+  const [signingOff, setSigningOff] = useState(false);
+  const [showSignOffConfirm, setShowSignOffConfirm] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [showReopenConfirm, setShowReopenConfirm] = useState(false);
   const [dxToRemove, setDxToRemove] = useState(null); // diagnosis to unlink from visit
 
   // ── auto-save
@@ -141,7 +165,68 @@ const VisitFormPage = () => {
   // ── modals: { type: "diagnosis"|"rx"|"vacc"|"lab"|"service"|null, item: doc|null }
   const [modal, setModal] = useState({ type: null, item: null });
 
-  const readOnly = visit?.status === "completed";
+  const readOnly = visit?.status === "signed-off";
+
+  // ── appointment action menu ──────────────────────────────────────────────
+  const ALL_APPT_STATUSES = [
+    { value: "scheduled", label: "Scheduled" },
+    { value: "confirmed", label: "Confirmed" },
+    { value: "checked-in", label: "Checked In" },
+    { value: "in-progress", label: "In Progress" },
+    { value: "completed", label: "Completed" },
+    { type: "divider" },
+    { value: "no-show", label: "No Show", variant: "danger" },
+    { value: "cancelled", label: "Cancelled", variant: "danger" },
+  ];
+
+  const apptMenuItems = appointment
+    ? [
+        {
+          label: "Edit Appointment",
+          onClick: () => navigate(`/admin/appointments/${appointment._id}`),
+        },
+        { type: "divider" },
+        {
+          type: "submenu",
+          label: "Change Status",
+          items: ALL_APPT_STATUSES.map((s) =>
+            s.type === "divider"
+              ? { type: "divider" }
+              : {
+                  label: s.label,
+                  variant: s.variant,
+                  onClick: async () => {
+                    try {
+                      await appointmentsApi.updateStatus(
+                        appointment._id,
+                        s.value,
+                      );
+                      setAppointment((prev) => ({ ...prev, status: s.value }));
+                      toast.success(`Status changed to ${s.label}.`);
+                    } catch {
+                      toast.error("Failed to update status.");
+                    }
+                  },
+                },
+          ),
+        },
+      ]
+    : [];
+
+  // ── load users + persons (for ProviderPicker) ───────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([usersApi.getAll(), personsApi.getAll()])
+      .then(([uRes, pRes]) => {
+        if (cancelled) return;
+        setUsers(uRes.data ?? []);
+        setPersons(pRes.data ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ── load ────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -189,7 +274,21 @@ const VisitFormPage = () => {
         if (cancelled) return;
         if (clientRes) setClient(clientRes.data);
         if (locationRes) setLocationName(locationRes.data?.name ?? null);
-        if (apptRes) setAppointment(apptRes.data);
+        if (apptRes) {
+          const appt = apptRes.data;
+          setAppointment(appt);
+          if (appt.provider_id) {
+            try {
+              const personRes = await personsApi.getByUser(appt.provider_id);
+              const person = personRes.data;
+              setProviderName(
+                person?.display_name ?? person?.full_name ?? null,
+              );
+            } catch {
+              // provider name is non-critical; leave as null
+            }
+          }
+        }
       } catch {
         if (!cancelled) setPageError("Failed to load visit. Please refresh.");
       } finally {
@@ -222,6 +321,7 @@ const VisitFormPage = () => {
         assessment: quillVal(data.assessment),
         plan: quillVal(data.plan),
         additional_notes: quillVal(data.additional_notes),
+        rendering_provider_id: data.rendering_provider_id || undefined,
       };
       const res = await visitsApi.update(id, payload);
       setVisit(res.data);
@@ -307,6 +407,7 @@ const VisitFormPage = () => {
           assessment: quillVal(data.assessment),
           plan: quillVal(data.plan),
           additional_notes: quillVal(data.additional_notes),
+          rendering_provider_id: data.rendering_provider_id || undefined,
         };
         visitsApi.update(idRef.current, payload).catch(() => {});
       }
@@ -388,19 +489,39 @@ const VisitFormPage = () => {
     }
   };
 
-  // ── complete ────────────────────────────────────────────────────────────────
-  const handleComplete = async () => {
-    setShowCompleteConfirm(false);
-    setCompleting(true);
+  // ── sign off ────────────────────────────────────────────────────────────────
+  const handleSignOff = async () => {
+    setShowSignOffConfirm(false);
+    setSigningOff(true);
     try {
       await doSave(formData);
-      const res = await visitsApi.complete(id);
+      const res = await visitsApi.signOff(id);
       setVisit(res.data);
-      toast.success("Visit marked as completed.");
-    } catch {
-      toast.error("Failed to complete visit.");
+      toast.success("Visit signed off.");
+    } catch (err) {
+      toast.error(
+        err?.response?.status === 403
+          ? "Only the rendering provider can sign off on this encounter."
+          : "Failed to sign off on visit.",
+      );
     } finally {
-      setCompleting(false);
+      setSigningOff(false);
+    }
+  };
+
+  // ── reopen ──────────────────────────────────────────────────────────────────
+  const handleReopen = async () => {
+    setShowReopenConfirm(false);
+    setReopening(true);
+    try {
+      const res = await visitsApi.reopen(id);
+      setVisit(res.data);
+      setFormData(visitToForm(res.data));
+      toast.success("Visit reopened.");
+    } catch {
+      toast.error("Failed to reopen visit.");
+    } finally {
+      setReopening(false);
     }
   };
 
@@ -466,50 +587,204 @@ const VisitFormPage = () => {
         />
       )}
 
-      {/* ── Page header ──────────────────────────────────────────── */}
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <nav aria-label="breadcrumb">
-            <ol className="breadcrumb mb-0">
-              <li className="breadcrumb-item">
-                <Link to="/admin/visits">Visits</Link>
-              </li>
-              <li className="breadcrumb-item active" aria-current="page">
-                {fmt(visit.visit_date)}
-                {patient ? ` — ${patient.name}` : ""}
-              </li>
-            </ol>
-          </nav>
-          {readOnly ? (
-            <span className="badge text-bg-success">Completed</span>
-          ) : (
-            <span className="badge text-bg-warning text-dark">In Progress</span>
-          )}
-        </div>
-        {!readOnly && (
-          <button
-            type="button"
-            className="btn btn-success btn-sm"
-            onClick={() => setShowCompleteConfirm(true)}
-            disabled={completing}
-          >
-            {completing ? (
-              <>
-                <span
-                  className="spinner-border spinner-border-sm me-1"
-                  role="status"
-                  aria-hidden="true"
+      {/* ── Appointment & Visit Info ──────────────────────────────── */}
+      <div className="row g-3 mb-4">
+        {/* Appointment card — 60% */}
+        <div className="col-12 col-md-7">
+          <div className="card h-100">
+            <div className="card-header d-flex align-items-center justify-content-between py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-calendar-event me-2" aria-hidden="true" />
+                Appointment
+              </span>
+              {apptMenuItems.length > 0 && (
+                <ActionMenu
+                  ariaLabel="Appointment actions"
+                  items={apptMenuItems}
                 />
-                Completing…
-              </>
-            ) : (
-              <>
-                <i className="bi bi-check2-circle me-1" aria-hidden="true" />
-                Complete Visit
-              </>
-            )}
-          </button>
-        )}
+              )}
+            </div>
+            <div className="card-body py-2">
+              {appointment ? (
+                <dl className="row g-1 mb-0 small">
+                  {appointment.scheduled_at && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Date</dt>
+                      <dd className="col-sm-8 mb-0">
+                        {fmtDateTime(appointment.scheduled_at)}
+                      </dd>
+                    </>
+                  )}
+                  {appointment.appointment_type && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Type</dt>
+                      <dd className="col-sm-8 mb-0 text-capitalize">
+                        {appointment.appointment_type}
+                      </dd>
+                    </>
+                  )}
+                  {appointment.status && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Status</dt>
+                      <dd className="col-sm-8 mb-0 text-capitalize">
+                        {appointment.status}
+                      </dd>
+                    </>
+                  )}
+                  {appointment.duration_minutes && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Duration</dt>
+                      <dd className="col-sm-8 mb-0">
+                        {appointment.duration_minutes} min
+                      </dd>
+                    </>
+                  )}
+                  {locationName && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Location</dt>
+                      <dd className="col-sm-8 mb-0">{locationName}</dd>
+                    </>
+                  )}
+                  {providerName && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Provider</dt>
+                      <dd className="col-sm-8 mb-0">{providerName}</dd>
+                    </>
+                  )}
+                  {appointment.reason && (
+                    <>
+                      <dt className="col-sm-4 fw-semibold">Reason</dt>
+                      <dd className="col-sm-8 mb-0">{appointment.reason}</dd>
+                    </>
+                  )}
+                </dl>
+              ) : (
+                <p className="text-secondary small fst-italic mb-0">
+                  No appointment linked.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Visit card — 40% */}
+        <div className="col-12 col-md-5">
+          <div className="card h-100">
+            <div className="card-header d-flex align-items-center justify-content-between py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-clipboard2-pulse me-2" aria-hidden="true" />
+                Visit
+              </span>
+              {!readOnly &&
+                (String(user?._id) ===
+                  String(visit?.rendering_provider_id) ||
+                  user?.app_role === "admin") && (
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() => setShowSignOffConfirm(true)}
+                    disabled={signingOff}
+                  >
+                    {signingOff ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-1"
+                          role="status"
+                          aria-hidden="true"
+                        />
+                        Signing Off…
+                      </>
+                    ) : (
+                      <>
+                        <i
+                          className="bi bi-pen me-1"
+                          aria-hidden="true"
+                        />
+                        Sign Off
+                      </>
+                    )}
+                  </button>
+                )}
+              {readOnly && (
+                <button
+                  type="button"
+                  className="btn btn-outline-warning btn-sm"
+                  onClick={() => setShowReopenConfirm(true)}
+                  disabled={reopening}
+                >
+                  {reopening ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-1"
+                        role="status"
+                        aria-hidden="true"
+                      />
+                      Reopening…
+                    </>
+                  ) : (
+                    <>
+                      <i
+                        className="bi bi-unlock me-1"
+                        aria-hidden="true"
+                      />
+                      Reopen
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            <div className="card-body py-2">
+              <dl className="row g-1 mb-0 small">
+                <dt className="col-sm-4 fw-semibold">Date Created</dt>
+                <dd className="col-sm-8 mb-0">{fmt(visit.visit_date)}</dd>
+                <dt className="col-sm-4 fw-semibold">Status</dt>
+                <dd className="col-sm-8 mb-0">
+                  {readOnly ? "Signed Off" : "In Progress"}
+                </dd>
+                {visit.updatedAt && (
+                  <>
+                    <dt className="col-sm-4 fw-semibold">Last Updated</dt>
+                    <dd className="col-sm-8 mb-0">
+                      {fmtDateTime(visit.updatedAt)}
+                    </dd>
+                  </>
+                )}
+                <dt className="col-sm-4 fw-semibold align-self-center">
+                  Rendering Provider
+                </dt>
+                <dd className="col-sm-8 mb-0">
+                  {readOnly ? (
+                    (() => {
+                      const person = persons.find(
+                        (p) =>
+                          String(p.user_id) ===
+                          String(visit.rendering_provider_id),
+                      );
+                      return person
+                        ? (person.display_name ?? person.full_name ?? "—")
+                        : "—";
+                    })()
+                  ) : (
+                    <ProviderPicker
+                      id="rendering_provider_id"
+                      label={null}
+                      value={formData.rendering_provider_id}
+                      onChange={(uid) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          rendering_provider_id: uid,
+                        }));
+                        isDirtyRef.current = true;
+                      }}
+                      users={users}
+                      persons={persons}
+                    />
+                  )}
+                </dd>
+              </dl>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* ── Vitals row ───────────────────────────────────────────── */}
@@ -521,7 +796,7 @@ const VisitFormPage = () => {
         <div className="card-body">
           <div className="row g-3">
             <div className="col-12 col-md-4">
-              <div className="d-flex align-items-center justify-content-between mb-1">
+              <div className="d-flex align-items-center justify-content-between mb-2">
                 <label className="form-label fw-semibold small mb-0">
                   Chief Complaint
                 </label>
@@ -1029,13 +1304,23 @@ const VisitFormPage = () => {
       />
 
       <ConfirmModal
-        show={showCompleteConfirm}
-        title="Complete Visit"
-        message="Are you sure you want to mark this visit as completed? This will save all current notes and lock the record."
-        onConfirm={handleComplete}
-        onCancel={() => setShowCompleteConfirm(false)}
+        show={showSignOffConfirm}
+        title="Sign Off on Encounter"
+        message="Are you sure you want to sign off on this encounter? Your current notes will be saved and the record will be locked. Only you or an administrator can reopen it afterwards."
+        onConfirm={handleSignOff}
+        onCancel={() => setShowSignOffConfirm(false)}
         variant="success"
-        confirmLabel="Complete Visit"
+        confirmLabel="Sign Off"
+      />
+
+      <ConfirmModal
+        show={showReopenConfirm}
+        title="Reopen Encounter"
+        message="Are you sure you want to reopen this encounter? The record will become editable again."
+        onConfirm={handleReopen}
+        onCancel={() => setShowReopenConfirm(false)}
+        variant="warning"
+        confirmLabel="Reopen"
       />
 
       <ConfirmModal

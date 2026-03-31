@@ -21,6 +21,17 @@ const formatDate = (iso) => {
   });
 };
 
+const fmtDateTime = (iso) => {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
 const computeAge = (dob) => {
   if (!dob) return null;
   const birth = new Date(dob);
@@ -106,6 +117,7 @@ const PatientDetailPanel = ({
   client,
   appointment,
   providerName,
+  renderingProviderName,
   visit,
   visitsLoading = false,
   onStatusChange,
@@ -201,7 +213,7 @@ const PatientDetailPanel = ({
       if (items.length > 0) items.push({ type: "divider" });
       items.push({
         label:
-          visit.status === "completed" ? "View Visit Note" : "Open Visit Note",
+          visit.status === "signed-off" ? "View Visit Note" : "Open Visit Note",
         onClick: () => navigate(`/admin/visits/${visit._id}`),
       });
     }
@@ -225,7 +237,7 @@ const PatientDetailPanel = ({
         patient_id: appointment.patient_id,
         appointment_id: appointment._id,
         location_id: appointment.location_id,
-        provider_id: appointment.provider_id,
+        rendering_provider_id: appointment.provider_id,
         visit_date: new Date().toISOString(),
         status: "in-progress",
       };
@@ -404,24 +416,78 @@ const PatientDetailPanel = ({
               </span>
             </div>
             <div className="card-body py-2 px-3">
-              <div className="small fw-semibold mb-1">
-                {TYPE_LABELS[appointment.appointment_type] ?? appointment.appointment_type}
-                {" · "}
-                {formatTime(appointment.scheduled_at)}
-                {appointment.duration_minutes ? ` · ${appointment.duration_minutes} min` : ""}
-              </div>
-              {providerName && (
-                <div className="small text-secondary">
-                  <i className="bi bi-person-badge me-1" aria-hidden="true" />
-                  {providerName}
-                </div>
-              )}
-              {appointment.reason && (
-                <div className="small text-secondary">
-                  <i className="bi bi-chat-text me-1" aria-hidden="true" />
-                  {appointment.reason}
-                </div>
-              )}
+              <dl className="row g-1 mb-0 small">
+                {appointment.scheduled_at && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Time</dt>
+                    <dd className="col-sm-7 mb-0">{formatTime(appointment.scheduled_at)}</dd>
+                  </>
+                )}
+                {appointment.appointment_type && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Type</dt>
+                    <dd className="col-sm-7 mb-0">
+                      {TYPE_LABELS[appointment.appointment_type] ?? appointment.appointment_type}
+                    </dd>
+                  </>
+                )}
+                {appointment.duration_minutes && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Duration</dt>
+                    <dd className="col-sm-7 mb-0">{appointment.duration_minutes} min</dd>
+                  </>
+                )}
+                {providerName && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Provider</dt>
+                    <dd className="col-sm-7 mb-0">{providerName}</dd>
+                  </>
+                )}
+                {appointment.reason && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Reason</dt>
+                    <dd className="col-sm-7 mb-0">{appointment.reason}</dd>
+                  </>
+                )}
+              </dl>
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-clipboard2-pulse me-2" aria-hidden="true" />
+                Visit
+                <span
+                  className="badge ms-2"
+                  style={{
+                    backgroundColor: visit.status === "signed-off" ? "#198754" : "#fd7e14",
+                    color: "#fff",
+                  }}
+                >
+                  {visit.status === "signed-off" ? "Signed Off" : "In Progress"}
+                </span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              <dl className="row g-1 mb-0 small">
+                <dt className="col-sm-5 fw-semibold">Date Created</dt>
+                <dd className="col-sm-7 mb-0">{formatDate(visit.visit_date)}</dd>
+                {visit.updatedAt && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Last Updated</dt>
+                    <dd className="col-sm-7 mb-0">{fmtDateTime(visit.updatedAt)}</dd>
+                  </>
+                )}
+                {renderingProviderName && (
+                  <>
+                    <dt className="col-sm-5 fw-semibold">Rendering Provider</dt>
+                    <dd className="col-sm-7 mb-0">{renderingProviderName}</dd>
+                  </>
+                )}
+              </dl>
             </div>
           </div>
         )}
@@ -435,34 +501,48 @@ const PatientDetailPanel = ({
               </span>
             </div>
             <div className="card-body py-2 px-3">
-              {visit.chief_complaint && (
-                <div className="small mb-1">
-                  <span className="text-secondary me-1">Chief Complaint:</span>
-                  {visit.chief_complaint}
-                </div>
-              )}
-              {[
-                visit.weight_kg != null && { label: "Weight", value: `${visit.weight_kg} kg` },
-                visit.temperature_c != null && { label: "Temp", value: `${visit.temperature_c} °C` },
-                visit.heart_rate_bpm != null && { label: "HR", value: `${visit.heart_rate_bpm} bpm` },
-                visit.respiratory_rate != null && { label: "Resp", value: String(visit.respiratory_rate) },
-              ]
-                .filter(Boolean)
-                .map(({ label, value }) => (
-                  <div key={label} className="small text-secondary">
-                    <span className="me-1">{label}:</span>
-                    <span className="text-body">{value}</span>
-                  </div>
-                ))}
               {!visit.chief_complaint &&
-                visit.weight_kg == null &&
-                visit.temperature_c == null &&
-                visit.heart_rate_bpm == null &&
-                visit.respiratory_rate == null && (
-                  <p className="text-secondary small fst-italic mb-0">
-                    No vitals recorded yet.
-                  </p>
-                )}
+              visit.weight_kg == null &&
+              visit.temperature_c == null &&
+              visit.heart_rate_bpm == null &&
+              visit.respiratory_rate == null ? (
+                <p className="text-secondary small fst-italic mb-0">
+                  No vitals recorded yet.
+                </p>
+              ) : (
+                <dl className="row g-1 mb-0 small">
+                  {visit.chief_complaint && (
+                    <>
+                      <dt className="col-sm-5 fw-semibold">Chief Complaint</dt>
+                      <dd className="col-sm-7 mb-0">{visit.chief_complaint}</dd>
+                    </>
+                  )}
+                  {visit.weight_kg != null && (
+                    <>
+                      <dt className="col-sm-5 fw-semibold">Weight</dt>
+                      <dd className="col-sm-7 mb-0">{visit.weight_kg} kg</dd>
+                    </>
+                  )}
+                  {visit.temperature_c != null && (
+                    <>
+                      <dt className="col-sm-5 fw-semibold">Temp</dt>
+                      <dd className="col-sm-7 mb-0">{visit.temperature_c} °C</dd>
+                    </>
+                  )}
+                  {visit.heart_rate_bpm != null && (
+                    <>
+                      <dt className="col-sm-5 fw-semibold">Heart Rate</dt>
+                      <dd className="col-sm-7 mb-0">{visit.heart_rate_bpm} bpm</dd>
+                    </>
+                  )}
+                  {visit.respiratory_rate != null && (
+                    <>
+                      <dt className="col-sm-5 fw-semibold">Resp Rate</dt>
+                      <dd className="col-sm-7 mb-0">{visit.respiratory_rate}</dd>
+                    </>
+                  )}
+                </dl>
+              )}
             </div>
           </div>
         )}
@@ -491,15 +571,17 @@ const PatientDetailPanel = ({
                     No SOAP notes recorded yet.
                   </p>
                 ) : (
-                  soapFields.map(({ label, value }) => (
-                    <div key={label} className="mb-2">
-                      <div className="small fw-semibold text-secondary mb-1">{label}</div>
-                      <div
-                        className="small ql-content"
-                        dangerouslySetInnerHTML={{ __html: value }}
-                      />
-                    </div>
-                  ))
+                  <div className="small">
+                    {soapFields.map(({ label, value }, i) => (
+                      <div key={label} className={i < soapFields.length - 1 ? "mb-2" : ""}>
+                        <div className="fw-semibold mb-1">{label}</div>
+                        <div
+                          className="ql-content"
+                          dangerouslySetInnerHTML={{ __html: value }}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>

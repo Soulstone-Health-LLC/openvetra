@@ -63,7 +63,7 @@ const getPortalPatientById = asyncHandler(async (req, res) => {
   // Quick health summary stats
   const [lastVisit, activePrescriptionCount, nextVaccination] =
     await Promise.all([
-      Visit.findOne({ patient_id: patient._id, status: "completed" })
+      Visit.findOne({ patient_id: patient._id, status: "signed-off" })
         .sort({ visit_date: -1 })
         .select(
           "visit_date weight_kg temperature_c heart_rate_bpm respiratory_rate",
@@ -155,7 +155,7 @@ const getPortalVisits = asyncHandler(async (req, res) => {
 
   const visits = await Visit.find({
     patient_id: patient._id,
-    status: "completed",
+    status: "signed-off",
   })
     .sort({ visit_date: -1 })
     .select("-subjective -objective -plan")

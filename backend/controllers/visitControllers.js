@@ -10,7 +10,7 @@ const createVisit = asyncHandler(async (req, res) => {
     patient_id,
     appointment_id,
     location_id,
-    provider_id,
+    rendering_provider_id,
     visit_date,
     chief_complaint,
     weight_kg,
@@ -34,7 +34,7 @@ const createVisit = asyncHandler(async (req, res) => {
     patient_id,
     appointment_id,
     location_id,
-    provider_id,
+    rendering_provider_id,
     visit_date,
     chief_complaint,
     weight_kg,
@@ -116,7 +116,7 @@ const updateVisit = asyncHandler(async (req, res) => {
   const {
     appointment_id,
     location_id,
-    provider_id,
+    rendering_provider_id,
     visit_date,
     chief_complaint,
     weight_kg,
@@ -133,7 +133,7 @@ const updateVisit = asyncHandler(async (req, res) => {
   if (appointment_id !== undefined && appointment_id)
     visit.appointment_id = appointment_id;
   if (location_id !== undefined) visit.location_id = location_id;
-  if (provider_id !== undefined) visit.provider_id = provider_id || undefined;
+  if (rendering_provider_id !== undefined) visit.rendering_provider_id = rendering_provider_id || undefined;
   if (visit_date !== undefined) visit.visit_date = visit_date;
   if (chief_complaint !== undefined)
     visit.chief_complaint = chief_complaint || undefined;
@@ -158,11 +158,11 @@ const updateVisit = asyncHandler(async (req, res) => {
   res.json(visit);
 });
 
-// ─── MARK VISIT COMPLETE ──────────────────────────────────────────────────────
-// @desc    Mark a visit as completed
-// @route   PUT /api/v1/visits/:id/complete
-// @access  Admin, Super User, Veterinarian
-const completeVisit = asyncHandler(async (req, res) => {
+// ─── SIGN OFF VISIT ───────────────────────────────────────────────────────────
+// @desc    Sign off on a visit (finalizes the encounter)
+// @route   PUT /api/v1/visits/:id/sign-off
+// @access  Admin, Veterinarian — restricted to the rendering provider or admin
+const signOffVisit = asyncHandler(async (req, res) => {
   const visit = await Visit.findById(req.params.id);
 
   if (!visit) {
@@ -170,7 +170,39 @@ const completeVisit = asyncHandler(async (req, res) => {
     throw new Error("Visit not found");
   }
 
-  visit.status = "completed";
+  const isRenderingProvider =
+    visit.rendering_provider_id &&
+    visit.rendering_provider_id.toString() === req.user._id.toString();
+  const isAdmin = req.user.app_role === "admin";
+
+  if (!isRenderingProvider && !isAdmin) {
+    res.status(403);
+    throw new Error(
+      "Only the rendering provider or an administrator can sign off on this encounter.",
+    );
+  }
+
+  visit.status = "signed-off";
+  visit.updated_by = req.user._id;
+  visit._changedBy = req.user._id;
+  await visit.save();
+
+  res.json(visit);
+});
+
+// ─── REOPEN VISIT ─────────────────────────────────────────────────────────────
+// @desc    Reopen a signed-off visit (unlocks for editing)
+// @route   PUT /api/v1/visits/:id/reopen
+// @access  Admin, Veterinarian, Vet Tech
+const reopenVisit = asyncHandler(async (req, res) => {
+  const visit = await Visit.findById(req.params.id);
+
+  if (!visit) {
+    res.status(404);
+    throw new Error("Visit not found");
+  }
+
+  visit.status = "in-progress";
   visit.updated_by = req.user._id;
   visit._changedBy = req.user._id;
   await visit.save();
@@ -194,6 +226,7 @@ export {
   getVisits,
   getVisitById,
   updateVisit,
-  completeVisit,
+  signOffVisit,
+  reopenVisit,
   getVisitsByPatient,
 };
