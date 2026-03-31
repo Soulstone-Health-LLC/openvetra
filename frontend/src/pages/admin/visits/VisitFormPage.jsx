@@ -26,6 +26,7 @@ import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 import LabResultModal from "../../../components/visits/LabResultModal.jsx";
 import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import SoapEditor from "../../../components/visits/SoapEditor.jsx";
+import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -164,6 +165,7 @@ const VisitFormPage = () => {
 
   // ── modals: { type: "diagnosis"|"rx"|"vacc"|"lab"|"service"|null, item: doc|null }
   const [modal, setModal] = useState({ type: null, item: null });
+  const [apptEditModal, setApptEditModal] = useState(false);
 
   const readOnly = visit?.status === "signed-off";
 
@@ -183,7 +185,7 @@ const VisitFormPage = () => {
     ? [
         {
           label: "Edit Appointment",
-          onClick: () => navigate(`/admin/appointments/${appointment._id}`),
+          onClick: () => setApptEditModal(true),
         },
         { type: "divider" },
         {
@@ -1301,6 +1303,20 @@ const VisitFormPage = () => {
         locationId={visit.location_id}
         visitDate={visit.visit_date}
         item={modal.type === "service" ? modal.item : null}
+      />
+
+      <AppointmentFormModal
+        show={apptEditModal}
+        onClose={() => setApptEditModal(false)}
+        appointmentId={appointment?._id ?? null}
+        onSaved={(saved) => {
+          setAppointment(saved);
+          setApptEditModal(false);
+        }}
+        onDeleted={() => {
+          setAppointment(null);
+          setApptEditModal(false);
+        }}
       />
 
       <ConfirmModal
