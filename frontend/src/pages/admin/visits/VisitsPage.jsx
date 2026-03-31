@@ -26,6 +26,21 @@ const STATUS_COLORS = {
 
 const DARK_TEXT_STATUSES = new Set(["checked-in", "confirmed"]);
 
+const APPOINTMENT_STATUS_LABELS = {
+  scheduled: "Scheduled",
+  confirmed: "Confirmed",
+  "checked-in": "Checked In",
+  "in-progress": "In Progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  "no-show": "No Show",
+};
+
+const VISIT_STATUS_LABELS = {
+  "in-progress": "In Progress",
+  "signed-off": "Signed Off",
+};
+
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 const toDateString = (date) => {
@@ -95,13 +110,7 @@ const VisitsPage = () => {
   const prefs = loadPrefs();
 
   // ── date state ─────────────────────────────────────────────────────────────
-  const [selectedDate, setSelectedDate] = useState(() => {
-    if (prefs.date) {
-      const d = new Date(prefs.date + "T00:00:00");
-      if (!isNaN(d.getTime())) return d;
-    }
-    return new Date();
-  });
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
 
   // ── filter state ───────────────────────────────────────────────────────────
   const [providerFilter, setProviderFilter] = useState(() =>
@@ -109,6 +118,12 @@ const VisitsPage = () => {
   );
   const [locationFilter, setLocationFilter] = useState(() =>
     Array.isArray(prefs.locations) ? prefs.locations : [],
+  );
+  const [appointmentStatusFilter, setAppointmentStatusFilter] = useState(() =>
+    Array.isArray(prefs.appointmentStatuses) ? prefs.appointmentStatuses : [],
+  );
+  const [visitStatusFilter, setVisitStatusFilter] = useState(() =>
+    Array.isArray(prefs.visitStatuses) ? prefs.visitStatuses : [],
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -136,15 +151,16 @@ const VisitsPage = () => {
       localStorage.setItem(
         LS_KEY,
         JSON.stringify({
-          date: toDateString(selectedDate),
           providers: providerFilter,
           locations: locationFilter,
+          appointmentStatuses: appointmentStatusFilter,
+          visitStatuses: visitStatusFilter,
         }),
       );
     } catch {
       /* storage unavailable */
     }
-  }, [selectedDate, providerFilter, locationFilter]);
+  }, [providerFilter, locationFilter, appointmentStatusFilter, visitStatusFilter]);
 
   // ── load lookup data (once on mount) ───────────────────────────────────────
   useEffect(() => {
@@ -252,7 +268,7 @@ const VisitsPage = () => {
     return m;
   }, [visits]);
 
-  // display list: appointments sorted by scheduled time
+  // display list: appointments sorted by scheduled time, filtered by status
   const displayList = useMemo(() => {
     const toMs = (iso) => {
       if (!iso) return Infinity;
@@ -260,6 +276,18 @@ const VisitsPage = () => {
       return isNaN(ms) ? Infinity : ms;
     };
     return [...appointments]
+      .filter((a) => {
+        if (
+          appointmentStatusFilter.length > 0 &&
+          !appointmentStatusFilter.includes(a.status)
+        )
+          return false;
+        if (visitStatusFilter.length > 0) {
+          const v = visitMap.get(String(a._id));
+          if (!v || !visitStatusFilter.includes(v.status)) return false;
+        }
+        return true;
+      })
       .map((a) => ({
         id: a._id,
         time: toMs(a.scheduled_at),
@@ -267,7 +295,7 @@ const VisitsPage = () => {
         item: a,
       }))
       .sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
-  }, [appointments]);
+  }, [appointments, appointmentStatusFilter, visitStatusFilter, visitMap]);
 
   // ── stats (derived) ────────────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -342,12 +370,30 @@ const VisitsPage = () => {
     );
     setSelectedAppointmentId(null);
   };
+  const toggleAppointmentStatus = (status) => {
+    setAppointmentStatusFilter((prev) =>
+      prev.includes(status) ? prev.filter((x) => x !== status) : [...prev, status],
+    );
+    setSelectedAppointmentId(null);
+  };
+  const toggleVisitStatus = (status) => {
+    setVisitStatusFilter((prev) =>
+      prev.includes(status) ? prev.filter((x) => x !== status) : [...prev, status],
+    );
+    setSelectedAppointmentId(null);
+  };
   const clearAllFilters = () => {
     setProviderFilter([]);
     setLocationFilter([]);
+    setAppointmentStatusFilter([]);
+    setVisitStatusFilter([]);
   };
 
-  const activeFilterCount = providerFilter.length + locationFilter.length;
+  const activeFilterCount =
+    providerFilter.length +
+    locationFilter.length +
+    appointmentStatusFilter.length +
+    visitStatusFilter.length;
 
   // ── card callbacks ─────────────────────────────────────────────────────────
   const handleStatusChange = (updatedAppt) => {
@@ -488,9 +534,9 @@ const VisitsPage = () => {
               className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
               style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
               onClick={() => toggleProvider(id)}
-              aria-label={`Remove ${label} filter`}
+              aria-label={`Remove scheduled provider ${label} filter`}
             >
-              {label}
+              Scheduled: {label}
               <i className="bi bi-x" aria-hidden="true" />
             </button>
           );
@@ -507,6 +553,36 @@ const VisitsPage = () => {
             aria-label={`Remove ${locationMap[id]?.name ?? id} filter`}
           >
             {locationMap[id]?.name ?? id}
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        ))}
+
+        {/* active appointment status chips */}
+        {appointmentStatusFilter.map((s) => (
+          <button
+            key={`appt-${s}`}
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => toggleAppointmentStatus(s)}
+            aria-label={`Remove ${APPOINTMENT_STATUS_LABELS[s] ?? s} appointment filter`}
+          >
+            Appt: {APPOINTMENT_STATUS_LABELS[s] ?? s}
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        ))}
+
+        {/* active visit status chips */}
+        {visitStatusFilter.map((s) => (
+          <button
+            key={`visit-${s}`}
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => toggleVisitStatus(s)}
+            aria-label={`Remove ${VISIT_STATUS_LABELS[s] ?? s} visit filter`}
+          >
+            Visit: {VISIT_STATUS_LABELS[s] ?? s}
             <i className="bi bi-x" aria-hidden="true" />
           </button>
         ))}
@@ -564,7 +640,7 @@ const VisitsPage = () => {
           {clinicalProviders.length > 0 && (
             <div className="mb-4">
               <span className="form-label d-block fw-semibold mb-2">
-                Provider
+                Scheduled Provider
               </span>
               <div className="d-flex flex-wrap gap-1">
                 {clinicalProviders
@@ -634,6 +710,58 @@ const VisitsPage = () => {
               </div>
             </div>
           )}
+
+          <div className="mb-4">
+            <span className="form-label d-block fw-semibold mb-2">
+              Appointment Status
+            </span>
+            <div className="d-flex flex-wrap gap-1">
+              {Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => (
+                <div key={value}>
+                  <input
+                    type="checkbox"
+                    className="btn-check"
+                    id={`vappt-${value}`}
+                    autoComplete="off"
+                    checked={appointmentStatusFilter.includes(value)}
+                    onChange={() => toggleAppointmentStatus(value)}
+                  />
+                  <label
+                    className="btn btn-sm btn-outline-secondary"
+                    htmlFor={`vappt-${value}`}
+                  >
+                    {label}
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <span className="form-label d-block fw-semibold mb-2">
+              Visit Status
+            </span>
+            <div className="d-flex flex-wrap gap-1">
+              {Object.entries(VISIT_STATUS_LABELS).map(([value, label]) => (
+                <div key={value}>
+                  <input
+                    type="checkbox"
+                    className="btn-check"
+                    id={`vvisit-${value}`}
+                    autoComplete="off"
+                    checked={visitStatusFilter.includes(value)}
+                    onChange={() => toggleVisitStatus(value)}
+                  />
+                  <label
+                    className="btn btn-sm btn-outline-secondary"
+                    htmlFor={`vvisit-${value}`}
+                  >
+                    {label}
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {activeFilterCount > 0 && (
             <button
