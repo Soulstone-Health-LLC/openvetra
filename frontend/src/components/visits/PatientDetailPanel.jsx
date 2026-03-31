@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as appointmentsApi from "../../api/appointments.js";
 import * as visitsApi from "../../api/visits.js";
+import * as diagnosesApi from "../../api/diagnoses.js";
+import * as prescriptionsApi from "../../api/prescriptions.js";
+import * as vaccinationsApi from "../../api/vaccinations.js";
+import * as labResultsApi from "../../api/labResults.js";
+import * as servicesApi from "../../api/services.js";
 import ActionMenu from "../common/ActionMenu.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -33,6 +38,46 @@ const computeAge = (dob) => {
   return `${years} yr${years !== 1 ? "s" : ""}`;
 };
 
+const TYPE_LABELS = {
+  wellness: "Wellness",
+  sick: "Sick",
+  surgery: "Surgery",
+  dental: "Dental",
+  "follow-up": "Follow-up",
+  vaccine: "Vaccine",
+  other: "Other",
+};
+
+const STATUS_LABELS = {
+  scheduled: "Scheduled",
+  confirmed: "Confirmed",
+  "checked-in": "Checked In",
+  "in-progress": "In Progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  "no-show": "No Show",
+};
+
+const STATUS_COLORS = {
+  scheduled: "#0d6efd",
+  confirmed: "#0dcaf0",
+  "checked-in": "#ffc107",
+  "in-progress": "#fd7e14",
+  completed: "#198754",
+  cancelled: "#6c757d",
+  "no-show": "#dc3545",
+};
+
+const DARK_TEXT_STATUSES = new Set(["checked-in", "confirmed"]);
+
+const formatTime = (iso) => {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
 const SPECIES_LABELS = {
   canine: "Canine",
   feline: "Feline",
@@ -60,12 +105,47 @@ const PatientDetailPanel = ({
   patient,
   client,
   appointment,
+  providerName,
   visit,
   visitsLoading = false,
   onStatusChange,
   onEditAppointment,
 }) => {
   const navigate = useNavigate();
+
+  // ── clinical data ─────────────────────────────────────────────────────
+  const [diagnoses, setDiagnoses] = useState([]);
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [vaccinations, setVaccinations] = useState([]);
+  const [labResults, setLabResults] = useState([]);
+  const [services, setServices] = useState([]);
+
+  useEffect(() => {
+    if (!visit?._id) {
+      setDiagnoses([]);
+      setPrescriptions([]);
+      setVaccinations([]);
+      setLabResults([]);
+      setServices([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      diagnosesApi.getByVisit(visit._id),
+      prescriptionsApi.getByVisit(visit._id),
+      vaccinationsApi.getByVisit(visit._id),
+      labResultsApi.getByVisit(visit._id),
+      servicesApi.getByVisit(visit._id),
+    ]).then(([dxRes, rxRes, vaccRes, labRes, svcRes]) => {
+      if (cancelled) return;
+      setDiagnoses(dxRes.data ?? []);
+      setPrescriptions(rxRes.data ?? []);
+      setVaccinations(vaccRes.data ?? []);
+      setLabResults(labRes.data ?? []);
+      setServices(svcRes.data ?? []);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [visit?._id]);
 
   // ── action menu ──────────────────────────────────────────────────────
   const ALL_STATUSES = [
@@ -193,7 +273,7 @@ const PatientDetailPanel = ({
   const age = computeAge(patient.date_of_birth);
 
   return (
-    <div className="card h-100" style={{ overflowY: "auto" }}>
+    <div className="card h-100" style={{ display: "grid", gridTemplateRows: "auto 1fr", overflow: "hidden", minHeight: 0 }}>
       {/* ── patient header ─────────────────────────────────────── */}
       <div className="card-body border-bottom pb-3">
         <div className="d-flex align-items-start justify-content-between gap-2">
@@ -304,6 +384,289 @@ const PatientDetailPanel = ({
         </div>
       </div>
 
+      <div className="p-3" style={{ overflowY: "auto" }}>
+
+        {appointment && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-calendar2-check me-2" aria-hidden="true" />
+                Appointment
+                <span
+                  className="badge ms-2"
+                  style={{
+                    backgroundColor: STATUS_COLORS[appointment.status] ?? "#6c757d",
+                    color: DARK_TEXT_STATUSES.has(appointment.status) ? "#000" : "#fff",
+                  }}
+                >
+                  {STATUS_LABELS[appointment.status] ?? appointment.status}
+                </span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              <div className="small fw-semibold mb-1">
+                {TYPE_LABELS[appointment.appointment_type] ?? appointment.appointment_type}
+                {" · "}
+                {formatTime(appointment.scheduled_at)}
+                {appointment.duration_minutes ? ` · ${appointment.duration_minutes} min` : ""}
+              </div>
+              {providerName && (
+                <div className="small text-secondary">
+                  <i className="bi bi-person-badge me-1" aria-hidden="true" />
+                  {providerName}
+                </div>
+              )}
+              {appointment.reason && (
+                <div className="small text-secondary">
+                  <i className="bi bi-chat-text me-1" aria-hidden="true" />
+                  {appointment.reason}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-heart-pulse me-2" aria-hidden="true" />
+                Vitals
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {visit.chief_complaint && (
+                <div className="small mb-1">
+                  <span className="text-secondary me-1">Chief Complaint:</span>
+                  {visit.chief_complaint}
+                </div>
+              )}
+              {[
+                visit.weight_kg != null && { label: "Weight", value: `${visit.weight_kg} kg` },
+                visit.temperature_c != null && { label: "Temp", value: `${visit.temperature_c} °C` },
+                visit.heart_rate_bpm != null && { label: "HR", value: `${visit.heart_rate_bpm} bpm` },
+                visit.respiratory_rate != null && { label: "Resp", value: String(visit.respiratory_rate) },
+              ]
+                .filter(Boolean)
+                .map(({ label, value }) => (
+                  <div key={label} className="small text-secondary">
+                    <span className="me-1">{label}:</span>
+                    <span className="text-body">{value}</span>
+                  </div>
+                ))}
+              {!visit.chief_complaint &&
+                visit.weight_kg == null &&
+                visit.temperature_c == null &&
+                visit.heart_rate_bpm == null &&
+                visit.respiratory_rate == null && (
+                  <p className="text-secondary small fst-italic mb-0">
+                    No vitals recorded yet.
+                  </p>
+                )}
+            </div>
+          </div>
+        )}
+
+        {visit && (() => {
+          const quillVal = (v) => (!v || v === "<p><br></p>" ? null : v);
+          const soapFields = [
+            { label: "Subjective", value: quillVal(visit.subjective) },
+            { label: "Objective", value: quillVal(visit.objective) },
+            { label: "Assessment", value: quillVal(visit.assessment) },
+            { label: "Plan", value: quillVal(visit.plan) },
+            { label: "Additional Notes", value: quillVal(visit.additional_notes) },
+          ].filter((f) => f.value);
+
+          return (
+            <div className="card mb-3">
+              <div className="card-header d-flex align-items-center py-2">
+                <span className="fw-semibold">
+                  <i className="bi bi-file-text me-2" aria-hidden="true" />
+                  SOAP Notes
+                </span>
+              </div>
+              <div className="card-body py-2 px-3">
+                {soapFields.length === 0 ? (
+                  <p className="text-secondary small fst-italic mb-0">
+                    No SOAP notes recorded yet.
+                  </p>
+                ) : (
+                  soapFields.map(({ label, value }) => (
+                    <div key={label} className="mb-2">
+                      <div className="small fw-semibold text-secondary mb-1">{label}</div>
+                      <div
+                        className="small ql-content"
+                        dangerouslySetInnerHTML={{ __html: value }}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-search me-2" aria-hidden="true" />
+                Diagnoses
+                <span className="badge bg-secondary ms-2">{diagnoses.length}</span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {diagnoses.length === 0 ? (
+                <p className="text-secondary small fst-italic mb-0">No diagnoses recorded.</p>
+              ) : (
+                <ul className="list-unstyled mb-0">
+                  {diagnoses.map((dx) => (
+                    <li key={dx._id} className="py-1 border-bottom">
+                      <div className="small fw-semibold">
+                        {dx.description}
+                        {dx.code && <span className="text-secondary ms-1">({dx.code})</span>}
+                      </div>
+                      <div className="small text-secondary">
+                        {[dx.status, dx.nature].filter(Boolean).join(" · ")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-capsule me-2" aria-hidden="true" />
+                Prescriptions
+                <span className="badge bg-secondary ms-2">{prescriptions.length}</span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {prescriptions.length === 0 ? (
+                <p className="text-secondary small fst-italic mb-0">No prescriptions recorded.</p>
+              ) : (
+                <ul className="list-unstyled mb-0">
+                  {prescriptions.map((rx) => (
+                    <li key={rx._id} className="py-1 border-bottom">
+                      <div className="small fw-semibold">{rx.medication_name}</div>
+                      <div className="small text-secondary">
+                        {[rx.status, rx.dosage, rx.frequency, rx.route].filter(Boolean).join(" · ")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-shield-plus me-2" aria-hidden="true" />
+                Vaccinations
+                <span className="badge bg-secondary ms-2">{vaccinations.length}</span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {vaccinations.length === 0 ? (
+                <p className="text-secondary small fst-italic mb-0">No vaccinations recorded.</p>
+              ) : (
+                <ul className="list-unstyled mb-0">
+                  {vaccinations.map((v) => (
+                    <li key={v._id} className="py-1 border-bottom">
+                      <div className="small fw-semibold">{v.vaccine_name}</div>
+                      <div className="small text-secondary">
+                        Given {formatDate(v.administered_at)}
+                        {v.due_date && ` · Due ${formatDate(v.due_date)}`}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-thermometer me-2" aria-hidden="true" />
+                Lab Results
+                <span className="badge bg-secondary ms-2">{labResults.length}</span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {labResults.length === 0 ? (
+                <p className="text-secondary small fst-italic mb-0">No lab results recorded.</p>
+              ) : (
+                <ul className="list-unstyled mb-0">
+                  {labResults.map((lab) => (
+                    <li key={lab._id} className="py-1 border-bottom">
+                      <div className="small fw-semibold">{lab.test_name}</div>
+                      <div className="small text-secondary">
+                        {[
+                          lab.status,
+                          lab.result_value
+                            ? `${lab.result_value}${lab.unit ? ` ${lab.unit}` : ""}`
+                            : null,
+                          lab.reference_range ? `ref: ${lab.reference_range}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visit && (
+          <div className="card mb-3">
+            <div className="card-header d-flex align-items-center py-2">
+              <span className="fw-semibold">
+                <i className="bi bi-receipt me-2" aria-hidden="true" />
+                Services
+                <span className="badge bg-secondary ms-2">
+                  {services.filter((s) => s.status !== "in error").length}
+                </span>
+              </span>
+            </div>
+            <div className="card-body py-2 px-3">
+              {services.length === 0 ? (
+                <p className="text-secondary small fst-italic mb-0">No services recorded.</p>
+              ) : (
+                <ul className="list-unstyled mb-0">
+                  {services.map((svc) => (
+                    <li
+                      key={svc._id}
+                      className={`py-1 border-bottom${svc.status === "in error" ? " opacity-50 text-decoration-line-through" : ""}`}
+                    >
+                      <div className="small fw-semibold">{svc.service_name}</div>
+                      <div className="small text-secondary">
+                        {svc.quantity} × ${Number(svc.unit_price).toFixed(2)} = ${Number(svc.total_amount).toFixed(2)}
+                        {svc.status === "in error" && (
+                          <span className="ms-2 badge bg-danger">In Error</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+      </div>
     </div>
   );
 };

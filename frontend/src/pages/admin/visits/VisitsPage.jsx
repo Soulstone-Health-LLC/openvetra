@@ -696,8 +696,8 @@ const VisitsPage = () => {
       {/* ── main two-column body ─────────────────────────────────────────── */}
       <div className="row g-3 flex-grow-1" style={{ minHeight: 0 }}>
         {/* ── left: appointment list ── */}
-        <div className="col-12 col-lg-5">
-          <div className="d-flex mb-2">
+        <div className="col-12 col-lg-5" style={{ maxHeight: "calc(100vh - 300px)", minHeight: 0, display: "flex", flexDirection: "column" }}>
+          <div className="d-flex mb-2 flex-shrink-0">
             <button
               type="button"
               className="btn btn-sm btn-outline-primary"
@@ -710,7 +710,7 @@ const VisitsPage = () => {
 
           <div
             className="d-flex flex-column gap-0"
-            style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}
+            style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
           >
             {loading ? (
               <div className="text-center py-5 text-secondary">
@@ -749,12 +749,13 @@ const VisitsPage = () => {
         </div>
 
         {/* ── right: patient detail panel ── */}
-        <div className="col-12 col-lg-7" ref={panelRef}>
+        <div className="col-12 col-lg-7" ref={panelRef} style={{ maxHeight: "calc(100vh - 300px)", minHeight: 0 }}>
           <PatientDetailPanel
             key={selectedPatient?._id ?? "no-patient"}
             patient={selectedPatient}
             client={selectedClient}
             appointment={selectedAppointment}
+            providerName={getProviderName(selectedAppointment?.provider_id)}
             visit={selectedVisit}
             visitsLoading={loading}
             onStatusChange={handleStatusChange}
