@@ -178,25 +178,11 @@ const Sidebar = ({ offcanvasId }) => {
 
         <NavGroup label="Billing">
           <SideNavLink
-            to="/admin/services"
-            icon="bag"
+            to="/admin/ledger"
+            icon="journal-text"
             offcanvasId={offcanvasId}
           >
-            Services
-          </SideNavLink>
-          <SideNavLink
-            to="/admin/payments"
-            icon="credit-card"
-            offcanvasId={offcanvasId}
-          >
-            Payments
-          </SideNavLink>
-          <SideNavLink
-            to="/admin/documents"
-            icon="file-earmark-text"
-            offcanvasId={offcanvasId}
-          >
-            Documents
+            Ledger
           </SideNavLink>
         </NavGroup>
 

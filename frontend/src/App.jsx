@@ -42,12 +42,7 @@ import LabResultsPage from "./pages/admin/lab-results/LabResultsPage.jsx";
 import LabResultFormPage from "./pages/admin/lab-results/LabResultFormPage.jsx";
 
 // Admin — billing
-import ServiceItemsPage from "./pages/admin/services/ServiceItemsPage.jsx";
-import ServiceItemFormPage from "./pages/admin/services/ServiceItemFormPage.jsx";
-import PaymentsPage from "./pages/admin/payments/PaymentsPage.jsx";
-import PaymentFormPage from "./pages/admin/payments/PaymentFormPage.jsx";
-import DocumentsPage from "./pages/admin/documents/DocumentsPage.jsx";
-import DocumentUploadPage from "./pages/admin/documents/DocumentUploadPage.jsx";
+import LedgerPage from "./pages/admin/ledger/LedgerPage.jsx";
 
 // Admin — insights & settings
 import ReportsPage from "./pages/admin/reports/ReportsPage.jsx";
@@ -138,13 +133,7 @@ function App() {
             <Route path="lab-results/:id" element={<LabResultFormPage />} />
 
             {/* Billing */}
-            <Route path="services" element={<ServiceItemsPage />} />
-            <Route path="services/new" element={<ServiceItemFormPage />} />
-            <Route path="services/:id" element={<ServiceItemFormPage />} />
-            <Route path="payments" element={<PaymentsPage />} />
-            <Route path="payments/new" element={<PaymentFormPage />} />
-            <Route path="documents" element={<DocumentsPage />} />
-            <Route path="documents/upload" element={<DocumentUploadPage />} />
+            <Route path="ledger" element={<LedgerPage />} />
 
             {/* Insights & settings */}
             <Route path="reports" element={<ReportsPage />} />
