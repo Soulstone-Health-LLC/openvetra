@@ -11,7 +11,7 @@ const useClock = () => {
   return now;
 };
 
-const SidebarClock = () => {
+const SidebarClock = ({ collapsed = false }) => {
   const now = useClock();
   const date = now.toLocaleDateString(undefined, {
     weekday: "short",
@@ -23,6 +23,25 @@ const SidebarClock = () => {
     minute: "2-digit",
     second: "2-digit",
   });
+
+  if (collapsed) {
+    return (
+      <div
+        className="mt-3 pt-3 d-flex justify-content-center"
+        style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
+        title={`${date}, ${time}`}
+        aria-label={`Current date and time: ${date}, ${time}`}
+        aria-live="off"
+      >
+        <i
+          className="bi bi-clock text-white"
+          aria-hidden="true"
+          style={{ fontSize: "1rem" }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className="mt-3 pt-3"
@@ -55,10 +74,36 @@ const SidebarClock = () => {
   );
 };
 
+const SIDEBAR_STORAGE_KEY = "ov_sidebar_collapsed";
+
+const useSidebarCollapsed = () => {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggle = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  };
+
+  return [collapsed, toggle];
+};
+
 const STAFF_ROLES = ["admin", "staff"];
 const ADMIN_ONLY = ["admin"];
 
-const NavGroup = ({ label, children, first = false }) => (
+const NavGroup = ({ label, children, first = false, collapsed = false }) => (
   <li
     className="mb-2"
     style={
@@ -70,27 +115,38 @@ const NavGroup = ({ label, children, first = false }) => (
           }
     }
   >
-    <small
-      className="text-uppercase fw-semibold ps-2"
-      style={{
-        color: "rgba(255,255,255,0.65)",
-        letterSpacing: "0.08em",
-        fontSize: "0.68rem",
-      }}
-    >
-      {label}
-    </small>
+    {!collapsed && (
+      <small
+        className="text-uppercase fw-semibold ps-2"
+        style={{
+          color: "rgba(255,255,255,0.65)",
+          letterSpacing: "0.08em",
+          fontSize: "0.68rem",
+        }}
+      >
+        {label}
+      </small>
+    )}
     <ul className="nav flex-column mt-1">{children}</ul>
   </li>
 );
 
-const SideNavLink = ({ to, icon, children, offcanvasId }) => (
+const SideNavLink = ({
+  to,
+  icon,
+  children,
+  offcanvasId,
+  collapsed = false,
+}) => (
   <li className="nav-item">
     <NavLink
       to={to}
+      title={collapsed && typeof children === "string" ? children : undefined}
       data-bs-dismiss={offcanvasId ? "offcanvas" : undefined}
       className={({ isActive }) =>
-        `nav-link sidebar-link py-1 px-2 rounded ${isActive ? "active fw-semibold text-white" : ""}`
+        `nav-link sidebar-link py-1 rounded d-flex align-items-center ${
+          collapsed ? "justify-content-center px-0" : "px-2"
+        } ${isActive ? "active fw-semibold text-white" : ""}`
       }
       style={({ isActive }) =>
         isActive
@@ -100,42 +156,45 @@ const SideNavLink = ({ to, icon, children, offcanvasId }) => (
     >
       {icon && (
         <i
-          className={`bi bi-${icon} me-2`}
+          className={`bi bi-${icon}${collapsed ? "" : " me-2"}`}
           aria-hidden="true"
           style={{
             width: "1.1rem",
             display: "inline-block",
             textAlign: "center",
+            flexShrink: 0,
           }}
         />
       )}
-      {children}
+      {!collapsed && children}
     </NavLink>
   </li>
 );
 
-const Sidebar = ({ offcanvasId }) => {
+const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
   const { user } = useAuth();
   const isAdmin = user?.app_role === "admin";
 
   return (
     <nav aria-label="Main navigation" className="d-flex flex-column h-100">
       <ul className="nav flex-column gap-1 flex-grow-1">
-        <NavGroup label="Overview" first>
+        <NavGroup label="Overview" first collapsed={collapsed}>
           <SideNavLink
             to="/admin/dashboard"
             icon="speedometer2"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Dashboard
           </SideNavLink>
         </NavGroup>
 
-        <NavGroup label="Clinical">
+        <NavGroup label="Clinical" collapsed={collapsed}>
           <SideNavLink
             to="/admin/patients"
             icon="heart-pulse"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Patients
           </SideNavLink>
@@ -143,6 +202,7 @@ const Sidebar = ({ offcanvasId }) => {
             to="/admin/appointments"
             icon="calendar3"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Appointments
           </SideNavLink>
@@ -150,6 +210,7 @@ const Sidebar = ({ offcanvasId }) => {
             to="/admin/visits"
             icon="clipboard2-pulse"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Visits
           </SideNavLink>
@@ -157,6 +218,7 @@ const Sidebar = ({ offcanvasId }) => {
             to="/admin/prescriptions"
             icon="capsule"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Prescriptions
           </SideNavLink>
@@ -164,6 +226,7 @@ const Sidebar = ({ offcanvasId }) => {
             to="/admin/vaccinations"
             icon="shield-plus"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Vaccinations
           </SideNavLink>
@@ -171,27 +234,30 @@ const Sidebar = ({ offcanvasId }) => {
             to="/admin/lab-results"
             icon="flask"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Lab Results
           </SideNavLink>
         </NavGroup>
 
-        <NavGroup label="Billing">
+        <NavGroup label="Billing" collapsed={collapsed}>
           <SideNavLink
             to="/admin/ledger"
             icon="journal-text"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Ledger
           </SideNavLink>
         </NavGroup>
 
         {isAdmin && (
-          <NavGroup label="Management">
+          <NavGroup label="Management" collapsed={collapsed}>
             <SideNavLink
               to="/admin/clients"
               icon="person-vcard"
               offcanvasId={offcanvasId}
+              collapsed={collapsed}
             >
               Clients
             </SideNavLink>
@@ -199,6 +265,7 @@ const Sidebar = ({ offcanvasId }) => {
               to="/admin/settings"
               icon="gear"
               offcanvasId={offcanvasId}
+              collapsed={collapsed}
             >
               Settings
             </SideNavLink>
@@ -206,6 +273,7 @@ const Sidebar = ({ offcanvasId }) => {
               to="/admin/users"
               icon="people"
               offcanvasId={offcanvasId}
+              collapsed={collapsed}
             >
               Users
             </SideNavLink>
@@ -213,6 +281,7 @@ const Sidebar = ({ offcanvasId }) => {
               to="/admin/locations"
               icon="geo-alt"
               offcanvasId={offcanvasId}
+              collapsed={collapsed}
             >
               Locations
             </SideNavLink>
@@ -220,17 +289,19 @@ const Sidebar = ({ offcanvasId }) => {
               to="/admin/codes"
               icon="card-list"
               offcanvasId={offcanvasId}
+              collapsed={collapsed}
             >
               Code Catalog
             </SideNavLink>
           </NavGroup>
         )}
 
-        <NavGroup label="Insights">
+        <NavGroup label="Insights" collapsed={collapsed}>
           <SideNavLink
             to="/admin/reports"
             icon="bar-chart-line"
             offcanvasId={offcanvasId}
+            collapsed={collapsed}
           >
             Reports
           </SideNavLink>
@@ -238,7 +309,35 @@ const Sidebar = ({ offcanvasId }) => {
       </ul>
 
       {/* ── Date / time footer ── */}
-      <SidebarClock />
+      <SidebarClock collapsed={collapsed} />
+
+      {/* ── Collapse toggle ── */}
+      {onToggleCollapse && (
+        <div
+          className="mt-2 pt-2 d-flex"
+          style={{
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+            justifyContent: collapsed ? "center" : "flex-start",
+          }}
+        >
+          <button
+            type="button"
+            className="btn btn-sm btn-link text-decoration-none d-flex align-items-center gap-2 p-1"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            style={{ color: "rgba(255,255,255,0.6)" }}
+          >
+            <i
+              className={`bi bi-chevron-${collapsed ? "right" : "left"}`}
+              aria-hidden="true"
+              style={{ fontSize: "0.85rem" }}
+            />
+            {!collapsed && (
+              <span style={{ fontSize: "0.75rem" }}>Collapse</span>
+            )}
+          </button>
+        </div>
+      )}
     </nav>
   );
 };
@@ -247,6 +346,7 @@ const AdminLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
   const dropdownRef = useRef(null);
 
   const handleLogout = async () => {
@@ -395,12 +495,17 @@ const AdminLayout = () => {
         <aside
           className="d-none d-md-flex flex-column border-end p-3"
           style={{
-            width: "220px",
-            minWidth: "220px",
+            width: sidebarCollapsed ? "64px" : "220px",
+            minWidth: sidebarCollapsed ? "64px" : "220px",
             background: "#2a2a45",
+            transition: "width 0.2s ease, min-width 0.2s ease",
+            overflow: "hidden",
           }}
         >
-          <Sidebar />
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebar}
+          />
         </aside>
 
         {/* ── Mobile offcanvas sidebar ── */}
