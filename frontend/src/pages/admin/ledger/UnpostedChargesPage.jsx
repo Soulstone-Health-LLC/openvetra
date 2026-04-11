@@ -9,6 +9,7 @@ import LoadingSpinner from "../../../components/common/LoadingSpinner.jsx";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
 import DateInput from "../../../components/common/DateInput.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
@@ -68,6 +69,8 @@ const UnpostedChargesPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actioning, setActioning] = useState(null);
+  const [postingAll, setPostingAll] = useState(false);
+  const [confirmPostAll, setConfirmPostAll] = useState(false);
   const [patientFilter, setPatientFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -156,6 +159,37 @@ const UnpostedChargesPage = () => {
     page * PAGE_SIZE,
   );
 
+  const handlePostAll = async () => {
+    setPostingAll(true);
+    const results = await Promise.allSettled(
+      filteredItems.map((item) => {
+        const fn = getPostFn(item._type);
+        return fn
+          ? fn(item._id).then(() => item)
+          : Promise.reject(new Error("Unknown type"));
+      }),
+    );
+    const succeeded = results
+      .filter((r) => r.status === "fulfilled")
+      .map((r) => r.value);
+    const failCount = results.filter((r) => r.status === "rejected").length;
+    if (succeeded.length > 0) {
+      const ids = new Set(succeeded.map((x) => `${x._type}-${x._id}`));
+      setItems((prev) => prev.filter((x) => !ids.has(`${x._type}-${x._id}`)));
+      toast.success(
+        `${succeeded.length} charge${
+          succeeded.length !== 1 ? "s" : ""
+        } posted to ledger.`,
+      );
+    }
+    if (failCount > 0) {
+      toast.error(
+        `${failCount} charge${failCount !== 1 ? "s" : ""} failed to post.`,
+      );
+    }
+    setPostingAll(false);
+  };
+
   return (
     <div>
       <div className="d-flex align-items-center gap-3 mb-4">
@@ -216,6 +250,23 @@ const UnpostedChargesPage = () => {
                   setPage(1);
                 }}
               />
+            </div>
+            <div className="col-md-2 d-flex align-items-end">
+              <button
+                className="btn btn-primary w-100"
+                disabled={filteredItems.length === 0 || postingAll}
+                onClick={() => setConfirmPostAll(true)}
+              >
+                {postingAll ? (
+                  <span
+                    className="spinner-border spinner-border-sm me-1"
+                    role="status"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                Post All
+                {filteredItems.length > 0 ? ` (${filteredItems.length})` : ""}
+              </button>
             </div>
           </div>
 
@@ -400,6 +451,20 @@ const UnpostedChargesPage = () => {
         patientId={modal.item?.patient_id?._id ?? modal.item?.patient_id}
         locationId={modal.item?.location_id}
         item={modal.type === "lab" ? modal.item : null}
+      />
+      <ConfirmModal
+        show={confirmPostAll}
+        title="Post All Charges"
+        message={`Post all ${filteredItems.length} filtered charge${
+          filteredItems.length !== 1 ? "s" : ""
+        } to the ledger? This cannot be undone.`}
+        confirmLabel="Post All"
+        variant="primary"
+        onConfirm={() => {
+          setConfirmPostAll(false);
+          handlePostAll();
+        }}
+        onCancel={() => setConfirmPostAll(false)}
       />
     </div>
   );
