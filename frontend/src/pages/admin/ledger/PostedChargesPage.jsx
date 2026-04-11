@@ -525,6 +525,8 @@ const PostedChargesPage = () => {
   const [correctCharge, setCorrectCharge] = useState(null);
   const [allocateCharge, setAllocateCharge] = useState(null);
   const [deleteCharge, setDeleteCharge] = useState(null);
+  const [confirmAutoAllocate, setConfirmAutoAllocate] = useState(false);
+  const [autoAllocating, setAutoAllocating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -555,6 +557,34 @@ const PostedChargesPage = () => {
   const applyPatientFilter = () => {
     setPage(1);
     setPatientFilter(patientInput);
+  };
+
+  const handleAutoAllocate = async () => {
+    setAutoAllocating(true);
+    try {
+      const res = await allocationsApi.autoAllocate({
+        ...(patientFilter ? { patient_name: patientFilter } : {}),
+        ...(dateFrom ? { date_from: dateFrom } : {}),
+        ...(dateTo ? { date_to: dateTo } : {}),
+      });
+      const { allocations_created, amount_applied } = res.data;
+      if (allocations_created === 0) {
+        toast.info(
+          "No allocations to apply — all matching charges are fully paid or no payments are available.",
+        );
+      } else {
+        toast.success(
+          `Applied ${fmt$(amount_applied)} across ${allocations_created} allocation${
+            allocations_created !== 1 ? "s" : ""
+          }.`,
+        );
+        load();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Auto-allocate failed.");
+    } finally {
+      setAutoAllocating(false);
+    }
   };
 
   const handleUnpost = async (charge) => {
@@ -672,6 +702,22 @@ const PostedChargesPage = () => {
                   setPage(1);
                 }}
               />
+            </div>
+            <div className="col-md-2 d-flex align-items-end">
+              <button
+                className="btn btn-success w-100"
+                disabled={autoAllocating || loading}
+                onClick={() => setConfirmAutoAllocate(true)}
+              >
+                {autoAllocating ? (
+                  <span
+                    className="spinner-border spinner-border-sm me-1"
+                    role="status"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                Auto Allocate
+              </button>
             </div>
           </div>
 
@@ -855,6 +901,22 @@ const PostedChargesPage = () => {
           setDeleteCharge(null);
         }}
         onCancel={() => setDeleteCharge(null)}
+      />
+      <ConfirmModal
+        show={confirmAutoAllocate}
+        title="Auto Allocate Payments"
+        message={`Automatically apply available payments to all matching posted charges using first-in, first-out order (oldest charge first, oldest payment first).${
+          patientFilter || dateFrom || dateTo
+            ? " Only charges matching your current filters will be affected."
+            : ""
+        } This cannot be undone.`}
+        confirmLabel="Auto Allocate"
+        variant="success"
+        onConfirm={() => {
+          setConfirmAutoAllocate(false);
+          handleAutoAllocate();
+        }}
+        onCancel={() => setConfirmAutoAllocate(false)}
       />
     </div>
   );
