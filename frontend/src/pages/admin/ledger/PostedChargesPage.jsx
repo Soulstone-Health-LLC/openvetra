@@ -12,6 +12,9 @@ import * as allocationsApi from "../../../api/allocations.js";
 import LoadingSpinner from "../../../components/common/LoadingSpinner.jsx";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
 import DateInput from "../../../components/common/DateInput.jsx";
+import CurrencyInput from "../../../components/common/CurrencyInput.jsx";
+import PercentInput from "../../../components/common/PercentInput.jsx";
+import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
 
 const PAGE_SIZE = 25;
@@ -117,10 +120,13 @@ const CorrectChargeModal = ({ show, charge, onClose, onSaved }) => {
       ref={modalRef}
       tabIndex="-1"
       aria-labelledby="correctChargeModalLabel"
-      aria-modal="true"
+      aria-hidden="true"
     >
-      <div className="modal-dialog">
-        <div className="modal-content">
+      <div className="modal-dialog modal-dialog-centered">
+        <div
+          className="modal-content"
+          style={{ backgroundColor: "#fff", color: "#212529" }}
+        >
           <div className="modal-header">
             <h5 className="modal-title" id="correctChargeModalLabel">
               Correct Charge
@@ -135,20 +141,39 @@ const CorrectChargeModal = ({ show, charge, onClose, onSaved }) => {
           <form onSubmit={handleSubmit}>
             <div className="modal-body">
               {charge && (
-                <div className="mb-3 p-3 bg-light rounded">
-                  <div className="fw-semibold">{charge.description}</div>
-                  <div className="text-muted small">
-                    Current amount: {fmt$(charge.total_amount)}
+                <div
+                  className="mb-3 p-3 bg-light rounded small"
+                  style={{ color: "#212529" }}
+                >
+                  <div className="fw-semibold mb-2">{charge.description}</div>
+                  <div className="row g-1" style={{ color: "#6c757d" }}>
+                    <div className="col-5">Patient</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {charge.patient_id?.name ?? "—"}
+                    </div>
+                    <div className="col-5">Source type</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {SOURCE_TYPE_LABELS[charge.source_type] ??
+                        charge.source_type}
+                    </div>
+                    <div className="col-5">Posted</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {fmtDate(charge.posted_at)}
+                    </div>
+                    <div className="col-5">Qty × price</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {charge.quantity} × {fmt$(charge.unit_price)}
+                    </div>
+                    <div className="col-5">Current total</div>
+                    <div
+                      className="col-7 fw-semibold"
+                      style={{ color: "#212529" }}
+                    >
+                      {fmt$(charge.total_amount)}
+                    </div>
                   </div>
                 </div>
               )}
-              <div className="alert alert-warning py-2 small mb-3">
-                <i
-                  className="bi bi-exclamation-triangle me-1"
-                  aria-hidden="true"
-                />
-                Corrections are recorded in the audit log.
-              </div>
               {error && (
                 <div className="alert alert-danger py-2 small">
                   {error}
@@ -178,23 +203,14 @@ const CorrectChargeModal = ({ show, charge, onClose, onSaved }) => {
                   />
                 </div>
                 <div className="col-6">
-                  <label className="form-label" htmlFor="correct-price">
-                    Unit Price <span className="text-danger">*</span>
-                  </label>
-                  <div className="input-group">
-                    <span className="input-group-text">$</span>
-                    <input
-                      id="correct-price"
-                      name="unit_price"
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      className="form-control"
-                      value={form.unit_price}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
+                  <CurrencyInput
+                    id="correct-price"
+                    name="unit_price"
+                    label="Unit Price"
+                    required
+                    value={form.unit_price}
+                    onChange={(v) => setForm((f) => ({ ...f, unit_price: v }))}
+                  />
                 </div>
                 <div className="col-12">
                   <div className="form-check">
@@ -216,23 +232,20 @@ const CorrectChargeModal = ({ show, charge, onClose, onSaved }) => {
                 </div>
                 {form.is_taxable && (
                   <div className="col-6">
-                    <label className="form-label" htmlFor="correct-tax-rate">
-                      Tax Rate (%)
-                    </label>
-                    <input
+                    <PercentInput
                       id="correct-tax-rate"
                       name="tax_rate"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="form-control"
+                      label="Tax Rate"
                       value={form.tax_rate}
-                      onChange={handleChange}
+                      onChange={(v) => setForm((f) => ({ ...f, tax_rate: v }))}
                     />
                   </div>
                 )}
                 <div className="col-12">
-                  <div className="p-2 bg-light rounded d-flex justify-content-between">
+                  <div
+                    className="p-2 bg-light rounded d-flex justify-content-between"
+                    style={{ color: "#212529" }}
+                  >
                     <span className="text-muted small">New total</span>
                     <span className="fw-semibold">{fmt$(previewTotal())}</span>
                   </div>
@@ -353,10 +366,13 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
       ref={modalRef}
       tabIndex="-1"
       aria-labelledby="allocateModalLabel"
-      aria-modal="true"
+      aria-hidden="true"
     >
-      <div className="modal-dialog">
-        <div className="modal-content">
+      <div className="modal-dialog modal-dialog-centered">
+        <div
+          className="modal-content"
+          style={{ backgroundColor: "#fff", color: "#212529" }}
+        >
           <div className="modal-header">
             <h5 className="modal-title" id="allocateModalLabel">
               Allocate Payment
@@ -371,11 +387,36 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
           <form onSubmit={handleSubmit}>
             <div className="modal-body">
               {charge && (
-                <div className="mb-3 p-3 bg-light rounded">
-                  <div className="fw-semibold">{charge.description}</div>
-                  <div className="text-muted small">
-                    Total: {fmt$(charge.total_amount)} &middot; Remaining:{" "}
-                    {fmt$(charge.remaining_balance)}
+                <div
+                  className="mb-3 p-3 bg-light rounded small"
+                  style={{ color: "#212529" }}
+                >
+                  <div className="fw-semibold mb-2">{charge.description}</div>
+                  <div className="row g-1" style={{ color: "#6c757d" }}>
+                    <div className="col-5">Patient</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {charge.patient_id?.name ?? "—"}
+                    </div>
+                    <div className="col-5">Source type</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {SOURCE_TYPE_LABELS[charge.source_type] ??
+                        charge.source_type}
+                    </div>
+                    <div className="col-5">Posted</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {fmtDate(charge.posted_at)}
+                    </div>
+                    <div className="col-5">Total charge</div>
+                    <div className="col-7" style={{ color: "#212529" }}>
+                      {fmt$(charge.total_amount)}
+                    </div>
+                    <div className="col-5">Remaining</div>
+                    <div
+                      className="col-7 fw-semibold"
+                      style={{ color: "#212529" }}
+                    >
+                      {fmt$(charge.remaining_balance)}
+                    </div>
                   </div>
                 </div>
               )}
@@ -413,30 +454,21 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
                     {payments.map((p) => (
                       <option key={p._id} value={p._id}>
                         {fmtDate(p.payment_date)} · {p.payment_method} ·{" "}
-                        {fmt$(p.amount)}
+                        {fmt$(p.amount)} (avail. {fmt$(p.remaining)})
                       </option>
                     ))}
                   </select>
                 </div>
               )}
               <div className="mb-3">
-                <label className="form-label" htmlFor="alloc-amount">
-                  Amount <span className="text-danger">*</span>
-                </label>
-                <div className="input-group">
-                  <span className="input-group-text">$</span>
-                  <input
-                    id="alloc-amount"
-                    name="amount"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    className="form-control"
-                    value={form.amount}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
+                <CurrencyInput
+                  id="alloc-amount"
+                  name="amount"
+                  label="Amount"
+                  required
+                  value={form.amount}
+                  onChange={(v) => setForm((f) => ({ ...f, amount: v }))}
+                />
               </div>
               <div className="mb-3">
                 <label className="form-label" htmlFor="alloc-notes">
@@ -492,6 +524,7 @@ const PostedChargesPage = () => {
   const [actioning, setActioning] = useState(null);
   const [correctCharge, setCorrectCharge] = useState(null);
   const [allocateCharge, setAllocateCharge] = useState(null);
+  const [deleteCharge, setDeleteCharge] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -546,14 +579,6 @@ const PostedChargesPage = () => {
   };
 
   const handleDeleteSource = async (charge) => {
-    const label =
-      SOURCE_TYPE_LABELS[charge.source_type]?.toLowerCase() ?? "record";
-    if (
-      !window.confirm(
-        `Delete this ${label} and void its charge? This cannot be undone.`,
-      )
-    )
-      return;
     const fns = {
       service_item: serviceItemsApi.remove,
       vaccination: vaccinationsApi.remove,
@@ -760,7 +785,7 @@ const PostedChargesPage = () => {
                               <button
                                 className="btn btn-sm btn-outline-danger"
                                 title="Delete source record"
-                                onClick={() => handleDeleteSource(c)}
+                                onClick={() => setDeleteCharge(c)}
                                 disabled={actioning === c._id}
                               >
                                 <i className="bi bi-trash" aria-hidden="true" />
@@ -815,6 +840,21 @@ const PostedChargesPage = () => {
           setAllocateCharge(null);
           load();
         }}
+      />
+      <ConfirmModal
+        show={deleteCharge != null}
+        title="Delete Record"
+        message={`Delete this ${
+          SOURCE_TYPE_LABELS[deleteCharge?.source_type]?.toLowerCase() ??
+          "record"
+        } and void its charge? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={() => {
+          handleDeleteSource(deleteCharge);
+          setDeleteCharge(null);
+        }}
+        onCancel={() => setDeleteCharge(null)}
       />
     </div>
   );

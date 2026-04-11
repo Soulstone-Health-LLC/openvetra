@@ -3,6 +3,7 @@ import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as servicesApi from "../../api/services.js";
 import CodePicker from "../common/CodePicker.jsx";
+import PercentInput from "../common/PercentInput.jsx";
 
 const EMPTY = {
   service_name: "",
@@ -447,18 +448,14 @@ const ServiceModal = ({
                   {/* Tax Rate */}
                   {form.is_taxable && (
                     <div className="col-sm-4">
-                      <label htmlFor="svc-tax_rate" className="form-label">
-                        Tax Rate (%)
-                      </label>
-                      <input
+                      <PercentInput
                         id="svc-tax_rate"
                         name="tax_rate"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="form-control"
-                        value={form.tax_rate}
-                        onChange={handleChange}
+                        label="Tax Rate"
+                        value={String(form.tax_rate)}
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, tax_rate: v }))
+                        }
                       />
                     </div>
                   )}

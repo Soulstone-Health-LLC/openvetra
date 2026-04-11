@@ -5,6 +5,7 @@ import * as labResultsApi from "../../api/labResults.js";
 import * as locationsApi from "../../api/locations.js";
 import CodePicker from "../common/CodePicker.jsx";
 import DateInput from "../common/DateInput.jsx";
+import PercentInput from "../common/PercentInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -594,18 +595,14 @@ const LabResultModal = ({
                   </div>
                   {form.is_taxable && (
                     <div className="col-sm-4">
-                      <label htmlFor="lr-tax_rate" className="form-label">
-                        Tax Rate (%)
-                      </label>
-                      <input
+                      <PercentInput
                         id="lr-tax_rate"
                         name="tax_rate"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="form-control"
-                        value={form.tax_rate}
-                        onChange={handleChange}
+                        label="Tax Rate"
+                        value={String(form.tax_rate)}
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, tax_rate: v }))
+                        }
                       />
                     </div>
                   )}

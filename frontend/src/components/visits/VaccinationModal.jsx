@@ -8,6 +8,7 @@ import * as personsApi from "../../api/persons.js";
 import CodePicker from "../common/CodePicker.jsx";
 import DateInput from "../common/DateInput.jsx";
 import ProviderPicker from "../common/ProviderPicker.jsx";
+import PercentInput from "../common/PercentInput.jsx";
 
 const EMPTY = {
   vaccine_name: "",
@@ -642,18 +643,14 @@ const VaccinationModal = ({
                   </div>
                   {form.is_taxable && (
                     <div className="col-sm-4">
-                      <label htmlFor="vax-tax_rate" className="form-label">
-                        Tax Rate (%)
-                      </label>
-                      <input
+                      <PercentInput
                         id="vax-tax_rate"
                         name="tax_rate"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className="form-control"
-                        value={form.tax_rate}
-                        onChange={handleChange}
+                        label="Tax Rate"
+                        value={String(form.tax_rate)}
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, tax_rate: v }))
+                        }
                       />
                     </div>
                   )}

@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as codesApi from "../../../api/codes.js";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
+import PercentInput from "../../../components/common/PercentInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -666,28 +667,17 @@ const CodeCatalogFormPage = () => {
                     </div>
 
                     <div className="col-sm-6 col-md-3">
-                      <label htmlFor="tax_rate" className="form-label">
-                        Tax Rate (%)
-                      </label>
-                      <div className="input-group">
-                        <input
-                          id="tax_rate"
-                          name="tax_rate"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          className={`form-control${errors.tax_rate ? " is-invalid" : ""}`}
-                          value={form.tax_rate}
-                          onChange={handleChange}
-                          placeholder="0"
-                        />
-                        <span className="input-group-text">%</span>
-                        {errors.tax_rate && (
-                          <div className="invalid-feedback">
-                            {errors.tax_rate}
-                          </div>
-                        )}
-                      </div>
+                      <PercentInput
+                        id="tax_rate"
+                        name="tax_rate"
+                        label="Tax Rate"
+                        value={form.tax_rate}
+                        onChange={(v) =>
+                          setForm((f) => ({ ...f, tax_rate: v }))
+                        }
+                        error={errors.tax_rate}
+                        placeholder="0"
+                      />
                     </div>
                   </div>
 
