@@ -11,6 +11,7 @@ const ROLE_MAP = {
   veterinarian: { app_role: "staff", staff_role: "veterinarian" },
   "vet tech": { app_role: "staff", staff_role: "vet tech" },
   receptionist: { app_role: "staff", staff_role: "office staff" },
+  "office staff": { app_role: "staff", staff_role: "office staff" },
   "pet owner": { app_role: "pet_owner", staff_role: null },
   // New direct values
   staff: { app_role: "staff", staff_role: null },

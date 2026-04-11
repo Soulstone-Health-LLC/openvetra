@@ -22,7 +22,12 @@ const seedFixtures = async (adminToken) => {
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Vacc", last_name: "Owner" });
+    .send({
+      first_name: "Vacc",
+      last_name: "Owner",
+      email: "vacc.owner@test.com",
+      phone: "5550002001",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -616,6 +621,112 @@ describe("GET /api/v1/vaccinations/patient/:patientId", () => {
   it("returns 401 with no token", async () => {
     const { patientId } = fixtures;
     const res = await request(app).get(`${BASE}/patient/${patientId}`);
+    expect(res.status).toBe(401);
+  });
+});
+
+// ─── PUT /:id/post ─────────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/vaccinations/:id/post", () => {
+  let adminToken, vetToken;
+  let fixtures, vaccId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken] = await Promise.all([
+      seedAndAuth("post.vacc.admin@example.com", "admin"),
+      seedAndAuth("post.vacc.vet@example.com", "veterinarian"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { patientId, locationId } = fixtures;
+    const res = await createVaccination(adminToken, {
+      ...validVaccination(patientId, locationId),
+      unit_price: 30,
+    });
+    vaccId = res.body._id;
+  });
+
+  it("admin can post a vaccination", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(201);
+    expect(res.body.charge.status).toBe("posted");
+  });
+
+  it("veterinarian can post a vaccination", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 409 when already posted", async () => {
+    await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(409);
+  });
+
+  it("returns 400 when status is in error", async () => {
+    await request(app)
+      .put(`${BASE}/${vaccId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: "in error" });
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${vaccId}/post`);
+    expect(res.status).toBe(401);
+  });
+});
+
+// ─── PUT /:id/unpost ───────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/vaccinations/:id/unpost", () => {
+  let adminToken, vetToken;
+  let fixtures, vaccId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken] = await Promise.all([
+      seedAndAuth("unpost.vacc.admin@example.com", "admin"),
+      seedAndAuth("unpost.vacc.vet@example.com", "veterinarian"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { patientId, locationId } = fixtures;
+    const res = await createVaccination(adminToken, {
+      ...validVaccination(patientId, locationId),
+      unit_price: 30,
+    });
+    vaccId = res.body._id;
+    await request(app)
+      .put(`${BASE}/${vaccId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+  });
+
+  it("admin can unpost a vaccination", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/unpost`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.is_posted).toBe(false);
+  });
+
+  it("non-admin gets 403", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${vaccId}/unpost`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${vaccId}/unpost`);
     expect(res.status).toBe(401);
   });
 });

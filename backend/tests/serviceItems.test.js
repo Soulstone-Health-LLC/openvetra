@@ -8,6 +8,7 @@ const CLIENTS = "/api/v1/clients";
 const PATIENTS = "/api/v1/patients";
 const LOCATIONS = "/api/v1/locations";
 const VISITS = "/api/v1/visits";
+const APPOINTMENTS = "/api/v1/appointments";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -34,7 +35,12 @@ const seedFixtures = async (adminToken) => {
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Service", last_name: "Owner" });
+    .send({
+      first_name: "Service",
+      last_name: "Owner",
+      email: "service.owner@test.com",
+      phone: "5550001001",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -52,13 +58,24 @@ const seedFixtures = async (adminToken) => {
   };
 };
 
-const seedVisit = async (adminToken, patientId, locationId) => {
+const seedVisit = async (adminToken, patientId, locationId, clientId) => {
+  const apptRes = await request(app)
+    .post(APPOINTMENTS)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      patient_id: patientId,
+      client_id: clientId,
+      location_id: locationId,
+      scheduled_at: new Date().toISOString(),
+    });
+  const appointmentId = apptRes.body._id;
   const res = await request(app)
     .post(VISITS)
     .set("Authorization", `Bearer ${adminToken}`)
     .send({
       patient_id: patientId,
       location_id: locationId,
+      appointment_id: appointmentId,
       visit_date: new Date().toISOString(),
     });
   return res.body._id;
@@ -163,7 +180,12 @@ describe("POST /api/v1/services/", () => {
 
   it("accepts optional visit_id and notes", async () => {
     const { clientId, patientId, locationId } = fixtures;
-    const visitId = await seedVisit(adminToken, patientId, locationId);
+    const visitId = await seedVisit(
+      adminToken,
+      patientId,
+      locationId,
+      clientId,
+    );
     const res = await createItem(adminToken, {
       ...validItem(clientId, patientId, locationId),
       visit_id: visitId,
@@ -630,7 +652,7 @@ describe("GET /api/v1/services/visit/:visitId", () => {
     );
     fixtures = await seedFixtures(adminToken);
     const { clientId, patientId, locationId } = fixtures;
-    visitId = await seedVisit(adminToken, patientId, locationId);
+    visitId = await seedVisit(adminToken, patientId, locationId, clientId);
     await createItem(adminToken, {
       ...validItem(clientId, patientId, locationId),
       visit_id: visitId,
@@ -665,5 +687,120 @@ describe("GET /api/v1/services/visit/:visitId", () => {
       .get(`${BASE}/visit/${visitId}`)
       .set("Authorization", `Bearer ${receptionistToken}`);
     expect(res.status).toBe(403);
+  });
+});
+
+// ─── PUT /:id/post ─────────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/services/:id/post", () => {
+  let adminToken, vetToken, officeStaffToken;
+  let fixtures, itemId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken, officeStaffToken] = await Promise.all([
+      seedAndAuth("post.si.admin@example.com", "admin"),
+      seedAndAuth("post.si.vet@example.com", "veterinarian"),
+      seedAndAuth("post.si.staff@example.com", "office staff"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { clientId, patientId, locationId } = fixtures;
+    const res = await createItem(
+      adminToken,
+      validItem(clientId, patientId, locationId),
+    );
+    itemId = res.body._id;
+  });
+
+  it("admin can post a service item", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(201);
+    expect(res.body).toHaveProperty("charge");
+    expect(res.body.charge.status).toBe("posted");
+  });
+
+  it("veterinarian can post a service item", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(201);
+  });
+
+  it("office staff can post a service item", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${officeStaffToken}`);
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 409 when already posted", async () => {
+    await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(409);
+  });
+
+  it("returns 400 when status is in error", async () => {
+    await request(app)
+      .put(`${BASE}/${itemId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: "in error" });
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${itemId}/post`);
+    expect(res.status).toBe(401);
+  });
+});
+
+// ─── PUT /:id/unpost ───────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/services/:id/unpost", () => {
+  let adminToken, vetToken;
+  let fixtures, itemId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken] = await Promise.all([
+      seedAndAuth("unpost.si.admin@example.com", "admin"),
+      seedAndAuth("unpost.si.vet@example.com", "veterinarian"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { clientId, patientId, locationId } = fixtures;
+    const res = await createItem(
+      adminToken,
+      validItem(clientId, patientId, locationId),
+    );
+    itemId = res.body._id;
+    await request(app)
+      .put(`${BASE}/${itemId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+  });
+
+  it("admin can unpost a service item", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/unpost`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.is_posted).toBe(false);
+  });
+
+  it("non-admin gets 403", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${itemId}/unpost`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${itemId}/unpost`);
+    expect(res.status).toBe(401);
   });
 });

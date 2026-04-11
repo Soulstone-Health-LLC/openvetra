@@ -39,6 +39,10 @@ const EMPTY = {
   prescribed_by: "",
   notes: "",
   status: "active",
+  billing_quantity: 1,
+  unit_price: "",
+  is_taxable: false,
+  tax_rate: 0,
 };
 
 const fmt = (iso) =>
@@ -126,7 +130,7 @@ const PrescriptionModal = ({
     if (show) {
       setApiError(null);
       setErrors({});
-      setMedicationMode("catalog");
+      setMedicationMode(item ? "manual" : "catalog");
       setActiveTab("new");
       setSelectedLocationId(
         item?.location_id ? String(item.location_id) : (locationId ?? ""),
@@ -151,6 +155,10 @@ const PrescriptionModal = ({
                 : "",
               notes: item.notes ?? "",
               status: item.status ?? "active",
+              billing_quantity: item.billing_quantity ?? 1,
+              unit_price: item.unit_price ?? "",
+              is_taxable: item.is_taxable ?? false,
+              tax_rate: item.tax_rate ?? 0,
             }
           : EMPTY,
       );
@@ -174,10 +182,15 @@ const PrescriptionModal = ({
   // ── new-prescription handlers ─────────────────────────────────────────────
 
   const handleChange = (e) => {
-    const { name, value, type } = e.target;
+    const { name, value, type, checked } = e.target;
     setForm((prev) => ({
       ...prev,
-      [name]: type === "number" ? Number(value) : value,
+      [name]:
+        type === "checkbox"
+          ? checked
+          : type === "number"
+            ? Number(value)
+            : value,
     }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
@@ -200,6 +213,11 @@ const PrescriptionModal = ({
           const end = new Date(f.start_date);
           end.setDate(end.getDate() + entry.default_duration_days);
           updates.end_date = end.toISOString().split("T")[0];
+        }
+        if (entry.amount != null) updates.unit_price = String(entry.amount);
+        if (entry.tax_rate != null) {
+          updates.tax_rate = entry.tax_rate;
+          updates.is_taxable = entry.tax_rate > 0;
         }
       }
       return { ...f, ...updates };
@@ -248,6 +266,11 @@ const PrescriptionModal = ({
         end_date: form.end_date || undefined,
         prescribed_by: form.prescribed_by || undefined,
         notes: form.notes.trim() || undefined,
+        billing_quantity: Number(form.billing_quantity) || 1,
+        unit_price:
+          form.unit_price !== "" ? Number(form.unit_price) : undefined,
+        is_taxable: form.is_taxable,
+        tax_rate: form.is_taxable ? Number(form.tax_rate) || 0 : 0,
       };
       if (item) payload.status = form.status;
       const res = item
@@ -647,6 +670,78 @@ const PrescriptionModal = ({
                       placeholder="Instructions or clinical rationale…"
                     />
                   </div>
+
+                  {/* ── Billing ───────────────────────────────────────── */}
+                  <div className="col-12 mt-2">
+                    <hr className="mt-0 mb-2" />
+                    <p className="small fw-semibold text-secondary mb-2">
+                      Billing
+                    </p>
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="rx-billing_quantity" className="form-label">
+                      Billing Qty
+                    </label>
+                    <input
+                      id="rx-billing_quantity"
+                      name="billing_quantity"
+                      type="number"
+                      min="1"
+                      className="form-control"
+                      value={form.billing_quantity}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="rx-unit_price" className="form-label">
+                      Unit Price ($)
+                    </label>
+                    <input
+                      id="rx-unit_price"
+                      name="unit_price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="form-control"
+                      value={form.unit_price}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4 d-flex flex-column justify-content-end">
+                    <div className="form-check mb-1">
+                      <input
+                        type="checkbox"
+                        name="is_taxable"
+                        id="rx-is_taxable"
+                        className="form-check-input"
+                        checked={form.is_taxable}
+                        onChange={handleChange}
+                      />
+                      <label
+                        className="form-check-label"
+                        htmlFor="rx-is_taxable"
+                      >
+                        Taxable
+                      </label>
+                    </div>
+                  </div>
+                  {form.is_taxable && (
+                    <div className="col-sm-4">
+                      <label htmlFor="rx-tax_rate" className="form-label">
+                        Tax Rate (%)
+                      </label>
+                      <input
+                        id="rx-tax_rate"
+                        name="tax_rate"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="form-control"
+                        value={form.tax_rate}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

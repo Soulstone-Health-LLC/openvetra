@@ -64,6 +64,17 @@ const serviceItemSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    is_posted: {
+      type: Boolean,
+      default: false,
+    },
+    posted_at: {
+      type: Date,
+    },
+    posted_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
     created_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -83,6 +94,9 @@ serviceItemSchema.pre("save", async function () {
   const rate = this.is_taxable ? (this.tax_rate ?? 0) : 0;
   this.tax_amount = qty * price * (rate / 100);
   this.total_amount = qty * price + this.tax_amount;
+  if (this.isModified("status") && this.status === "in error") {
+    this.is_posted = false;
+  }
 });
 
 serviceItemSchema.plugin(auditLogPlugin);

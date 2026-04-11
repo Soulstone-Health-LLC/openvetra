@@ -33,7 +33,12 @@ const seedFixtures = async (adminToken) => {
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Lab", last_name: "Owner" });
+    .send({
+      first_name: "Lab",
+      last_name: "Owner",
+      email: "lab.owner@test.com",
+      phone: "5550004001",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -576,5 +581,111 @@ describe("GET /api/v1/lab-results/patient/:patientId", () => {
       .get(`${BASE}/patient/${patientId}`)
       .set("Authorization", `Bearer ${receptionistToken}`);
     expect(res.status).toBe(403);
+  });
+});
+
+// ─── PUT /:id/post ─────────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/lab-results/:id/post", () => {
+  let adminToken, vetToken;
+  let fixtures, labResultId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken] = await Promise.all([
+      seedAndAuth("post.lab.admin@example.com", "admin"),
+      seedAndAuth("post.lab.vet@example.com", "veterinarian"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { patientId, locationId } = fixtures;
+    const res = await createLabResult(adminToken, {
+      ...validLabResult(patientId, locationId),
+      unit_price: 60,
+    });
+    labResultId = res.body._id;
+  });
+
+  it("admin can post a lab result", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(201);
+    expect(res.body.charge.status).toBe("posted");
+  });
+
+  it("veterinarian can post a lab result", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 409 when already posted", async () => {
+    await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(409);
+  });
+
+  it("returns 400 when status is in error", async () => {
+    await request(app)
+      .put(`${BASE}/${labResultId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: "in error" });
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${labResultId}/post`);
+    expect(res.status).toBe(401);
+  });
+});
+
+// ─── PUT /:id/unpost ───────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/lab-results/:id/unpost", () => {
+  let adminToken, vetToken;
+  let fixtures, labResultId;
+
+  beforeEach(async () => {
+    [adminToken, vetToken] = await Promise.all([
+      seedAndAuth("unpost.lab.admin@example.com", "admin"),
+      seedAndAuth("unpost.lab.vet@example.com", "veterinarian"),
+    ]);
+    fixtures = await seedFixtures(adminToken);
+    const { patientId, locationId } = fixtures;
+    const res = await createLabResult(adminToken, {
+      ...validLabResult(patientId, locationId),
+      unit_price: 60,
+    });
+    labResultId = res.body._id;
+    await request(app)
+      .put(`${BASE}/${labResultId}/post`)
+      .set("Authorization", `Bearer ${adminToken}`);
+  });
+
+  it("admin can unpost a lab result", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/unpost`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.is_posted).toBe(false);
+  });
+
+  it("non-admin gets 403", async () => {
+    const res = await request(app)
+      .put(`${BASE}/${labResultId}/unpost`)
+      .set("Authorization", `Bearer ${vetToken}`);
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 401 if unauthenticated", async () => {
+    const res = await request(app).put(`${BASE}/${labResultId}/unpost`);
+    expect(res.status).toBe(401);
   });
 });

@@ -8,6 +8,8 @@ import {
   getVaccinationsByPatient,
   getVaccinationsByVisit,
   getDueDashboard,
+  postVaccination,
+  unpostVaccination,
 } from "../controllers/vaccinationControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -50,5 +52,7 @@ router
   .get(protect, requireRole(...clinicalStaff), getVaccinationById)
   .put(protect, requireRole(...clinicalStaff), updateVaccination)
   .delete(protect, requireRole("admin"), deleteVaccination);
-
+// ─── POST / UNPOST ──────────────────────────────────────────────────────────────────
+router.put("/:id/post", protect, requireRole(...clinicalStaff), postVaccination);
+router.put("/:id/unpost", protect, requireRole("admin"), unpostVaccination);
 export default router;

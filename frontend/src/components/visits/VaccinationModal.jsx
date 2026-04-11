@@ -19,6 +19,10 @@ const EMPTY = {
   due_date: "",
   administered_by: "",
   notes: "",
+  billing_quantity: 1,
+  unit_price: "",
+  is_taxable: false,
+  tax_rate: 0,
 };
 
 const fmt = (iso) =>
@@ -105,7 +109,7 @@ const VaccinationModal = ({
     if (show) {
       setApiError(null);
       setErrors({});
-      setVaccineMode("catalog");
+      setVaccineMode(item ? "manual" : "catalog");
       setCatalogDueIntervalDays(null);
       setActiveTab("new");
       setSelectedLocationId(
@@ -131,6 +135,10 @@ const VaccinationModal = ({
                 ? String(item.administered_by)
                 : "",
               notes: item.notes ?? "",
+              billing_quantity: item.billing_quantity ?? 1,
+              unit_price: item.unit_price ?? "",
+              is_taxable: item.is_taxable ?? false,
+              tax_rate: item.tax_rate ?? 0,
             }
           : EMPTY,
       );
@@ -153,7 +161,7 @@ const VaccinationModal = ({
   // ── new-vaccination handlers ───────────────────────────────────────────────
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name, value, type, checked } = e.target;
     if (name === "administered_at" && catalogDueIntervalDays) {
       const base = new Date(value);
       base.setDate(base.getDate() + catalogDueIntervalDays);
@@ -163,7 +171,7 @@ const VaccinationModal = ({
         due_date: value ? base.toISOString().split("T")[0] : f.due_date,
       }));
     } else {
-      setForm((f) => ({ ...f, [name]: value }));
+      setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
     }
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
@@ -179,6 +187,11 @@ const VaccinationModal = ({
           const base = new Date(f.administered_at);
           base.setDate(base.getDate() + entry.due_interval_days);
           updates.due_date = base.toISOString().split("T")[0];
+        }
+        if (entry.amount != null) updates.unit_price = String(entry.amount);
+        if (entry.tax_rate != null) {
+          updates.tax_rate = entry.tax_rate;
+          updates.is_taxable = entry.tax_rate > 0;
         }
       }
       return { ...f, ...updates };
@@ -234,6 +247,11 @@ const VaccinationModal = ({
         due_date: form.due_date || undefined,
         administered_by: form.administered_by || undefined,
         notes: form.notes.trim() || undefined,
+        billing_quantity: Number(form.billing_quantity) || 1,
+        unit_price:
+          form.unit_price !== "" ? Number(form.unit_price) : undefined,
+        is_taxable: form.is_taxable,
+        tax_rate: form.is_taxable ? Number(form.tax_rate) || 0 : 0,
       };
       const res = item
         ? await vaccinationsApi.update(item._id, payload)
@@ -564,6 +582,81 @@ const VaccinationModal = ({
                       maxLength={2000}
                     />
                   </div>
+
+                  {/* ── Billing ───────────────────────────────────────── */}
+                  <div className="col-12 mt-2">
+                    <hr className="mt-0 mb-2" />
+                    <p className="small fw-semibold text-secondary mb-2">
+                      Billing
+                    </p>
+                  </div>
+                  <div className="col-sm-4">
+                    <label
+                      htmlFor="vax-billing_quantity"
+                      className="form-label"
+                    >
+                      Billing Qty
+                    </label>
+                    <input
+                      id="vax-billing_quantity"
+                      name="billing_quantity"
+                      type="number"
+                      min="1"
+                      className="form-control"
+                      value={form.billing_quantity}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="vax-unit_price" className="form-label">
+                      Unit Price ($)
+                    </label>
+                    <input
+                      id="vax-unit_price"
+                      name="unit_price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="form-control"
+                      value={form.unit_price}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4 d-flex flex-column justify-content-end">
+                    <div className="form-check mb-1">
+                      <input
+                        type="checkbox"
+                        name="is_taxable"
+                        id="vax-is_taxable"
+                        className="form-check-input"
+                        checked={form.is_taxable}
+                        onChange={handleChange}
+                      />
+                      <label
+                        className="form-check-label"
+                        htmlFor="vax-is_taxable"
+                      >
+                        Taxable
+                      </label>
+                    </div>
+                  </div>
+                  {form.is_taxable && (
+                    <div className="col-sm-4">
+                      <label htmlFor="vax-tax_rate" className="form-label">
+                        Tax Rate (%)
+                      </label>
+                      <input
+                        id="vax-tax_rate"
+                        name="tax_rate"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="form-control"
+                        value={form.tax_rate}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

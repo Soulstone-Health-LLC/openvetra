@@ -5,8 +5,11 @@ import {
   getPrescriptionById,
   updatePrescription,
   updatePrescriptionStatus,
+  deletePrescription,
   getPrescriptionsByPatient,
   getPrescriptionsByVisit,
+  postPrescription,
+  unpostPrescription,
 } from "../controllers/prescriptionControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -47,6 +50,14 @@ router
 router
   .route("/:id")
   .get(protect, requireRole(...prescribingStaff), getPrescriptionById)
-  .put(protect, requireRole(...prescribingStaff), updatePrescription);
-
+  .put(protect, requireRole(...prescribingStaff), updatePrescription)
+  .delete(protect, requireRole("admin"), deletePrescription);
+// ─── POST / UNPOST ──────────────────────────────────────────────────────────────────
+router.put(
+  "/:id/post",
+  protect,
+  requireRole(...prescribingStaff),
+  postPrescription,
+);
+router.put("/:id/unpost", protect, requireRole("admin"), unpostPrescription);
 export default router;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth.js";
 import { toast } from "react-toastify";
@@ -15,6 +15,7 @@ import * as prescriptionsApi from "../../../api/prescriptions.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import * as labResultsApi from "../../../api/labResults.js";
 import * as servicesApi from "../../../api/services.js";
+import { getChargesByVisit } from "../../../api/charges.js";
 
 import PatientCard from "../../../components/common/PatientCard.jsx";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
@@ -141,6 +142,7 @@ const VisitFormPage = () => {
   const [vaccinations, setVaccinations] = useState([]);
   const [labResults, setLabResults] = useState([]);
   const [services, setServices] = useState([]);
+  const [visitCharges, setVisitCharges] = useState([]);
 
   // ── form
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -243,7 +245,7 @@ const VisitFormPage = () => {
         setVisit(v);
         setFormData(visitToForm(v));
 
-        const [patientRes, dxRes, rxRes, vaccRes, labRes, svcRes] =
+        const [patientRes, dxRes, rxRes, vaccRes, labRes, svcRes, chgRes] =
           await Promise.all([
             patientsApi.getById(v.patient_id),
             diagnosesApi.getByVisit(id),
@@ -251,6 +253,7 @@ const VisitFormPage = () => {
             vaccinationsApi.getByVisit(id),
             labResultsApi.getByVisit(id),
             servicesApi.getByVisit(id),
+            getChargesByVisit(id),
           ]);
 
         if (cancelled) return;
@@ -261,6 +264,7 @@ const VisitFormPage = () => {
         setVaccinations(vaccRes.data ?? []);
         setLabResults(labRes.data ?? []);
         setServices(svcRes.data ?? []);
+        setVisitCharges(chgRes.data ?? []);
 
         const [clientRes, locationRes, apptRes] = await Promise.all([
           p.primary_client_id
@@ -555,6 +559,23 @@ const VisitFormPage = () => {
     closeModal();
   };
 
+  // ── source_ids with allocated money — edit pencil is hidden for these ────────
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allocatedIds = useMemo(
+    () =>
+      new Set(
+        visitCharges
+          .filter(
+            (c) =>
+              (c.total_amount ?? 0) -
+                (c.remaining_balance ?? c.total_amount ?? 0) >
+              0.01,
+          )
+          .map((c) => String(c.source_id)),
+      ),
+    [visitCharges],
+  );
+
   // ── page states ─────────────────────────────────────────────────────────────
   if (pageLoading) {
     return (
@@ -678,8 +699,7 @@ const VisitFormPage = () => {
                 Visit
               </span>
               {!readOnly &&
-                (String(user?._id) ===
-                  String(visit?.rendering_provider_id) ||
+                (String(user?._id) === String(visit?.rendering_provider_id) ||
                   user?.app_role === "admin") && (
                   <button
                     type="button"
@@ -698,10 +718,7 @@ const VisitFormPage = () => {
                       </>
                     ) : (
                       <>
-                        <i
-                          className="bi bi-pen me-1"
-                          aria-hidden="true"
-                        />
+                        <i className="bi bi-pen me-1" aria-hidden="true" />
                         Sign Off
                       </>
                     )}
@@ -725,10 +742,7 @@ const VisitFormPage = () => {
                     </>
                   ) : (
                     <>
-                      <i
-                        className="bi bi-unlock me-1"
-                        aria-hidden="true"
-                      />
+                      <i className="bi bi-unlock me-1" aria-hidden="true" />
                       Reopen
                     </>
                   )}
@@ -1008,7 +1022,7 @@ const VisitFormPage = () => {
                           .join(" · ")}
                       </div>
                     </div>
-                    {!readOnly && (
+                    {!readOnly && !allocatedIds.has(String(rx._id)) && (
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-secondary flex-shrink-0"
@@ -1048,7 +1062,7 @@ const VisitFormPage = () => {
                         {v.due_date && ` · Due ${fmt(v.due_date)}`}
                       </div>
                     </div>
-                    {!readOnly && (
+                    {!readOnly && !allocatedIds.has(String(v._id)) && (
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-secondary flex-shrink-0"
@@ -1098,7 +1112,7 @@ const VisitFormPage = () => {
                           .join(" · ")}
                       </div>
                     </div>
-                    {!readOnly && (
+                    {!readOnly && !allocatedIds.has(String(lab._id)) && (
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-secondary flex-shrink-0"
@@ -1143,16 +1157,18 @@ const VisitFormPage = () => {
                         )}
                       </div>
                     </div>
-                    {!readOnly && svc.status !== "in error" && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={() => openModal("service", svc)}
-                        aria-label="Edit service"
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true" />
-                      </button>
-                    )}
+                    {!readOnly &&
+                      svc.status !== "in error" &&
+                      !allocatedIds.has(String(svc._id)) && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                          onClick={() => openModal("service", svc)}
+                          aria-label="Edit service"
+                        >
+                          <i className="bi bi-pencil" aria-hidden="true" />
+                        </button>
+                      )}
                   </li>
                 ))}
               </ul>

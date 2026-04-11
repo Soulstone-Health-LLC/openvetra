@@ -26,6 +26,7 @@ import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import paymentAllocationRoutes from "./routes/paymentAllocationRoutes.js";
+import chargeRoutes from "./routes/chargeRoutes.js";
 import documentRoutes from "./routes/documentRoutes.js";
 import invoiceRoutes from "./routes/invoiceRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
@@ -132,6 +133,9 @@ app.use("/api/v1/payments", paymentRoutes);
 
 // Routes - Payment Allocations
 app.use("/api/v1/allocations", paymentAllocationRoutes);
+
+// Routes - Charges
+app.use("/api/v1/charges", chargeRoutes);
 
 // Routes - Documents
 app.use("/api/v1/documents", documentRoutes);

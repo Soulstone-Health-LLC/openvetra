@@ -43,6 +43,9 @@ import LabResultFormPage from "./pages/admin/lab-results/LabResultFormPage.jsx";
 
 // Admin — billing
 import LedgerPage from "./pages/admin/ledger/LedgerPage.jsx";
+import UnpostedChargesPage from "./pages/admin/ledger/UnpostedChargesPage.jsx";
+import PostedChargesPage from "./pages/admin/ledger/PostedChargesPage.jsx";
+import UnallocatedPaymentsPage from "./pages/admin/ledger/UnallocatedPaymentsPage.jsx";
 
 // Admin — insights & settings
 import ReportsPage from "./pages/admin/reports/ReportsPage.jsx";
@@ -134,6 +137,12 @@ function App() {
 
             {/* Billing */}
             <Route path="ledger" element={<LedgerPage />} />
+            <Route path="ledger/unposted" element={<UnpostedChargesPage />} />
+            <Route path="ledger/charges" element={<PostedChargesPage />} />
+            <Route
+              path="ledger/payments/unallocated"
+              element={<UnallocatedPaymentsPage />}
+            />
 
             {/* Insights & settings */}
             <Route path="reports" element={<ReportsPage />} />

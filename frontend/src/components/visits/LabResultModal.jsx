@@ -24,6 +24,10 @@ const EMPTY = {
   collected_at: "",
   resulted_at: "",
   notes: "",
+  billing_quantity: 1,
+  unit_price: "",
+  is_taxable: false,
+  tax_rate: 0,
 };
 
 const fmt = (iso) =>
@@ -100,7 +104,7 @@ const LabResultModal = ({
     if (show) {
       setApiError(null);
       setErrors({});
-      setTestNameMode("catalog");
+      setTestNameMode(item ? "manual" : "catalog");
       setActiveTab("new");
       setSelectedLocationId(
         item?.location_id ? String(item.location_id) : (locationId ?? ""),
@@ -120,6 +124,10 @@ const LabResultModal = ({
                 ? new Date(item.resulted_at).toISOString().slice(0, 10)
                 : "",
               notes: item.notes ?? "",
+              billing_quantity: item.billing_quantity ?? 1,
+              unit_price: item.unit_price ?? "",
+              is_taxable: item.is_taxable ?? false,
+              tax_rate: item.tax_rate ?? 0,
             }
           : EMPTY,
       );
@@ -142,13 +150,26 @@ const LabResultModal = ({
   // ── new lab result handlers ────────────────────────────────────────────────
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleTestNameChange = (text) => {
-    setForm((f) => ({ ...f, test_name: text }));
+  const handleTestNameChange = (text, entry) => {
+    setForm((f) => {
+      const updates = { test_name: text };
+      if (entry) {
+        if (entry.amount != null) updates.unit_price = String(entry.amount);
+        if (entry.tax_rate != null) {
+          updates.tax_rate = entry.tax_rate;
+          updates.is_taxable = entry.tax_rate > 0;
+        }
+      }
+      return { ...f, ...updates };
+    });
     if (errors.test_name)
       setErrors((prev) => ({ ...prev, test_name: undefined }));
   };
@@ -185,6 +206,11 @@ const LabResultModal = ({
         collected_at: form.collected_at || undefined,
         resulted_at: form.resulted_at || undefined,
         notes: form.notes.trim() || undefined,
+        billing_quantity: Number(form.billing_quantity) || 1,
+        unit_price:
+          form.unit_price !== "" ? Number(form.unit_price) : undefined,
+        is_taxable: form.is_taxable,
+        tax_rate: form.is_taxable ? Number(form.tax_rate) || 0 : 0,
       };
       const res = item
         ? await labResultsApi.update(item._id, payload)
@@ -511,6 +537,78 @@ const LabResultModal = ({
                       maxLength={2000}
                     />
                   </div>
+
+                  {/* ── Billing ───────────────────────────────────────── */}
+                  <div className="col-12 mt-2">
+                    <hr className="mt-0 mb-2" />
+                    <p className="small fw-semibold text-secondary mb-2">
+                      Billing
+                    </p>
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="lr-billing_quantity" className="form-label">
+                      Billing Qty
+                    </label>
+                    <input
+                      id="lr-billing_quantity"
+                      name="billing_quantity"
+                      type="number"
+                      min="1"
+                      className="form-control"
+                      value={form.billing_quantity}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="lr-unit_price" className="form-label">
+                      Unit Price ($)
+                    </label>
+                    <input
+                      id="lr-unit_price"
+                      name="unit_price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      className="form-control"
+                      value={form.unit_price}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="col-sm-4 d-flex flex-column justify-content-end">
+                    <div className="form-check mb-1">
+                      <input
+                        type="checkbox"
+                        name="is_taxable"
+                        id="lr-is_taxable"
+                        className="form-check-input"
+                        checked={form.is_taxable}
+                        onChange={handleChange}
+                      />
+                      <label
+                        className="form-check-label"
+                        htmlFor="lr-is_taxable"
+                      >
+                        Taxable
+                      </label>
+                    </div>
+                  </div>
+                  {form.is_taxable && (
+                    <div className="col-sm-4">
+                      <label htmlFor="lr-tax_rate" className="form-label">
+                        Tax Rate (%)
+                      </label>
+                      <input
+                        id="lr-tax_rate"
+                        name="tax_rate"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="form-control"
+                        value={form.tax_rate}
+                        onChange={handleChange}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

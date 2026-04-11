@@ -4,13 +4,26 @@ import {
   getClientStatementPDF,
   getPatientStatement,
   getPatientStatementPDF,
+  getDashboard,
+  getBalances,
+  getLedgerSummary,
 } from "../controllers/invoiceControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
 
 const router = express.Router();
 
-const billingStaff = ["admin", "veterinarian", "office staff"];
+const billingStaff = ["admin", "veterinarian", "vet tech", "office staff"];
+
+// ─── DASHBOARD / BALANCES ──────────────────────────────────────────────────────
+router.get("/dashboard", protect, requireRole(...billingStaff), getDashboard);
+router.get("/balances", protect, requireRole(...billingStaff), getBalances);
+router.get(
+  "/ledger-summary",
+  protect,
+  requireRole(...billingStaff),
+  getLedgerSummary,
+);
 
 // ─── NAMED PDF SUB-ROUTES — must come before the non-PDF routes ───────────────
 router.get(

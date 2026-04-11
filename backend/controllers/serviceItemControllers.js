@@ -1,5 +1,7 @@
 import asyncHandler from "express-async-handler";
 import ServiceItem from "../models/serviceItemModel.js";
+import Charge from "../models/chargeModel.js";
+import PaymentAllocation from "../models/paymentAllocationModel.js";
 
 // ─── CREATE SERVICE ITEM ──────────────────────────────────────────────────────
 // @desc    Record a new service item (charge)
@@ -46,7 +48,9 @@ const createServiceItem = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/services/
 // @access  Admin, Super User, Veterinarian, Vet Tech
 const getServiceItems = asyncHandler(async (req, res) => {
-  const items = await ServiceItem.find({}).sort({ createdAt: -1 });
+  const items = await ServiceItem.find({})
+    .populate("patient_id", "name")
+    .sort({ createdAt: -1 });
   res.json(items);
 });
 
@@ -100,9 +104,19 @@ const updateServiceItem = asyncHandler(async (req, res) => {
   if (status !== undefined) item.status = status;
   if (notes !== undefined) item.notes = notes || undefined;
 
+  const previouslyPosted = item.is_posted;
   item.updated_by = req.user._id;
   item._changedBy = req.user._id;
   await item.save();
+
+  // Auto-void the Charge when the item is marked in error
+  if (previouslyPosted && item.status === "in error") {
+    const now = new Date();
+    await Charge.findOneAndUpdate(
+      { source_type: "service_item", source_id: item._id, status: "posted" },
+      { status: "voided", voided_at: now, voided_by: req.user._id },
+    );
+  }
 
   res.json(item);
 });
@@ -117,6 +131,30 @@ const deleteServiceItem = asyncHandler(async (req, res) => {
   if (!item) {
     res.status(404);
     throw new Error("Service item not found");
+  }
+
+  if (item.is_posted) {
+    const charge = await Charge.findOne({
+      source_type: "service_item",
+      source_id: item._id,
+      status: "posted",
+    });
+    if (charge) {
+      const hasAllocations = await PaymentAllocation.exists({
+        charge_id: charge._id,
+      });
+      if (hasAllocations) {
+        res.status(409);
+        throw new Error(
+          "Cannot delete: payment has been allocated against this charge. Remove allocations first.",
+        );
+      }
+      await charge.updateOne({
+        status: "voided",
+        voided_at: new Date(),
+        voided_by: req.user._id,
+      });
+    }
   }
 
   item._changedBy = req.user._id;
@@ -158,6 +196,107 @@ const getServiceItemsByVisit = asyncHandler(async (req, res) => {
   res.json(items);
 });
 
+// ─── POST SERVICE ITEM ───────────────────────────────────────────────────────────
+// @desc    Post a service item to the billing ledger (creates a Charge)
+// @route   PUT /api/v1/services/:id/post
+// @access  Admin, Veterinarian, Vet Tech
+const postServiceItem = asyncHandler(async (req, res) => {
+  const serviceItem = await ServiceItem.findById(req.params.id);
+  if (!serviceItem) {
+    res.status(404);
+    throw new Error("Service item not found");
+  }
+  if (serviceItem.is_posted) {
+    res.status(409);
+    throw new Error("Service item is already posted");
+  }
+  if (serviceItem.status === "in error") {
+    res.status(400);
+    throw new Error("Cannot post a service item marked as in error");
+  }
+  if (serviceItem.unit_price == null) {
+    res.status(400);
+    throw new Error("unit_price is required to post a service item");
+  }
+
+  const now = new Date();
+  const charge = await Charge.create({
+    client_id: serviceItem.client_id,
+    patient_id: serviceItem.patient_id,
+    visit_id: serviceItem.visit_id,
+    location_id: serviceItem.location_id,
+    source_type: "service_item",
+    source_id: serviceItem._id,
+    description: serviceItem.service_name,
+    quantity: serviceItem.quantity ?? 1,
+    unit_price: serviceItem.unit_price,
+    is_taxable: serviceItem.is_taxable,
+    tax_rate: serviceItem.tax_rate,
+    tax_amount: serviceItem.tax_amount,
+    total_amount: serviceItem.total_amount,
+    posted_at: now,
+    posted_by: req.user._id,
+    created_by: req.user._id,
+  });
+
+  serviceItem.is_posted = true;
+  serviceItem.posted_at = now;
+  serviceItem.posted_by = req.user._id;
+  serviceItem._changedBy = req.user._id;
+  await serviceItem.save();
+
+  res.status(201).json({ serviceItem, charge });
+});
+
+// ─── UNPOST SERVICE ITEM ──────────────────────────────────────────────────────────
+// @desc    Unpost a service item — voids the Charge
+// @route   PUT /api/v1/services/:id/unpost
+// @access  Admin
+const unpostServiceItem = asyncHandler(async (req, res) => {
+  const serviceItem = await ServiceItem.findById(req.params.id);
+  if (!serviceItem) {
+    res.status(404);
+    throw new Error("Service item not found");
+  }
+  if (!serviceItem.is_posted) {
+    res.status(409);
+    throw new Error("Service item is not posted");
+  }
+
+  const charge = await Charge.findOne({
+    source_type: "service_item",
+    source_id: serviceItem._id,
+    status: "posted",
+  });
+  if (charge) {
+    const hasAllocations = await PaymentAllocation.exists({
+      charge_id: charge._id,
+    });
+    if (hasAllocations) {
+      res.status(409);
+      throw new Error(
+        "Cannot unpost: payment has been allocated against this charge. Remove allocations first.",
+      );
+    }
+  }
+
+  const now = new Date();
+  await Charge.findOneAndUpdate(
+    {
+      source_type: "service_item",
+      source_id: serviceItem._id,
+      status: "posted",
+    },
+    { status: "voided", voided_at: now, voided_by: req.user._id },
+  );
+
+  serviceItem.is_posted = false;
+  serviceItem._changedBy = req.user._id;
+  await serviceItem.save();
+
+  res.json(serviceItem);
+});
+
 export {
   createServiceItem,
   getServiceItems,
@@ -167,4 +306,6 @@ export {
   getServiceItemsByClient,
   getServiceItemsByPatient,
   getServiceItemsByVisit,
+  postServiceItem,
+  unpostServiceItem,
 };

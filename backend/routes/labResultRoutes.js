@@ -4,8 +4,11 @@ import {
   getLabResults,
   getLabResultById,
   updateLabResult,
+  deleteLabResult,
   getLabResultsByPatient,
   getLabResultsByVisit,
+  postLabResult,
+  unpostLabResult,
 } from "../controllers/labResultControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -39,6 +42,9 @@ router
 router
   .route("/:id")
   .get(protect, requireRole(...labStaff), getLabResultById)
-  .put(protect, requireRole(...labStaff), updateLabResult);
-
+  .put(protect, requireRole(...labStaff), updateLabResult)
+  .delete(protect, requireRole("admin"), deleteLabResult);
+// ─── POST / UNPOST ──────────────────────────────────────────────────────────────────
+router.put("/:id/post", protect, requireRole(...labStaff), postLabResult);
+router.put("/:id/unpost", protect, requireRole("admin"), unpostLabResult);
 export default router;

@@ -1,26 +1,26 @@
 import asyncHandler from "express-async-handler";
 import PaymentAllocation from "../models/paymentAllocationModel.js";
 import Payment from "../models/paymentModel.js";
-import ServiceItem from "../models/serviceItemModel.js";
+import Charge from "../models/chargeModel.js";
 
 // ─── CREATE ALLOCATION ────────────────────────────────────────────────────────
-// @desc    Link a payment to a service item charge
+// @desc    Link a payment to a posted charge
 // @route   POST /api/v1/allocations/
-// @access  Admin, Super User, Receptionist
+// @access  Admin, Veterinarian, Vet Tech, Office Staff
 //
-// Business rule: payment.client_id must equal service_item.client_id
+// Business rule: payment.client_id must equal charge.client_id
 const createAllocation = asyncHandler(async (req, res) => {
-  const { payment_id, service_item_id, amount, notes } = req.body;
+  const { payment_id, charge_id, amount, notes } = req.body;
 
   // Validate required fields before any DB lookup
   if (
     !payment_id ||
-    !service_item_id ||
+    !charge_id ||
     amount === undefined ||
     amount === null
   ) {
     res.status(400);
-    throw new Error("payment_id, service_item_id, and amount are required");
+    throw new Error("payment_id, charge_id, and amount are required");
   }
 
   // Validate payment exists and is not voided
@@ -34,24 +34,28 @@ const createAllocation = asyncHandler(async (req, res) => {
     throw new Error("Cannot allocate against a voided payment");
   }
 
-  // Validate service item exists
-  const serviceItem = await ServiceItem.findById(service_item_id);
-  if (!serviceItem) {
+  // Validate charge exists and is posted
+  const charge = await Charge.findById(charge_id);
+  if (!charge) {
     res.status(404);
-    throw new Error("Service item not found");
+    throw new Error("Charge not found");
+  }
+  if (charge.status !== "posted") {
+    res.status(400);
+    throw new Error("Cannot allocate against a voided charge");
   }
 
   // Cross-client guard
-  if (payment.client_id.toString() !== serviceItem.client_id.toString()) {
+  if (payment.client_id.toString() !== charge.client_id.toString()) {
     res.status(400);
     throw new Error(
-      "Allocation cannot cross clients — payment and service item must belong to the same client",
+      "Allocation cannot cross clients — payment and charge must belong to the same client",
     );
   }
 
   const allocation = new PaymentAllocation({
     payment_id,
-    service_item_id,
+    charge_id,
     client_id: payment.client_id,
     amount,
     notes,
@@ -78,13 +82,13 @@ const getAllocationsByPayment = asyncHandler(async (req, res) => {
   res.json(allocations);
 });
 
-// ─── LIST ALLOCATIONS BY SERVICE ITEM ────────────────────────────────────────
-// @desc    Get all allocations against a charge (service item)
-// @route   GET /api/v1/allocations/service-item/:serviceItemId
-// @access  Admin, Super User, Receptionist
-const getAllocationsByServiceItem = asyncHandler(async (req, res) => {
+// ─── LIST ALLOCATIONS BY CHARGE ───────────────────────────────────────────────
+// @desc    Get all allocations against a posted charge
+// @route   GET /api/v1/allocations/charge/:chargeId
+// @access  Admin, Veterinarian, Vet Tech, Office Staff
+const getAllocationsByCharge = asyncHandler(async (req, res) => {
   const allocations = await PaymentAllocation.find({
-    service_item_id: req.params.serviceItemId,
+    charge_id: req.params.chargeId,
   }).sort({ allocated_at: -1 });
 
   res.json(allocations);
@@ -138,7 +142,7 @@ const deleteAllocation = asyncHandler(async (req, res) => {
 export {
   createAllocation,
   getAllocationsByPayment,
-  getAllocationsByServiceItem,
+  getAllocationsByCharge,
   getAllocationsByClient,
   getAllocationById,
   deleteAllocation,

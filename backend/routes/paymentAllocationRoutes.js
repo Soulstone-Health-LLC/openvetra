@@ -4,7 +4,7 @@ import { requireRole } from "../middleware/requireRole.js";
 import {
   createAllocation,
   getAllocationsByPayment,
-  getAllocationsByServiceItem,
+  getAllocationsByCharge,
   getAllocationsByClient,
   getAllocationById,
   deleteAllocation,
@@ -13,17 +13,22 @@ import {
 const router = express.Router();
 
 // Roles
-const billingStaff = requireRole("admin", "office staff");
+const billingStaff = requireRole(
+  "admin",
+  "veterinarian",
+  "vet tech",
+  "office staff",
+);
 const managers = requireRole("admin");
 
-// ── Named sub-routes must come before /:id ──────────────────────────────────
+// ── Named sub-routes must come before /:id ──────────────────────────────────────
 router
   .route("/payment/:paymentId")
   .get(protect, billingStaff, getAllocationsByPayment);
 
 router
-  .route("/service-item/:serviceItemId")
-  .get(protect, billingStaff, getAllocationsByServiceItem);
+  .route("/charge/:chargeId")
+  .get(protect, billingStaff, getAllocationsByCharge);
 
 router
   .route("/client/:clientId")

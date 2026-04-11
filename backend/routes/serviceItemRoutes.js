@@ -8,48 +8,53 @@ import {
   getServiceItemsByClient,
   getServiceItemsByPatient,
   getServiceItemsByVisit,
+  postServiceItem,
+  unpostServiceItem,
 } from "../controllers/serviceItemControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
 
 const router = express.Router();
 
-const serviceStaff = ["admin", "veterinarian", "vet tech"];
+const clinicalStaff = ["admin", "veterinarian", "vet tech"];
+const billingStaff = ["admin", "veterinarian", "vet tech", "office staff"];
 const managers = ["admin"];
 
 // ─── NAMED SUB-ROUTES — before /:id to avoid route shadowing ─────────────────
 router.get(
   "/client/:clientId",
   protect,
-  requireRole(...serviceStaff),
+  requireRole(...clinicalStaff),
   getServiceItemsByClient,
 );
 
 router.get(
   "/patient/:patientId",
   protect,
-  requireRole(...serviceStaff),
+  requireRole(...clinicalStaff),
   getServiceItemsByPatient,
 );
 
 router.get(
   "/visit/:visitId",
   protect,
-  requireRole(...serviceStaff),
+  requireRole(...clinicalStaff),
   getServiceItemsByVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────
 router
   .route("/")
-  .post(protect, requireRole(...serviceStaff), createServiceItem)
-  .get(protect, requireRole(...serviceStaff), getServiceItems);
+  .post(protect, requireRole(...clinicalStaff), createServiceItem)
+  .get(protect, requireRole(...clinicalStaff), getServiceItems);
 
 // ─── RESOURCE ROUTES ──────────────────────────────────────────────────────────
 router
   .route("/:id")
-  .get(protect, requireRole(...serviceStaff), getServiceItemById)
-  .put(protect, requireRole(...serviceStaff), updateServiceItem)
+  .get(protect, requireRole(...clinicalStaff), getServiceItemById)
+  .put(protect, requireRole(...clinicalStaff), updateServiceItem)
   .delete(protect, requireRole(...managers), deleteServiceItem);
-
+// ─── POST / UNPOST ──────────────────────────────────────────────────────────────────
+router.put("/:id/post", protect, requireRole(...billingStaff), postServiceItem);
+router.put("/:id/unpost", protect, requireRole("admin"), unpostServiceItem);
 export default router;

@@ -25,6 +25,7 @@ import Prescription from "../models/prescriptionModel.js";
 import Diagnosis from "../models/diagnosisModel.js";
 import LabResult from "../models/labResultModel.js";
 import ServiceItem from "../models/serviceItemModel.js";
+import Charge from "../models/chargeModel.js";
 import Payment from "../models/paymentModel.js";
 import PaymentAllocation from "../models/paymentAllocationModel.js";
 import CodeCatalog from "../models/codeCatalogModel.js";
@@ -1338,8 +1339,11 @@ try {
     status: "in-progress",
     reason: "Puppy wellness and first vaccines",
   });
-  if (!(await Visit.findOne({ appointment_id: todayCocoAppt._id }))) {
-    await Visit.create({
+  let todayCocoVisit = await Visit.findOne({
+    appointment_id: todayCocoAppt._id,
+  });
+  if (!todayCocoVisit) {
+    todayCocoVisit = await Visit.create({
       patient_id: patient5._id,
       appointment_id: todayCocoAppt._id,
       location_id: location._id,
@@ -1383,8 +1387,11 @@ try {
     status: "in-progress",
     reason: "Sneezing and nasal discharge since yesterday",
   });
-  if (!(await Visit.findOne({ appointment_id: todayMangoAppt._id }))) {
-    await Visit.create({
+  let todayMangoVisit = await Visit.findOne({
+    appointment_id: todayMangoAppt._id,
+  });
+  if (!todayMangoVisit) {
+    todayMangoVisit = await Visit.create({
       patient_id: patient10._id,
       appointment_id: todayMangoAppt._id,
       location_id: location._id,
@@ -1400,7 +1407,9 @@ try {
       status: "in-progress",
       created_by: admin._id,
     });
-    console.log("  ✓ visit  today 09:45 / in-progress (Mango — upper respiratory)");
+    console.log(
+      "  ✓ visit  today 09:45 / in-progress (Mango — upper respiratory)",
+    );
   }
 
   // 11. Cooper (Derek Mills's beagle) — 11:15 AM — completed, carpal sprain
@@ -1415,8 +1424,11 @@ try {
     status: "completed",
     reason: "Limping on right front leg after running at dog park",
   });
-  if (!(await Visit.findOne({ appointment_id: todayCooperAppt._id }))) {
-    await Visit.create({
+  let todayCooperVisit = await Visit.findOne({
+    appointment_id: todayCooperAppt._id,
+  });
+  if (!todayCooperVisit) {
+    todayCooperVisit = await Visit.create({
       patient_id: patient11._id,
       appointment_id: todayCooperAppt._id,
       location_id: location._id,
@@ -1446,6 +1458,7 @@ try {
     const existing = await Vaccination.findOne({
       patient_id: data.patient_id,
       vaccine_name: data.vaccine_name,
+      visit_id: data.visit_id ?? null,
     });
     if (existing) {
       return existing;
@@ -1466,6 +1479,10 @@ try {
     administered_at: daysAgo(90),
     due_date: daysFromNow(275),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 32.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createVaccination({
     patient_id: patient1._id,
@@ -1478,6 +1495,10 @@ try {
     expiration_date: daysFromNow(275),
     due_date: daysFromNow(275),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createVaccination({
     patient_id: patient1._id,
@@ -1489,6 +1510,10 @@ try {
     administered_at: daysAgo(90),
     due_date: daysFromNow(185),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 22.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Oliver (wellness 60 days ago)
@@ -1502,6 +1527,10 @@ try {
     administered_at: daysAgo(60),
     due_date: daysFromNow(305),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 26.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createVaccination({
     patient_id: patient4._id,
@@ -1513,6 +1542,10 @@ try {
     administered_at: daysAgo(60),
     due_date: daysFromNow(305),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Rex (wellness 20 days ago)
@@ -1526,6 +1559,10 @@ try {
     administered_at: daysAgo(20),
     due_date: daysFromNow(345),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 32.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createVaccination({
     patient_id: patient9._id,
@@ -1537,6 +1574,10 @@ try {
     administered_at: daysAgo(20),
     due_date: daysFromNow(345),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Luna — rabies overdue (demo for portal)
@@ -1550,6 +1591,10 @@ try {
     due_date: daysAgo(15),
     administered_by: vet1._id,
     notes: "OVERDUE - owner reminded at last visit",
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createVaccination({
     patient_id: patient3._id,
@@ -1560,6 +1605,10 @@ try {
     administered_at: daysAgo(380),
     due_date: daysFromNow(105),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 26.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Max — overdue rabies (last given >1 year ago)
@@ -1573,6 +1622,10 @@ try {
     due_date: daysAgo(35),
     administered_by: vet1._id,
     notes: "OVERDUE",
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Bear — overdue bordetella (kennel cough, 6-month interval)
@@ -1586,6 +1639,10 @@ try {
     due_date: daysAgo(20),
     administered_by: vet2._id,
     notes: "OVERDUE",
+    billing_quantity: 1,
+    unit_price: 22.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Misty — overdue rabies (senior cat, last given >1 year ago)
@@ -1599,6 +1656,10 @@ try {
     due_date: daysAgo(10),
     administered_by: vet1._id,
     notes: "OVERDUE",
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Misty — FVRCP due soon (5 days)
@@ -1611,6 +1672,10 @@ try {
     administered_at: daysAgo(360),
     due_date: daysFromNow(5),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 26.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Coco — rabies due soon (10 days, never vaccinated in system)
@@ -1623,6 +1688,10 @@ try {
     administered_at: daysAgo(355),
     due_date: daysFromNow(10),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Max — DA2PP due soon (18 days)
@@ -1635,6 +1704,10 @@ try {
     administered_at: daysAgo(347),
     due_date: daysFromNow(18),
     administered_by: vet1._id,
+    billing_quantity: 1,
+    unit_price: 32.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // Bear — rabies due soon (21 days)
@@ -1647,6 +1720,42 @@ try {
     administered_at: daysAgo(344),
     due_date: daysFromNow(21),
     administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+
+  // Coco — today, puppy wellness (in-progress, unposted billing)
+  await createVaccination({
+    patient_id: patient5._id,
+    visit_id: todayCocoVisit?._id,
+    location_id: location._id,
+    vaccine_name: "DA2PP",
+    manufacturer: "Zoetis",
+    lot_number: "ZT2026-001",
+    administered_at: new Date(),
+    due_date: daysFromNow(365),
+    administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 32.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+  await createVaccination({
+    patient_id: patient5._id,
+    visit_id: todayCocoVisit?._id,
+    location_id: location._id,
+    vaccine_name: "Rabies (1 year)",
+    manufacturer: "Merial",
+    lot_number: "ME2026-001",
+    administered_at: new Date(),
+    due_date: daysFromNow(365),
+    administered_by: vet2._id,
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // ── 12. DIAGNOSES ────────────────────────────────────────────────────────────
@@ -1727,6 +1836,48 @@ try {
     diagnosed_by: vet1._id,
   });
 
+  // ── helper: post a vaccination / prescription / lab result to the ledger ──────
+  async function postItemCharge({
+    model,
+    doc,
+    sourceType,
+    description,
+    clientId,
+    patientId,
+    visitId,
+    locationId,
+  }) {
+    if (!doc || doc.unit_price == null) return;
+    if (await Charge.findOne({ source_id: doc._id })) return;
+    const now = new Date();
+    await Charge.create({
+      client_id: clientId,
+      patient_id: patientId,
+      visit_id: visitId ?? undefined,
+      location_id: locationId,
+      source_type: sourceType,
+      source_id: doc._id,
+      description,
+      quantity: doc.billing_quantity ?? 1,
+      unit_price: doc.unit_price,
+      is_taxable: doc.is_taxable ?? false,
+      tax_rate: doc.tax_rate ?? 0,
+      tax_amount: doc.tax_amount ?? 0,
+      total_amount: doc.total_amount ?? doc.unit_price,
+      posted_at: now,
+      posted_by: admin._id,
+      created_by: admin._id,
+    });
+    await model.findByIdAndUpdate(doc._id, {
+      is_posted: true,
+      posted_at: now,
+      posted_by: admin._id,
+    });
+    console.log(
+      `  ✓ posted ${sourceType} charge  ${description}  $${(doc.total_amount ?? doc.unit_price).toFixed(2)}`,
+    );
+  }
+
   // ── 13. LAB RESULTS ──────────────────────────────────────────────────────────
   console.log("\n── Lab Results ──");
 
@@ -1756,6 +1907,10 @@ try {
     collected_at: daysAgo(45),
     resulted_at: daysAgo(44),
     notes: "Markedly elevated, consistent with hyperthyroidism",
+    billing_quantity: 1,
+    unit_price: 55.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createLabResult({
     patient_id: patient1._id,
@@ -1768,6 +1923,10 @@ try {
     status: "final",
     collected_at: daysAgo(90),
     resulted_at: daysAgo(90),
+    billing_quantity: 1,
+    unit_price: 38.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createLabResult({
     patient_id: patient1._id,
@@ -1780,6 +1939,10 @@ try {
     status: "final",
     collected_at: daysAgo(90),
     resulted_at: daysAgo(88),
+    billing_quantity: 1,
+    unit_price: 22.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createLabResult({
     patient_id: patient4._id,
@@ -1792,6 +1955,10 @@ try {
     status: "final",
     collected_at: daysAgo(60),
     resulted_at: daysAgo(60),
+    billing_quantity: 1,
+    unit_price: 45.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createLabResult({
     patient_id: patient9._id,
@@ -1804,8 +1971,12 @@ try {
     status: "final",
     collected_at: daysAgo(20),
     resulted_at: daysAgo(20),
+    billing_quantity: 1,
+    unit_price: 38.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
-  await createLabResult({
+  const labMistyGlucose = await createLabResult({
     patient_id: patient8._id,
     location_id: location._id,
     test_name: "Blood glucose",
@@ -1816,8 +1987,21 @@ try {
     collected_at: daysAgo(30),
     resulted_at: daysAgo(30),
     notes: "Elevated - confirming ongoing insulin therapy adjustment needed",
+    billing_quantity: 1,
+    unit_price: 25.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
-  await createLabResult({
+  await postItemCharge({
+    model: LabResult,
+    doc: labMistyGlucose,
+    sourceType: "lab_result",
+    description: "Blood glucose",
+    clientId: client5._id,
+    patientId: patient8._id,
+    locationId: location._id,
+  });
+  const labBearCBC = await createLabResult({
     patient_id: patient6._id,
     visit_id: visit3._id,
     location_id: location._id,
@@ -1828,6 +2012,20 @@ try {
     status: "pending",
     collected_at: daysAgo(30),
     notes: "Sent to external lab",
+    billing_quantity: 1,
+    unit_price: 85.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+  await postItemCharge({
+    model: LabResult,
+    doc: labBearCBC,
+    sourceType: "lab_result",
+    description: "Complete blood count (CBC)",
+    clientId: client4._id,
+    patientId: patient6._id,
+    visitId: visit3._id,
+    locationId: location._id,
   });
 
   // ── 14. PRESCRIPTIONS ────────────────────────────────────────────────────────
@@ -1860,6 +2058,10 @@ try {
     prescribed_by: vet1._id,
     status: "active",
     notes: "Give with food. Monitor for vomiting/anorexia.",
+    billing_quantity: 1,
+    unit_price: 42.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createPrescription({
     patient_id: patient6._id,
@@ -1875,6 +2077,10 @@ try {
     prescribed_by: vet2._id,
     status: "active",
     notes: "Monitor for GI upset. Recheck liver values in 3 months.",
+    billing_quantity: 1,
+    unit_price: 38.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
   await createPrescription({
     patient_id: patient1._id,
@@ -1890,8 +2096,12 @@ try {
     end_date: daysFromNow(4),
     prescribed_by: vet1._id,
     status: "active",
+    billing_quantity: 1,
+    unit_price: 28.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
-  await createPrescription({
+  const rxMistyInsulin = await createPrescription({
     patient_id: patient8._id,
     location_id: location._id,
     medication_name: "Insulin (Vetsulin) 40 IU/mL",
@@ -1904,6 +2114,19 @@ try {
     prescribed_by: vet1._id,
     status: "active",
     notes: "Refrigerate. Rotate injection sites.",
+    billing_quantity: 1,
+    unit_price: 78.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+  await postItemCharge({
+    model: Prescription,
+    doc: rxMistyInsulin,
+    sourceType: "prescription",
+    description: "Insulin (Vetsulin) 40 IU/mL",
+    clientId: client5._id,
+    patientId: patient8._id,
+    locationId: location._id,
   });
   await createPrescription({
     patient_id: patient1._id,
@@ -1918,6 +2141,50 @@ try {
     end_date: daysAgo(186),
     prescribed_by: vet1._id,
     status: "completed",
+    billing_quantity: 1,
+    unit_price: 18.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+  // Mango — amoxicillin for upper respiratory (today, unposted)
+  await createPrescription({
+    patient_id: patient10._id,
+    visit_id: todayMangoVisit?._id,
+    location_id: location._id,
+    medication_name: "Amoxicillin 250 mg",
+    dosage: "10 mg/kg",
+    frequency: "Twice daily (BID)",
+    route: "oral",
+    quantity: "30 tablets",
+    refills: 0,
+    start_date: new Date(),
+    prescribed_by: vet1._id,
+    status: "active",
+    notes: "Upper respiratory infection. Recheck in 7 days if not improving.",
+    billing_quantity: 1,
+    unit_price: 24.0,
+    is_taxable: false,
+    tax_rate: 0,
+  });
+  // Cooper — carprofen for carpal sprain (today, unposted)
+  await createPrescription({
+    patient_id: patient11._id,
+    visit_id: todayCooperVisit?._id,
+    location_id: location._id,
+    medication_name: "Carprofen 25 mg",
+    dosage: "25 mg",
+    frequency: "Once daily (SID) with food",
+    route: "oral",
+    quantity: "5 tablets",
+    refills: 0,
+    start_date: new Date(),
+    end_date: daysFromNow(5),
+    prescribed_by: vet2._id,
+    status: "active",
+    billing_quantity: 1,
+    unit_price: 30.0,
+    is_taxable: false,
+    tax_rate: 0,
   });
 
   // ── 15. SERVICE ITEMS ────────────────────────────────────────────────────────
@@ -1929,26 +2196,60 @@ try {
       service_name: data.service_name,
       visit_id: data.visit_id ?? null,
     });
+    let si;
     if (existing) {
       console.log(`  – service item already exists`);
-      return existing;
+      si = existing;
+    } else {
+      const tax_amount = parseFloat(
+        (
+          data.quantity *
+          data.unit_price *
+          ((data.tax_rate || 0) / 100)
+        ).toFixed(2),
+      );
+      const total_amount = parseFloat(
+        (data.quantity * data.unit_price + tax_amount).toFixed(2),
+      );
+      si = await ServiceItem.create({
+        ...data,
+        tax_amount,
+        total_amount,
+        status: "recorded",
+        created_by: admin._id,
+      });
+      console.log(
+        `  ✓ service item  ${data.service_name}  $${si.total_amount}`,
+      );
     }
-    const tax_amount = parseFloat(
-      (data.quantity * data.unit_price * ((data.tax_rate || 0) / 100)).toFixed(
-        2,
-      ),
-    );
-    const total_amount = parseFloat(
-      (data.quantity * data.unit_price + tax_amount).toFixed(2),
-    );
-    const si = await ServiceItem.create({
-      ...data,
-      tax_amount,
-      total_amount,
-      status: "recorded",
-      created_by: admin._id,
-    });
-    console.log(`  ✓ service item  ${data.service_name}  $${si.total_amount}`);
+    // Ensure a posted Charge exists for this service item (idempotent)
+    const existingCharge = await Charge.findOne({ source_id: si._id });
+    if (!existingCharge) {
+      const now = new Date();
+      await Charge.create({
+        client_id: si.client_id,
+        patient_id: si.patient_id,
+        visit_id: si.visit_id,
+        location_id: si.location_id,
+        source_type: "service_item",
+        source_id: si._id,
+        description: si.service_name,
+        quantity: si.quantity ?? 1,
+        unit_price: si.unit_price,
+        is_taxable: si.is_taxable ?? false,
+        tax_rate: si.tax_rate ?? 0,
+        tax_amount: si.tax_amount ?? 0,
+        total_amount: si.total_amount ?? 0,
+        posted_at: now,
+        posted_by: admin._id,
+        created_by: admin._id,
+      });
+      await ServiceItem.findByIdAndUpdate(si._id, {
+        is_posted: true,
+        posted_at: now,
+        posted_by: admin._id,
+      });
+    }
     return si;
   }
 
@@ -2166,6 +2467,53 @@ try {
     unit_price: 38.0,
   });
 
+  // Coco — today, puppy wellness (exam posted; vaccines are unposted vaccination records)
+  const siCocoExam = await createServiceItem({
+    client_id: client3._id,
+    patient_id: patient5._id,
+    visit_id: todayCocoVisit?._id,
+    location_id: location._id,
+    service_name: "Annual wellness exam",
+    quantity: 1,
+    unit_price: 65.0,
+  });
+
+  // Mango — today, upper respiratory (exam posted; Rx is unposted prescription record)
+  const siMangoExam = await createServiceItem({
+    client_id: client7._id,
+    patient_id: patient10._id,
+    visit_id: todayMangoVisit?._id,
+    location_id: location._id,
+    service_name: "Office visit - sick",
+    quantity: 1,
+    unit_price: 75.0,
+  });
+
+  // Cooper — today, carpal sprain (exam + radiograph posted; Rx is unposted prescription record)
+  const siCooperExam = await createServiceItem({
+    client_id: client8._id,
+    patient_id: patient11._id,
+    visit_id: todayCooperVisit?._id,
+    location_id: location._id,
+    service_name: "Office visit - sick",
+    quantity: 1,
+    unit_price: 75.0,
+  });
+  const siCooperXray = await createServiceItem({
+    client_id: client8._id,
+    patient_id: patient11._id,
+    visit_id: todayCooperVisit?._id,
+    location_id: location._id,
+    service_name: "Radiograph - 2 views",
+    quantity: 1,
+    unit_price: 150.0,
+  });
+
+  // Suppress unused-variable warnings for items only needed for charge creation
+  void siCocoExam;
+  void siMangoExam;
+  void siCooperXray;
+
   // ── 16. PAYMENTS ─────────────────────────────────────────────────────────────
   console.log("\n── Payments ──");
 
@@ -2253,23 +2601,87 @@ try {
     received_by: receptionist._id,
   });
 
+  // ── Payments with remaining balance (for allocation workflow testing) ────────
+
+  // Amy Nguyen — $100 credit on account; Coco's $65 wellness charge is unallocated
+  const pmtAmyCredit = await createPayment({
+    client_id: client3._id,
+    patient_id: patient5._id,
+    location_id: location._id,
+    amount: 100.0,
+    payment_method: "cash",
+    payment_date: daysAgo(5),
+    received_by: receptionist._id,
+    notes: "Credit on account for Coco procedures.",
+  });
+
+  // Tom Bradley — $80 balance payment; Bear's radiograph ($50) and Rx ($30) are outstanding
+  const pmtTomBalance = await createPayment({
+    client_id: client4._id,
+    patient_id: patient6._id,
+    location_id: location._id,
+    amount: 80.0,
+    payment_method: "check",
+    payment_date: daysAgo(14),
+    check_number: "1089",
+    received_by: receptionist._id,
+    notes: "Balance due from Bear's last visit.",
+  });
+
+  // Priya Sharma — full payment for Mango's sick visit, not yet allocated
+  const pmtPriyaFull = await createPayment({
+    client_id: client7._id,
+    patient_id: patient10._id,
+    location_id: location._id,
+    amount: 75.0,
+    payment_method: "credit card",
+    payment_date: daysAgo(1),
+    card_last_four: "9999",
+    received_by: receptionist._id,
+  });
+
+  // Derek Mills — $225 payment for Cooper's visit; exam allocated at checkout, radiograph pending
+  const pmtDerekPartial = await createPayment({
+    client_id: client8._id,
+    patient_id: patient11._id,
+    location_id: location._id,
+    amount: 225.0,
+    payment_method: "credit card",
+    payment_date: daysAgo(1),
+    card_last_four: "3344",
+    received_by: receptionist._id,
+  });
+
+  // Suppress unused-variable warnings for fully-unallocated payments
+  void pmtAmyCredit;
+  void pmtTomBalance;
+  void pmtPriyaFull;
+
   // ── 17. PAYMENT ALLOCATIONS ──────────────────────────────────────────────────
   console.log("\n── Payment Allocations ──");
 
   async function createAllocation(paymentId, serviceItemId, clientId, amount) {
+    const charge = await Charge.findOne({ source_id: serviceItemId });
+    if (!charge) {
+      console.log(`  – skipping allocation: no charge found for service item`);
+      return;
+    }
     const existing = await PaymentAllocation.findOne({
       payment_id: paymentId,
-      service_item_id: serviceItemId,
+      charge_id: charge._id,
     });
     if (existing) {
       return;
     }
     await PaymentAllocation.create({
       payment_id: paymentId,
-      service_item_id: serviceItemId,
+      charge_id: charge._id,
       client_id: clientId,
       amount,
       allocated_by: receptionist._id,
+      allocated_at: new Date(),
+      created_by: admin._id,
+      updated_by: admin._id,
     });
     console.log(`  ✓ allocation  $${amount.toFixed(2)}`);
   }
@@ -2337,6 +2749,13 @@ try {
   await createAllocation(pmtRex._id, siRexDa2pp._id, client6._id, 32.0);
   await createAllocation(pmtRex._id, siRexRabies._id, client6._id, 28.0);
   await createAllocation(pmtRex._id, siRexHw._id, client6._id, 38.0);
+  // Derek — partial: exam allocated ($75), radiograph ($150) left unallocated → $150 remaining
+  await createAllocation(
+    pmtDerekPartial._id,
+    siCooperExam._id,
+    client8._id,
+    75.0,
+  );
 
   // ── DONE ─────────────────────────────────────────────────────────────────────
   console.log("\n✅  Seed complete.\n");

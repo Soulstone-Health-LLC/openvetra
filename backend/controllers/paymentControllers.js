@@ -1,5 +1,7 @@
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 import Payment from "../models/paymentModel.js";
+import Client from "../models/clientModel.js";
 
 // ─── CREATE PAYMENT ───────────────────────────────────────────────────────────
 // @desc    Record a new payment
@@ -144,6 +146,72 @@ const getPaymentsByClient = asyncHandler(async (req, res) => {
   res.json(payments);
 });
 
+// ─── PAYMENTS WITH ALLOCATION STATUS ────────────────────────────────────────
+// @desc    Paginated list of all recorded payments annotated with allocated and
+//          remaining amounts. Supports ?filter=unallocated to restrict to payments
+//          that still have funds available to apply.
+// @route   GET /api/v1/payments/unallocated
+// @access  Admin, Veterinarian, Vet Tech, Office Staff
+const getUnallocatedPayments = asyncHandler(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
+  const skip = (page - 1) * limit;
+  const filterUnallocated = req.query.filter === "unallocated";
+
+  const initialMatch = { status: "recorded" };
+  if (req.query.client_id)
+    initialMatch.client_id = new mongoose.Types.ObjectId(req.query.client_id);
+
+  const basePipeline = [
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "paymentallocations",
+        localField: "_id",
+        foreignField: "payment_id",
+        as: "allocations",
+      },
+    },
+    {
+      $addFields: {
+        allocated: { $sum: "$allocations.amount" },
+      },
+    },
+    {
+      $addFields: {
+        remaining: { $subtract: ["$amount", "$allocated"] },
+      },
+    },
+    ...(filterUnallocated ? [{ $match: { remaining: { $gt: 0 } } }] : []),
+    { $sort: { payment_date: -1 } },
+  ];
+
+  const [countResult, payments] = await Promise.all([
+    Payment.aggregate([...basePipeline, { $count: "total" }]),
+    Payment.aggregate([...basePipeline, { $skip: skip }, { $limit: limit }]),
+  ]);
+
+  const total = countResult[0]?.total ?? 0;
+
+  const clientIds = [
+    ...new Set(payments.map((p) => p.client_id?.toString()).filter(Boolean)),
+  ];
+  const clients = await Client.find({ _id: { $in: clientIds } })
+    .select("first_name last_name")
+    .lean();
+  const clientMap = Object.fromEntries(
+    clients.map((c) => [c._id.toString(), c]),
+  );
+
+  const data = payments.map((p) => ({
+    ...p,
+    allocations: undefined,
+    client: clientMap[p.client_id?.toString()] ?? null,
+  }));
+
+  res.json({ data, total, page, pages: Math.ceil(total / limit) });
+});
+
 export {
   createPayment,
   getPayments,
@@ -151,4 +219,5 @@ export {
   updatePayment,
   voidPayment,
   getPaymentsByClient,
+  getUnallocatedPayments,
 };

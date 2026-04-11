@@ -12,3 +12,7 @@ export const getPatientStatement = (patientId) =>
 
 export const getPatientStatementPDF = (patientId) =>
   api.get(`/invoices/patient/${patientId}/pdf`, { responseType: "blob" });
+
+export const getDashboard = () => api.get("/invoices/dashboard");
+export const getBalances = () => api.get("/invoices/balances");
+export const getLedgerSummary = () => api.get("/invoices/ledger-summary");

@@ -36,7 +36,7 @@ const auditLogSchema = new Schema(
       type: String,
       required: [true, "Action is required"],
       enum: {
-        values: ["create", "update", "delete"],
+        values: ["create", "update", "delete", "correct"],
         message: "{VALUE} is not a valid action",
       },
     },

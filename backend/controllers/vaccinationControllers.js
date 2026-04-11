@@ -1,5 +1,8 @@
 import asyncHandler from "express-async-handler";
 import Vaccination from "../models/vaccinationModel.js";
+import Patient from "../models/patientModel.js";
+import Charge from "../models/chargeModel.js";
+import PaymentAllocation from "../models/paymentAllocationModel.js";
 
 // ─── RECORD VACCINATION ───────────────────────────────────────────────────────
 // @desc    Create a new vaccination record
@@ -19,6 +22,10 @@ const createVaccination = asyncHandler(async (req, res) => {
     due_date,
     administered_by,
     notes,
+    unit_price,
+    billing_quantity,
+    is_taxable,
+    tax_rate,
   } = req.body;
 
   const vaccination = new Vaccination({
@@ -34,6 +41,10 @@ const createVaccination = asyncHandler(async (req, res) => {
     due_date,
     administered_by,
     notes,
+    unit_price,
+    billing_quantity,
+    is_taxable,
+    tax_rate,
     created_by: req.user._id,
     updated_by: req.user._id,
   });
@@ -48,7 +59,9 @@ const createVaccination = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/vaccinations/
 // @access  Admin, Super User, Veterinarian, Vet Tech
 const getVaccinations = asyncHandler(async (req, res) => {
-  const vaccinations = await Vaccination.find({}).sort({ administered_at: -1 });
+  const vaccinations = await Vaccination.find({})
+    .populate("patient_id", "name")
+    .sort({ administered_at: -1 });
   res.json(vaccinations);
 });
 
@@ -92,6 +105,11 @@ const updateVaccination = asyncHandler(async (req, res) => {
     administered_by,
     notes,
     hidden_from_overdue,
+    status,
+    unit_price,
+    billing_quantity,
+    is_taxable,
+    tax_rate,
   } = req.body;
 
   if (visit_id !== undefined) vaccination.visit_id = visit_id || undefined;
@@ -113,10 +131,30 @@ const updateVaccination = asyncHandler(async (req, res) => {
   if (notes !== undefined) vaccination.notes = notes || undefined;
   if (hidden_from_overdue !== undefined)
     vaccination.hidden_from_overdue = hidden_from_overdue;
+  if (status !== undefined) vaccination.status = status;
+  if (unit_price !== undefined) vaccination.unit_price = unit_price;
+  if (billing_quantity !== undefined)
+    vaccination.billing_quantity = billing_quantity;
+  if (is_taxable !== undefined) vaccination.is_taxable = is_taxable;
+  if (tax_rate !== undefined) vaccination.tax_rate = tax_rate;
 
+  const previouslyPosted = vaccination.is_posted;
   vaccination.updated_by = req.user._id;
   vaccination._changedBy = req.user._id;
   await vaccination.save();
+
+  // Auto-void the Charge when the vaccination is marked in error
+  if (previouslyPosted && vaccination.status === "in error") {
+    const now = new Date();
+    await Charge.findOneAndUpdate(
+      {
+        source_type: "vaccination",
+        source_id: vaccination._id,
+        status: "posted",
+      },
+      { status: "voided", voided_at: now, voided_by: req.user._id },
+    );
+  }
 
   res.json(vaccination);
 });
@@ -126,14 +164,39 @@ const updateVaccination = asyncHandler(async (req, res) => {
 // @route   DELETE /api/v1/vaccinations/:id
 // @access  Admin, Super User
 const deleteVaccination = asyncHandler(async (req, res) => {
-  const vaccination = await Vaccination.findByIdAndDelete(req.params.id, {
-    _changedBy: req.user._id,
-  });
+  const vaccination = await Vaccination.findById(req.params.id);
 
   if (!vaccination) {
     res.status(404);
     throw new Error("Vaccination record not found");
   }
+
+  if (vaccination.is_posted) {
+    const charge = await Charge.findOne({
+      source_type: "vaccination",
+      source_id: vaccination._id,
+      status: "posted",
+    });
+    if (charge) {
+      const hasAllocations = await PaymentAllocation.exists({
+        charge_id: charge._id,
+      });
+      if (hasAllocations) {
+        res.status(409);
+        throw new Error(
+          "Cannot delete: payment has been allocated against this charge. Remove allocations first.",
+        );
+      }
+      await charge.updateOne({
+        status: "voided",
+        voided_at: new Date(),
+        voided_by: req.user._id,
+      });
+    }
+  }
+
+  vaccination._changedBy = req.user._id;
+  await vaccination.deleteOne();
 
   res.json({ message: "Vaccination record deleted" });
 });
@@ -255,6 +318,115 @@ const getVaccinationsByVisit = asyncHandler(async (req, res) => {
   res.json(vaccinations);
 });
 
+// ─── POST VACCINATION ───────────────────────────────────────────────────────────────
+// @desc    Post a vaccination to the billing ledger (creates a Charge)
+// @route   PUT /api/v1/vaccinations/:id/post
+// @access  Admin, Veterinarian, Vet Tech
+const postVaccination = asyncHandler(async (req, res) => {
+  const vaccination = await Vaccination.findById(req.params.id);
+  if (!vaccination) {
+    res.status(404);
+    throw new Error("Vaccination not found");
+  }
+  if (vaccination.is_posted) {
+    res.status(409);
+    throw new Error("Vaccination is already posted");
+  }
+  if (vaccination.status === "in error") {
+    res.status(400);
+    throw new Error("Cannot post a vaccination marked as in error");
+  }
+  if (vaccination.unit_price == null) {
+    res.status(400);
+    throw new Error("unit_price is required to post a vaccination");
+  }
+
+  const patient = await Patient.findById(vaccination.patient_id).select(
+    "primary_client_id",
+  );
+  if (!patient) {
+    res.status(400);
+    throw new Error("Associated patient not found");
+  }
+
+  const now = new Date();
+  const charge = await Charge.create({
+    client_id: patient.primary_client_id,
+    patient_id: vaccination.patient_id,
+    visit_id: vaccination.visit_id,
+    location_id: vaccination.location_id,
+    source_type: "vaccination",
+    source_id: vaccination._id,
+    description: vaccination.vaccine_name,
+    quantity: vaccination.billing_quantity ?? 1,
+    unit_price: vaccination.unit_price,
+    is_taxable: vaccination.is_taxable,
+    tax_rate: vaccination.tax_rate,
+    tax_amount: vaccination.tax_amount,
+    total_amount: vaccination.total_amount,
+    posted_at: now,
+    posted_by: req.user._id,
+    created_by: req.user._id,
+  });
+
+  vaccination.is_posted = true;
+  vaccination.posted_at = now;
+  vaccination.posted_by = req.user._id;
+  vaccination._changedBy = req.user._id;
+  await vaccination.save();
+
+  res.status(201).json({ vaccination, charge });
+});
+
+// ─── UNPOST VACCINATION ────────────────────────────────────────────────────────────
+// @desc    Unpost a vaccination — voids the Charge
+// @route   PUT /api/v1/vaccinations/:id/unpost
+// @access  Admin
+const unpostVaccination = asyncHandler(async (req, res) => {
+  const vaccination = await Vaccination.findById(req.params.id);
+  if (!vaccination) {
+    res.status(404);
+    throw new Error("Vaccination not found");
+  }
+  if (!vaccination.is_posted) {
+    res.status(409);
+    throw new Error("Vaccination is not posted");
+  }
+
+  const charge = await Charge.findOne({
+    source_type: "vaccination",
+    source_id: vaccination._id,
+    status: "posted",
+  });
+  if (charge) {
+    const hasAllocations = await PaymentAllocation.exists({
+      charge_id: charge._id,
+    });
+    if (hasAllocations) {
+      res.status(409);
+      throw new Error(
+        "Cannot unpost: payment has been allocated against this charge. Remove allocations first.",
+      );
+    }
+  }
+
+  const now = new Date();
+  await Charge.findOneAndUpdate(
+    {
+      source_type: "vaccination",
+      source_id: vaccination._id,
+      status: "posted",
+    },
+    { status: "voided", voided_at: now, voided_by: req.user._id },
+  );
+
+  vaccination.is_posted = false;
+  vaccination._changedBy = req.user._id;
+  await vaccination.save();
+
+  res.json(vaccination);
+});
+
 export {
   createVaccination,
   getVaccinations,
@@ -264,4 +436,6 @@ export {
   getVaccinationsByPatient,
   getVaccinationsByVisit,
   getDueDashboard,
+  postVaccination,
+  unpostVaccination,
 };

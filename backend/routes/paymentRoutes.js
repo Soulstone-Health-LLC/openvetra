@@ -8,12 +8,18 @@ import {
   updatePayment,
   voidPayment,
   getPaymentsByClient,
+  getUnallocatedPayments,
 } from "../controllers/paymentControllers.js";
 
 const router = express.Router();
 
 // Roles
-const billingStaff = requireRole("admin", "office staff");
+const billingStaff = requireRole(
+  "admin",
+  "veterinarian",
+  "vet tech",
+  "office staff",
+);
 const managers = requireRole("admin");
 
 // ── Named sub-routes must come before /:id ──────────────────────────────────
@@ -22,6 +28,8 @@ router.route("/:id/void").put(protect, managers, voidPayment);
 router
   .route("/client/:clientId")
   .get(protect, billingStaff, getPaymentsByClient);
+
+router.route("/unallocated").get(protect, billingStaff, getUnallocatedPayments);
 
 // ── Collection ───────────────────────────────────────────────────────────────
 router

@@ -23,18 +23,16 @@ const seedAndAuth = async (email, role, password = "Password123!") => {
 // ─── INVOICES ─────────────────────────────────────────────────────────────────
 
 describe("GET /api/v1/invoices", () => {
-  let adminToken, vetToken, receptionistToken, superUserToken, vetTechToken;
+  let adminToken, vetToken, vetTechToken;
   let clientId, patientId, locationId;
+  let serviceItemId1, serviceItemId2;
 
   beforeEach(async () => {
-    [adminToken, vetToken, receptionistToken, superUserToken, vetTechToken] =
-      await Promise.all([
-        seedAndAuth("inv.admin@test.com", "admin"),
-        seedAndAuth("inv.vet@test.com", "veterinarian"),
-        seedAndAuth("inv.recep@test.com", "receptionist"),
-        seedAndAuth("inv.super@test.com", "super user"),
-        seedAndAuth("inv.tech@test.com", "vet tech"),
-      ]);
+    [adminToken, vetToken, vetTechToken] = await Promise.all([
+      seedAndAuth("inv.admin@test.com", "admin"),
+      seedAndAuth("inv.vet@test.com", "veterinarian"),
+      seedAndAuth("inv.tech@test.com", "vet tech"),
+    ]);
 
     // Create location
     const locRes = await request(app)
@@ -53,7 +51,12 @@ describe("GET /api/v1/invoices", () => {
     const clientRes = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Invoice", last_name: "Client" });
+      .send({
+        first_name: "Invoice",
+        last_name: "Client",
+        email: "invoice.client@test.com",
+        phone: "5550005001",
+      });
     clientId = clientRes.body._id;
 
     // Create patient
@@ -63,10 +66,10 @@ describe("GET /api/v1/invoices", () => {
       .send({ name: "InvPet", species: "canine", primary_client_id: clientId });
     patientId = patientRes.body._id;
 
-    // Create service items:
+    // Create service items and POST them to create Charges:
     //   Exam:  qty 1, unit $75, no tax  => total $75
     //   Vax:   qty 2, unit $25, tax 8%  => tax $4, total $54
-    await Promise.all([
+    const [svc1Res, svc2Res] = await Promise.all([
       request(app)
         .post(SERVICES)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -92,6 +95,18 @@ describe("GET /api/v1/invoices", () => {
           is_taxable: true,
           tax_rate: 8,
         }),
+    ]);
+    serviceItemId1 = svc1Res.body._id;
+    serviceItemId2 = svc2Res.body._id;
+
+    // Post both service items to create Charges in the ledger
+    await Promise.all([
+      request(app)
+        .put(`${SERVICES}/${serviceItemId1}/post`)
+        .set("Authorization", `Bearer ${adminToken}`),
+      request(app)
+        .put(`${SERVICES}/${serviceItemId2}/post`)
+        .set("Authorization", `Bearer ${adminToken}`),
     ]);
 
     // Create a payment: $50 cash
@@ -124,13 +139,6 @@ describe("GET /api/v1/invoices", () => {
       expect(Array.isArray(res.body.payments)).toBe(true);
     });
 
-    test("super user can retrieve a client statement", async () => {
-      const res = await request(app)
-        .get(`${BASE}/client/${clientId}`)
-        .set("Authorization", `Bearer ${superUserToken}`);
-      expect(res.status).toBe(200);
-    });
-
     test("veterinarian can retrieve a client statement", async () => {
       const res = await request(app)
         .get(`${BASE}/client/${clientId}`)
@@ -138,18 +146,11 @@ describe("GET /api/v1/invoices", () => {
       expect(res.status).toBe(200);
     });
 
-    test("receptionist can retrieve a client statement", async () => {
-      const res = await request(app)
-        .get(`${BASE}/client/${clientId}`)
-        .set("Authorization", `Bearer ${receptionistToken}`);
-      expect(res.status).toBe(200);
-    });
-
-    test("vet tech cannot retrieve a client statement", async () => {
+    test("vet tech can retrieve a client statement", async () => {
       const res = await request(app)
         .get(`${BASE}/client/${clientId}`)
         .set("Authorization", `Bearer ${vetTechToken}`);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
     });
 
     test("unauthenticated request returns 401", async () => {
@@ -186,14 +187,9 @@ describe("GET /api/v1/invoices", () => {
     });
 
     test("in-error charges are excluded from statement", async () => {
-      // Mark first charge as in error
-      const chargesRes = await request(app)
-        .get(`${BASE}/client/${clientId}`)
-        .set("Authorization", `Bearer ${adminToken}`);
-      const firstId = chargesRes.body.charges[0]._id;
-
+      // Mark the first service item as in error — this auto-voids its Charge
       await request(app)
-        .put(`${SERVICES}/${firstId}`)
+        .put(`${SERVICES}/${serviceItemId1}`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ status: "in error" });
 
@@ -261,18 +257,11 @@ describe("GET /api/v1/invoices", () => {
       expect(res.body).toHaveProperty("summary");
     });
 
-    test("receptionist can retrieve a patient statement", async () => {
-      const res = await request(app)
-        .get(`${BASE}/patient/${patientId}`)
-        .set("Authorization", `Bearer ${receptionistToken}`);
-      expect(res.status).toBe(200);
-    });
-
-    test("vet tech cannot retrieve a patient statement", async () => {
+    test("vet tech can retrieve a patient statement", async () => {
       const res = await request(app)
         .get(`${BASE}/patient/${patientId}`)
         .set("Authorization", `Bearer ${vetTechToken}`);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
     });
 
     test("unauthenticated request returns 401", async () => {

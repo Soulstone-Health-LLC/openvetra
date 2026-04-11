@@ -44,6 +44,40 @@ const labResultSchema = new mongoose.Schema(
       },
       default: "pending",
     },
+    unit_price: {
+      type: Number,
+    },
+    billing_quantity: {
+      type: Number,
+      default: 1,
+    },
+    is_taxable: {
+      type: Boolean,
+      default: false,
+    },
+    tax_rate: {
+      type: Number,
+      default: 0,
+    },
+    tax_amount: {
+      type: Number,
+      default: 0,
+    },
+    total_amount: {
+      type: Number,
+      default: 0,
+    },
+    is_posted: {
+      type: Boolean,
+      default: false,
+    },
+    posted_at: {
+      type: Date,
+    },
+    posted_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
     collected_at: {
       type: Date,
     },
@@ -67,6 +101,20 @@ const labResultSchema = new mongoose.Schema(
 );
 
 labResultSchema.plugin(auditLogPlugin);
+
+// ─── COMPUTED FIELDS ─────────────────────────────────────────────────────────
+labResultSchema.pre("save", async function () {
+  if (this.unit_price != null) {
+    const qty = this.billing_quantity ?? 1;
+    const price = this.unit_price;
+    const rate = this.is_taxable ? (this.tax_rate ?? 0) : 0;
+    this.tax_amount = qty * price * (rate / 100);
+    this.total_amount = qty * price + this.tax_amount;
+  }
+  if (this.isModified("status") && this.status === "in error") {
+    this.is_posted = false;
+  }
+});
 
 const LabResult = mongoose.model("LabResult", labResultSchema);
 

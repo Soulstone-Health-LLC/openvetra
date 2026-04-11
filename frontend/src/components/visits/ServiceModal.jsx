@@ -81,7 +81,7 @@ const ServiceModal = ({
     if (show) {
       setApiError(null);
       setErrors({});
-      setServiceMode("catalog");
+      setServiceMode(item ? "manual" : "catalog");
       setActiveTab("new");
       setForm(
         item

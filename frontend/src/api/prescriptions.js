@@ -10,3 +10,6 @@ export const create = (data) => api.post("/prescriptions", data);
 export const update = (id, data) => api.put(`/prescriptions/${id}`, data);
 export const updateStatus = (id, status) =>
   api.put(`/prescriptions/${id}/status`, { status });
+export const post = (id) => api.put(`/prescriptions/${id}/post`);
+export const unpost = (id) => api.put(`/prescriptions/${id}/unpost`);
+export const remove = (id) => api.delete(`/prescriptions/${id}`);

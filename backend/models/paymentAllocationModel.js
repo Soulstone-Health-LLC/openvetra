@@ -8,10 +8,10 @@ const paymentAllocationSchema = new mongoose.Schema(
       ref: "Payment",
       required: [true, "Payment is required"],
     },
-    service_item_id: {
+    charge_id: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "ServiceItem",
-      required: [true, "Service item is required"],
+      ref: "Charge",
+      required: [true, "Charge is required"],
     },
     client_id: {
       type: mongoose.Schema.Types.ObjectId,
