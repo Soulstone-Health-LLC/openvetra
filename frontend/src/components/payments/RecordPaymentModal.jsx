@@ -5,9 +5,11 @@ import * as paymentsApi from "../../api/payments.js";
 import * as clientsApi from "../../api/clients.js";
 import * as locationsApi from "../../api/locations.js";
 import * as usersApi from "../../api/users.js";
+import * as personsApi from "../../api/persons.js";
 import CurrencyInput from "../common/CurrencyInput.jsx";
 import DateInput from "../common/DateInput.jsx";
 import ClientOnlyPicker from "../common/ClientOnlyPicker.jsx";
+import UserPicker from "../common/UserPicker.jsx";
 
 const EMPTY = {
   client_id: "",
@@ -50,18 +52,21 @@ const RecordPaymentModal = ({ show, onClose, onSaved }) => {
   const [clients, setClients] = useState([]);
   const [locations, setLocations] = useState([]);
   const [users, setUsers] = useState([]);
+  const [persons, setPersons] = useState([]);
 
-  // Load locations + users once on mount
+  // Load reference data once on mount
   useEffect(() => {
     Promise.all([
       locationsApi.getAll({ is_active: true }),
       usersApi.getAll(),
       clientsApi.getAll({ is_active: true }),
+      personsApi.getAll(),
     ])
-      .then(([locRes, userRes, clientRes]) => {
+      .then(([locRes, userRes, clientRes, perRes]) => {
         setLocations(locRes.data ?? []);
         setUsers(userRes.data ?? []);
         setClients(clientRes.data ?? []);
+        setPersons(perRes.data ?? []);
       })
       .catch(() => {});
   }, []);
@@ -334,26 +339,16 @@ const RecordPaymentModal = ({ show, onClose, onSaved }) => {
 
                 {/* Received By */}
                 <div className="col-sm-6">
-                  <label htmlFor="pay-received_by" className="form-label">
-                    Received By{" "}
-                    <span className="text-muted small">(optional)</span>
-                  </label>
-                  <select
+                  <UserPicker
                     id="pay-received_by"
-                    name="received_by"
-                    className="form-select"
+                    label="Received By"
                     value={form.received_by}
-                    onChange={handleChange}
-                  >
-                    <option value="">— Select staff —</option>
-                    {users
-                      .filter((u) => u.is_active !== false)
-                      .map((u) => (
-                        <option key={u._id} value={u._id}>
-                          {u.name ?? u.email}
-                        </option>
-                      ))}
-                  </select>
+                    onChange={(id) =>
+                      setForm((f) => ({ ...f, received_by: id }))
+                    }
+                    users={users}
+                    persons={persons}
+                  />
                 </div>
 
                 {/* Notes */}
