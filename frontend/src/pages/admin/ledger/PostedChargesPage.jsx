@@ -12,10 +12,12 @@ import * as allocationsApi from "../../../api/allocations.js";
 import LoadingSpinner from "../../../components/common/LoadingSpinner.jsx";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
 import DateInput from "../../../components/common/DateInput.jsx";
+import PatientSearchInput from "../../../components/common/PatientSearchInput.jsx";
 import CurrencyInput from "../../../components/common/CurrencyInput.jsx";
 import PercentInput from "../../../components/common/PercentInput.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import LedgerSummaryCards from "../../../components/common/LedgerSummaryCards.jsx";
 
 const PAGE_SIZE = 25;
 
@@ -517,7 +519,6 @@ const PostedChargesPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
-  const [patientInput, setPatientInput] = useState("");
   const [patientFilter, setPatientFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -527,6 +528,9 @@ const PostedChargesPage = () => {
   const [deleteCharge, setDeleteCharge] = useState(null);
   const [confirmAutoAllocate, setConfirmAutoAllocate] = useState(false);
   const [autoAllocating, setAutoAllocating] = useState(false);
+  const [cardsKey, setCardsKey] = useState(0);
+
+  const bumpCards = () => setCardsKey((k) => k + 1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -554,11 +558,6 @@ const PostedChargesPage = () => {
     load();
   }, [load]);
 
-  const applyPatientFilter = () => {
-    setPage(1);
-    setPatientFilter(patientInput);
-  };
-
   const handleAutoAllocate = async () => {
     setAutoAllocating(true);
     try {
@@ -579,6 +578,7 @@ const PostedChargesPage = () => {
           }.`,
         );
         load();
+        bumpCards();
       }
     } catch (err) {
       toast.error(err?.response?.data?.message ?? "Auto-allocate failed.");
@@ -600,6 +600,7 @@ const PostedChargesPage = () => {
     try {
       await fn(charge.source_id);
       load();
+      bumpCards();
       toast.success("Charge unposted successfully.");
     } catch (err) {
       toast.error(err?.response?.data?.message ?? "Failed to unpost charge.");
@@ -621,6 +622,7 @@ const PostedChargesPage = () => {
     try {
       await fn(charge.source_id);
       load();
+      bumpCards();
       toast.success(
         `${SOURCE_TYPE_LABELS[charge.source_type] ?? "Record"} deleted.`,
       );
@@ -634,50 +636,23 @@ const PostedChargesPage = () => {
   return (
     <div>
       <div className="d-flex align-items-center gap-3 mb-4">
-        <Link
-          to="/admin/ledger"
-          className="btn btn-link p-0 text-muted text-decoration-none"
-        >
-          <i className="bi bi-arrow-left me-1" aria-hidden="true" />
-          Ledger
-        </Link>
         <h1 className="h3 mb-0">Posted Charges</h1>
-        {!loading && (
-          <span className="text-muted small ms-auto">
-            {total.toLocaleString()} charge{total !== 1 ? "s" : ""}
-          </span>
-        )}
       </div>
+
+      <LedgerSummaryCards refreshKey={cardsKey} />
 
       <div className="card">
         <div className="card-body">
           {/* Filters */}
           <div className="row g-3 mb-3 px-1">
             <div className="col-md-4">
-              <label className="form-label" htmlFor="charges-patient">
-                Patient
-              </label>
-              <div className="input-group">
-                <input
-                  id="charges-patient"
-                  type="search"
-                  className="form-control"
-                  placeholder="Search by patient name…"
-                  value={patientInput}
-                  onChange={(e) => setPatientInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") applyPatientFilter();
-                  }}
-                />
-                <button
-                  className="btn btn-outline-secondary"
-                  type="button"
-                  onClick={applyPatientFilter}
-                  aria-label="Search"
-                >
-                  <i className="bi bi-search" aria-hidden="true" />
-                </button>
-              </div>
+              <PatientSearchInput
+                id="charges-patient"
+                onSearch={(v) => {
+                  setPatientFilter(v);
+                  setPage(1);
+                }}
+              />
             </div>
             <div className="col-md-3">
               <DateInput
@@ -876,6 +851,7 @@ const PostedChargesPage = () => {
           setCharges((prev) =>
             prev.map((c) => (c._id === updated._id ? updated : c)),
           );
+          bumpCards();
         }}
       />
       <AllocateModal
@@ -885,6 +861,7 @@ const PostedChargesPage = () => {
         onSuccess={() => {
           setAllocateCharge(null);
           load();
+          bumpCards();
         }}
       />
       <ConfirmModal

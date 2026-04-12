@@ -129,6 +129,102 @@ export const getChargesByVisit = async (req, res, next) => {
   }
 };
 
+// ─── UNPOSTED ITEMS ───────────────────────────────────────────────────────────
+// @desc    Server-side paginated list of all unposted billing items (service
+//          items, vaccinations, prescriptions, lab results) across all visits.
+//          Supports filtering by patient_name and date range (createdAt).
+// @route   GET /api/v1/charges/unposted
+// @access  Billing staff
+export const getUnpostedItems = async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(9999, Math.max(1, parseInt(req.query.limit) || 25));
+    const skip = (page - 1) * limit;
+
+    // Common match applied to each collection branch
+    const baseMatch = { is_posted: false };
+    if (req.query.date_from || req.query.date_to) {
+      baseMatch.createdAt = {};
+      if (req.query.date_from)
+        baseMatch.createdAt.$gte = new Date(req.query.date_from);
+      if (req.query.date_to)
+        baseMatch.createdAt.$lte = new Date(req.query.date_to + "T23:59:59");
+    }
+    if (req.query.patient_name) {
+      const patients = await Patient.find({
+        name: { $regex: req.query.patient_name, $options: "i" },
+      })
+        .select("_id")
+        .lean();
+      baseMatch.patient_id = { $in: patients.map((p) => p._id) };
+    }
+
+    // Helper: sub-pipeline for $unionWith branches
+    const subPipeline = (type, descField) => [
+      { $match: baseMatch },
+      { $addFields: { _type: type, description: `$${descField}` } },
+    ];
+
+    const pipeline = [
+      { $match: baseMatch },
+      { $addFields: { _type: "service_item", description: "$service_name" } },
+      {
+        $unionWith: {
+          coll: "vaccinations",
+          pipeline: subPipeline("vaccination", "vaccine_name"),
+        },
+      },
+      {
+        $unionWith: {
+          coll: "prescriptions",
+          pipeline: subPipeline("prescription", "medication_name"),
+        },
+      },
+      {
+        $unionWith: {
+          coll: "labresults",
+          pipeline: subPipeline("lab_result", "test_name"),
+        },
+      },
+      // Populate patient name for all branches
+      {
+        $lookup: {
+          from: "patients",
+          localField: "patient_id",
+          foreignField: "_id",
+          as: "_patientArr",
+        },
+      },
+      {
+        $addFields: {
+          patient_id: {
+            $let: {
+              vars: { p: { $arrayElemAt: ["$_patientArr", 0] } },
+              in: { _id: "$$p._id", name: "$$p.name" },
+            },
+          },
+        },
+      },
+      { $project: { _patientArr: 0 } },
+      { $sort: { createdAt: -1 } },
+      {
+        $facet: {
+          data: [{ $skip: skip }, { $limit: limit }],
+          total: [{ $count: "count" }],
+        },
+      },
+    ];
+
+    const [result] = await ServiceItem.aggregate(pipeline);
+    const data = result?.data ?? [];
+    const total = result?.total[0]?.count ?? 0;
+
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ─── CORRECT CHARGE ───────────────────────────────────────────────────────────
 // @desc    Correct billing fields on a posted charge and its source record.
 //          Only allowed when total_amount - allocated == total_amount

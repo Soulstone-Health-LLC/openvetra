@@ -137,15 +137,18 @@ const SideNavLink = ({
   children,
   offcanvasId,
   collapsed = false,
+  end = false,
+  sub = false,
 }) => (
   <li className="nav-item">
     <NavLink
       to={to}
+      end={end}
       title={collapsed && typeof children === "string" ? children : undefined}
       data-bs-dismiss={offcanvasId ? "offcanvas" : undefined}
       className={({ isActive }) =>
         `nav-link sidebar-link py-1 rounded d-flex align-items-center ${
-          collapsed ? "justify-content-center px-0" : "px-2"
+          collapsed ? "justify-content-center px-0" : sub ? "ps-3 pe-2" : "px-2"
         } ${isActive ? "active fw-semibold text-white" : ""}`
       }
       style={({ isActive }) =>
@@ -246,8 +249,36 @@ const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
             icon="journal-text"
             offcanvasId={offcanvasId}
             collapsed={collapsed}
+            end
           >
             Ledger
+          </SideNavLink>
+          <SideNavLink
+            to="/admin/ledger/unposted"
+            icon="clock"
+            offcanvasId={offcanvasId}
+            collapsed={collapsed}
+            sub
+          >
+            Unposted Charges
+          </SideNavLink>
+          <SideNavLink
+            to="/admin/ledger/charges"
+            icon="receipt"
+            offcanvasId={offcanvasId}
+            collapsed={collapsed}
+            sub
+          >
+            Posted Charges
+          </SideNavLink>
+          <SideNavLink
+            to="/admin/ledger/payments/unallocated"
+            icon="cash-stack"
+            offcanvasId={offcanvasId}
+            collapsed={collapsed}
+            sub
+          >
+            Payments
           </SideNavLink>
         </NavGroup>
 

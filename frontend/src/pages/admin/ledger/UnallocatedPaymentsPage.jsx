@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import * as paymentsApi from "../../../api/payments.js";
 import LoadingSpinner from "../../../components/common/LoadingSpinner.jsx";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
+import DateInput from "../../../components/common/DateInput.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import LedgerSummaryCards from "../../../components/common/LedgerSummaryCards.jsx";
+import RecordPaymentModal from "../../../components/payments/RecordPaymentModal.jsx";
 
 const PAGE_SIZE = 25;
 
@@ -32,12 +35,24 @@ const UnallocatedPaymentsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
+  const [clientInput, setClientInput] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [showRecordModal, setShowRecordModal] = useState(false);
+  const [cardsKey, setCardsKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await paymentsApi.getUnallocated({ page, limit: PAGE_SIZE });
+      const res = await paymentsApi.getUnallocated({
+        page,
+        limit: PAGE_SIZE,
+        ...(clientFilter ? { client_name: clientFilter } : {}),
+        ...(dateFrom ? { date_from: dateFrom } : {}),
+        ...(dateTo ? { date_to: dateTo } : {}),
+      });
       setPayments(res.data.data);
       setTotal(res.data.total);
       setPages(res.data.pages);
@@ -46,7 +61,12 @@ const UnallocatedPaymentsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, clientFilter, dateFrom, dateTo]);
+
+  const applyClientFilter = () => {
+    setPage(1);
+    setClientFilter(clientInput);
+  };
 
   useEffect(() => {
     load();
@@ -55,23 +75,73 @@ const UnallocatedPaymentsPage = () => {
   return (
     <div>
       <div className="d-flex align-items-center gap-3 mb-4">
-        <Link
-          to="/admin/ledger"
-          className="btn btn-link p-0 text-muted text-decoration-none"
-        >
-          <i className="bi bi-arrow-left me-1" aria-hidden="true" />
-          Ledger
-        </Link>
         <h1 className="h3 mb-0">Payments</h1>
-        {!loading && (
-          <span className="text-muted small ms-auto">
-            {total.toLocaleString()} payment{total !== 1 ? "s" : ""}
-          </span>
-        )}
+        <button
+          className="btn btn-primary ms-auto"
+          onClick={() => setShowRecordModal(true)}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Record Payment
+        </button>
       </div>
+
+      <LedgerSummaryCards refreshKey={cardsKey} />
 
       <div className="card">
         <div className="card-body p-0">
+          <div className="row g-3 mb-0 p-3">
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="payments-client">
+                Client
+              </label>
+              <div className="input-group">
+                <input
+                  id="payments-client"
+                  type="search"
+                  className="form-control"
+                  placeholder="Search by client name…"
+                  value={clientInput}
+                  onChange={(e) => setClientInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") applyClientFilter();
+                  }}
+                />
+                <button
+                  className="btn btn-outline-secondary"
+                  type="button"
+                  onClick={applyClientFilter}
+                  aria-label="Search"
+                >
+                  <i className="bi bi-search" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div className="col-md-3">
+              <DateInput
+                id="payments-from"
+                name="payments-from"
+                label="From"
+                value={dateFrom}
+                onChange={(v) => {
+                  setDateFrom(v);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className="col-md-3">
+              <DateInput
+                id="payments-to"
+                name="payments-to"
+                label="To"
+                value={dateTo}
+                onChange={(v) => {
+                  setDateTo(v);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
+          <hr className="m-0" />
           {loading ? (
             <div className="p-4">
               <LoadingSpinner />
@@ -183,6 +253,16 @@ const UnallocatedPaymentsPage = () => {
           )}
         </div>
       </div>
+      <RecordPaymentModal
+        show={showRecordModal}
+        onClose={() => setShowRecordModal(false)}
+        onSaved={() => {
+          setShowRecordModal(false);
+          setPage(1);
+          load();
+          setCardsKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 };

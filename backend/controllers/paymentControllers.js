@@ -161,6 +161,26 @@ const getUnallocatedPayments = asyncHandler(async (req, res) => {
   const initialMatch = { status: "recorded" };
   if (req.query.client_id)
     initialMatch.client_id = new mongoose.Types.ObjectId(req.query.client_id);
+  if (req.query.client_name) {
+    const matchedClients = await Client.find({
+      $or: [
+        { first_name: { $regex: req.query.client_name, $options: "i" } },
+        { last_name: { $regex: req.query.client_name, $options: "i" } },
+      ],
+    })
+      .select("_id")
+      .lean();
+    initialMatch.client_id = { $in: matchedClients.map((c) => c._id) };
+  }
+  if (req.query.date_from || req.query.date_to) {
+    initialMatch.payment_date = {};
+    if (req.query.date_from)
+      initialMatch.payment_date.$gte = new Date(req.query.date_from);
+    if (req.query.date_to)
+      initialMatch.payment_date.$lte = new Date(
+        req.query.date_to + "T23:59:59",
+      );
+  }
 
   const basePipeline = [
     { $match: initialMatch },

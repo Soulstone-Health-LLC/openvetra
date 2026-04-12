@@ -7,6 +7,7 @@ import {
   getChargesByClient,
   getChargesByPatient,
   getChargesByVisit,
+  getUnpostedItems,
   correctCharge,
 } from "../controllers/chargeControllers.js";
 
@@ -26,6 +27,7 @@ router.get("/", billingStaff, getCharges);
 router.get("/client/:clientId", billingStaff, getChargesByClient);
 router.get("/patient/:patientId", billingStaff, getChargesByPatient);
 router.get("/visit/:visitId", billingStaff, getChargesByVisit);
+router.get("/unposted", billingStaff, getUnpostedItems);
 router.get("/:id", billingStaff, getChargeById);
 router.patch("/:id/correct", requireRole("admin"), correctCharge);
 
