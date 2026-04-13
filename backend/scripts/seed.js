@@ -2784,6 +2784,607 @@ try {
     75.0,
   );
 
+  // ── 18. BULK PERFORMANCE DATA ───────────────────────────────────────────────
+  // Scale via environment variable: BULK_CLIENTS=N (default 2000)
+  // Estimated totals at 2000 clients: ~6000 patients, ~66k visits,
+  //   ~230k service items/charges/allocations, ~700k+ total documents.
+  // To re-seed fresh bulk data: make clean && make build && make start && make seed
+  console.log("\n── Bulk Performance Data ──");
+
+  const BULK_CLIENT_COUNT = parseInt(process.env.BULK_CLIENTS ?? "2000", 10);
+
+  const bulkAlreadySeeded = await Client.exists({
+    email: "bulk.client.001@example.com",
+  });
+  if (bulkAlreadySeeded) {
+    console.log("  – bulk performance data already seeded, skipping");
+    console.log(
+      "    (to regenerate: make clean && make build && make start && make seed)",
+    );
+  } else {
+    console.log(
+      `  Generating bulk data (${BULK_CLIENT_COUNT} clients, ~${BULK_CLIENT_COUNT * 3} patients, 3-year history)…`,
+    );
+
+    // ── Data pools ────────────────────────────────────────────────────────────
+    const BFN = [
+      "James","Mary","John","Patricia","Robert","Jennifer","Michael","Linda",
+      "William","Barbara","David","Susan","Richard","Jessica","Joseph","Sarah",
+      "Thomas","Karen","Charles","Lisa","Christopher","Nancy","Daniel","Betty",
+      "Matthew","Margaret","Anthony","Sandra","Mark","Ashley","Donald","Emily",
+      "Steven","Dorothy","Paul","Kimberly","Andrew","Sharon","Joshua","Carol",
+      "Kenneth","Ruth","Kevin","Michelle","Brian","Laura","George","Amanda",
+      "Timothy","Melissa","Ronald","Deborah","Edward","Stephanie","Jason","Rebecca",
+      "Gary","Helen","Frank","Christine","Raymond","Janet","Gregory","Alice",
+      "Samantha","Julia","Benjamin","Jean","Samuel","Donna","Patrick","Grace",
+      "Alexander","Teresa","Jack","Evelyn","Dennis","Judith","Brandon","Rose",
+      "Scott","Frances","Walter","Wanda","Chris","Anne","Arthur","Phyllis",
+      "Lawrence","Lois","Henry","Tina","Roger","Joyce","Harold","Doris",
+      "Peter","Carolyn","Harold","Janet","Kyle","Heather","Eric","Cheryl",
+      "Ethan","Hannah","Aaron","Katelyn","Sean","Brittany","Nathan","Amber",
+      "Justin","Megan","Adam","Tiffany","Tyler","Rachel","Ryan","Christina",
+      "Nicholas","Lauren","Dylan","Stephanie","Cody","Kayla","Logan","Alexis",
+    ];
+    const BLN = [
+      "Smith","Johnson","Williams","Brown","Jones","Garcia","Miller","Davis",
+      "Rodriguez","Martinez","Hernandez","Lopez","Gonzalez","Wilson","Anderson",
+      "Thomas","Taylor","Moore","Jackson","Martin","Lee","Perez","Thompson",
+      "White","Harris","Sanchez","Clark","Ramirez","Lewis","Robinson","Walker",
+      "Young","Allen","King","Wright","Scott","Torres","Nguyen","Hill","Flores",
+      "Green","Adams","Nelson","Baker","Hall","Rivera","Campbell","Mitchell",
+      "Carter","Roberts","Gomez","Phillips","Evans","Turner","Diaz","Parker",
+      "Cruz","Edwards","Collins","Reyes","Stewart","Morris","Morales","Murphy",
+      "Cook","Rogers","Gutierrez","Ortiz","Morgan","Cooper","Peterson","Bailey",
+      "Reed","Kelly","Howard","Ramos","Kim","Cox","Ward","Richardson","Watson",
+      "Brooks","Chavez","Wood","James","Bennett","Gray","Mendoza","Ruiz",
+      "Hughes","Price","Alvarez","Castillo","Sanders","Patel","Myers","Long",
+      "Flores","Foster","Owens","Simmons","Washington","Weaver","Webb","Fleming",
+      "Hicks","Ingram","Lambert","Owen","Parsons","Quinn","Rowe","Sherman",
+      "Stanley","Stone","Sutton","Walton","Wheeler","Wise","Wolf","Yates",
+    ];
+    const BSTREETS = [
+      "Oak Street","Maple Avenue","Cedar Drive","Pine Road","Elm Court",
+      "Birch Lane","Walnut Way","Willow Circle","Ash Boulevard","Hickory Path",
+      "Spruce Trail","Poplar Street","Magnolia Drive","Sycamore Lane","Chestnut Ave",
+      "Dogwood Court","Juniper Road","Aspen Way","Mulberry Drive","Redwood Street",
+      "Hawthorn Place","Cottonwood Circle","Linden Boulevard","Pecan Street","Beech Road",
+      "Hemlock Drive","Alder Court","Cypress Lane","Sequoia Way","Tulip Tree Ave",
+    ];
+    const BZIPS = [
+      "62701","62702","62703","62704","62706","62707","62708","62711",
+      "62712","62715","62716","62719","62726","62736","62756","62761",
+    ];
+    const BPTMPL = [
+      { name:"Buddy",    species:"canine",  breed:"Mixed Breed",           color:"Brown",         sex:"male"    },
+      { name:"Lucy",     species:"canine",  breed:"Golden Retriever",      color:"Golden",        sex:"female"  },
+      { name:"Charlie",  species:"canine",  breed:"Labrador Mix",          color:"Yellow",        sex:"male"    },
+      { name:"Daisy",    species:"canine",  breed:"Beagle",                color:"Tricolor",      sex:"female"  },
+      { name:"Molly",    species:"canine",  breed:"Border Collie",         color:"Black & White", sex:"female"  },
+      { name:"Maggie",   species:"canine",  breed:"German Shepherd",       color:"Tan",           sex:"female"  },
+      { name:"Bailey",   species:"canine",  breed:"Poodle Mix",            color:"White",         sex:"female"  },
+      { name:"Lola",     species:"canine",  breed:"Shih Tzu",              color:"Brown & White", sex:"female"  },
+      { name:"Rocky",    species:"canine",  breed:"Pit Bull Mix",          color:"Brindle",       sex:"male"    },
+      { name:"Sadie",    species:"canine",  breed:"Boxer",                 color:"Fawn",          sex:"female"  },
+      { name:"Jake",     species:"canine",  breed:"Australian Shepherd",   color:"Merle",         sex:"male"    },
+      { name:"Roxy",     species:"canine",  breed:"Chihuahua",             color:"Tan",           sex:"female"  },
+      { name:"Zeus",     species:"canine",  breed:"Great Dane",            color:"Harlequin",     sex:"male"    },
+      { name:"Duke",     species:"canine",  breed:"Dachshund",             color:"Red",           sex:"male"    },
+      { name:"Penny",    species:"canine",  breed:"Cocker Spaniel",        color:"Buff",          sex:"female"  },
+      { name:"Archie",   species:"canine",  breed:"Cavalier KC Spaniel",   color:"Ruby",          sex:"male"    },
+      { name:"Biscuit",  species:"canine",  breed:"Jack Russell Terrier",  color:"White & Tan",   sex:"male"    },
+      { name:"Pepper",   species:"canine",  breed:"Schnauzer Mix",         color:"Salt & Pepper", sex:"female"  },
+      { name:"Gus",      species:"canine",  breed:"Basset Hound",          color:"Tri",           sex:"male"    },
+      { name:"Stella",   species:"canine",  breed:"Dalmatian",             color:"Black & White", sex:"female"  },
+      { name:"Apollo",   species:"canine",  breed:"Siberian Husky",        color:"Gray & White",  sex:"male"    },
+      { name:"Cleo",     species:"feline",  breed:"Domestic Shorthair",    color:"Black",         sex:"female"  },
+      { name:"Jasper",   species:"feline",  breed:"Tabby",                 color:"Orange Tabby",  sex:"male"    },
+      { name:"Tiger",    species:"feline",  breed:"Domestic Longhair",     color:"Tiger Stripe",  sex:"male"    },
+      { name:"Lily",     species:"feline",  breed:"Siamese Mix",           color:"Seal Point",    sex:"female"  },
+      { name:"Oscar",    species:"feline",  breed:"Maine Coon Mix",        color:"Gray",          sex:"male"    },
+      { name:"Sophie",   species:"feline",  breed:"Ragdoll",               color:"Bicolor",       sex:"female"  },
+      { name:"Leo",      species:"feline",  breed:"Bengal",                color:"Spotted",       sex:"male"    },
+      { name:"Zoe",      species:"feline",  breed:"Russian Blue Mix",      color:"Blue-Gray",     sex:"female"  },
+      { name:"Whiskers", species:"feline",  breed:"Domestic Shorthair",    color:"Gray & White",  sex:"male"    },
+      { name:"Mittens",  species:"feline",  breed:"Domestic Longhair",     color:"Calico",        sex:"female"  },
+      { name:"Salem",    species:"feline",  breed:"American Shorthair",    color:"Black",         sex:"male"    },
+      { name:"Pumpkin",  species:"feline",  breed:"Tabby Mix",             color:"Orange",        sex:"female"  },
+      { name:"Shadow",   species:"feline",  breed:"Domestic Shorthair",    color:"Gray",          sex:"male"    },
+      { name:"Nala",     species:"feline",  breed:"Abyssinian Mix",        color:"Ruddy",         sex:"female"  },
+      { name:"Simba",    species:"feline",  breed:"Domestic Longhair",     color:"Orange Tabby",  sex:"male"    },
+      { name:"Tweety",   species:"avian",   breed:"Canary",                color:"Yellow",        sex:"unknown" },
+      { name:"Rio",      species:"avian",   breed:"Cockatiel",             color:"Gray",          sex:"unknown" },
+      { name:"Thumper",  species:"rabbit",  breed:"Holland Lop",           color:"Gray & White",  sex:"male"    },
+      { name:"Snowball", species:"rabbit",  breed:"New Zealand White",     color:"White",         sex:"female"  },
+    ];
+    const BSICK = [
+      "Vomiting and lethargy","Not eating for 2 days","Limping on front left leg",
+      "Excessive scratching and hair loss","Coughing for 1 week","Sneezing and runny nose",
+      "Diarrhea x 3 days","Eye discharge and squinting","Skin rash on ventral abdomen",
+      "Ear scratching and head shaking","Weight loss and increased thirst",
+      "Swollen lymph nodes","Difficulty breathing","Abdominal swelling",
+      "Painful urination","Lameness after exercise","Facial swelling",
+      "Excessive water consumption","Hind-end weakness","Cloudy eye",
+      "Bleeding from gums","Persistent cough","Head tilt and circling",
+      "Sudden blindness","Seizure episode","Loss of balance","Rapid weight gain",
+      "Lump under skin","Foul breath odor","Pale gums and weakness",
+    ];
+    const BWELLNESS = [
+      "Annual wellness exam","6-month wellness check","Senior wellness exam",
+      "Puppy/kitten wellness","Pre-surgical evaluation","New patient wellness",
+      "Post-surgical follow-up","Chronic disease management check",
+      "Weight management recheck","Dental prophylaxis follow-up",
+    ];
+    const BSUBJ = [
+      "Owner reports pet is eating and drinking normally. No acute concerns.",
+      "Owner notes decreased appetite and mild lethargy for the past 2 days.",
+      "Owner reports intermittent vomiting for 3 days. Still drinking water.",
+      "Follow-up for chronic condition. Owner reports good medication compliance.",
+      "New patient. Owner recently adopted this pet from a shelter.",
+      "Owner concerned about weight gain over last 6 months.",
+      "Owner reports skin issues with excessive scratching since last month.",
+      "Pet has been limping since yesterday morning. No known trauma.",
+      "Owner reports increased water intake and urination for 2 weeks.",
+      "Annual checkup. Owner reports no concerns.",
+      "Owner notes occasional coughing at night for the past week.",
+      "Pet returned for recheck following last visit. Owner pleased with progress.",
+      "Owner reports soft stools for 4 days without systemic illness signs.",
+      "Owner describes episodes of head shaking and ear odor.",
+      "Pet is due for routine wellness bloodwork per doctor recommendation.",
+    ];
+    const BOBJ = [
+      "Alert and responsive. BCS 5/9. Coat in good condition. No palpable abnormalities.",
+      "Slightly dull. Temperature mildly elevated. Abdominal palpation shows mild discomfort.",
+      "Mild dehydration (5%). Gastric palpation elicits discomfort. No foreign body palpated.",
+      "BCS 5/9. Condition stable compared to last visit. Exam within normal limits.",
+      "Alert and curious. BCS 4/9. No obvious abnormalities. Dental hygiene fair.",
+      "BCS 7/9. Overweight for frame. Coat in good condition. Joint ROM normal.",
+      "Pruritic skin lesions on ventral abdomen. Erythema noted bilaterally on paws.",
+      "Mild soft-tissue swelling right front limb. Pain on flexion. Neurovascular intact.",
+      "Mucous membranes moist and pink. Kidneys palpate smooth bilaterally.",
+      "Alert and bright. BCS 5/9. All systems within normal limits.",
+      "Mild bilateral conjunctival discharge. Corneas clear. PLR normal.",
+      "Mildly elevated heart rate. Respiratory pattern regular and unlabored.",
+      "Grade 2/6 systolic heart murmur noted at left apex. No other abnormalities.",
+      "Moderate tartar accumulation and gingivitis. Grade 2 periodontal disease.",
+      "Mild ear erythema with ceruminous discharge bilaterally.",
+    ];
+    const BASSMT = [
+      "Healthy animal. Due for routine preventive care.",
+      "Mild gastrointestinal upset, likely dietary indiscretion.",
+      "Gastritis with mild dehydration.",
+      "Chronic condition controlled on current medication regimen.",
+      "Generally healthy new patient. Incomplete vaccine history.",
+      "Overweight. Nutritional counseling required.",
+      "Seasonal atopic dermatitis.",
+      "Soft-tissue injury, likely sprain.",
+      "Elevated renal values; early-stage chronic kidney disease suspected.",
+      "Healthy adult animal. Preventive care up to date.",
+      "Early-stage dental disease. Prophylaxis recommended.",
+      "Resolved gastrointestinal illness. Patient recovered.",
+      "Suspected food allergy. Dietary trial recommended.",
+      "Compensated cardiac murmur. Monitor with annual echocardiogram.",
+      "Bilateral otitis externa. Cytology pending.",
+    ];
+    const BPLAN = [
+      "Vaccines administered per schedule. Parasite prevention discussed. Recheck in 12 months.",
+      "Bland diet for 5 days. Metronidazole prescribed. Recheck if not improving in 48 hours.",
+      "SQ fluids administered in-clinic. Anti-emetic prescribed. Recheck in 1 week.",
+      "Continue current medications. Recheck labs in 6 weeks. Return in 3 months.",
+      "Core vaccines administered. Fecal test submitted. Microchip registered.",
+      "Weight-loss diet recommended. Recheck weight in 4 weeks.",
+      "Medicated shampoo and antihistamine prescribed. Avoid allergen exposure.",
+      "Rest. NSAID prescribed. Recheck in 1 week.",
+      "Renal diet. BUN and creatinine recheck in 4 weeks. Ensure adequate hydration.",
+      "All preventive care up to date. Continue current wellness plan.",
+      "Dental cleaning scheduled for next month. Home dental care discussed.",
+      "Novel protein hydrolyzed diet trial for 8 weeks. Recheck at 4 weeks.",
+      "Echocardiogram referral placed. Enalapril initiated at low dose.",
+      "Ear flush performed. Otomax BID x 14 days. Recheck at 2 weeks.",
+      "Bloodwork reviewed with owner. All values within normal limits. Recheck in 12 months.",
+    ];
+    const BSVCS = [
+      { name: "Annual wellness exam",          price: 65.0  },
+      { name: "Office visit - sick",           price: 75.0  },
+      { name: "Ear cytology",                  price: 45.0  },
+      { name: "Urinalysis",                    price: 55.0  },
+      { name: "Heartworm antigen test",        price: 38.0  },
+      { name: "Fecal float (parasite screen)", price: 35.0  },
+      { name: "Complete blood count (CBC)",    price: 85.0  },
+      { name: "Blood chemistry panel",         price: 120.0 },
+      { name: "Radiograph - 2 views",          price: 150.0 },
+      { name: "Nail trim",                     price: 18.0  },
+      { name: "Microchip implantation",        price: 45.0  },
+      { name: "Dental cleaning (prophylaxis)", price: 225.0 },
+      { name: "Skin scraping",                 price: 42.0  },
+      { name: "Fine needle aspirate",          price: 65.0  },
+      { name: "Blood pressure measurement",    price: 35.0  },
+      { name: "Ophthalmic exam",               price: 55.0  },
+      { name: "Electrocardiogram (ECG)",       price: 90.0  },
+      { name: "Ultrasound - abdominal",        price: 250.0 },
+    ];
+    const BVACS = [
+      { name: "DA2PP",           price: 32.0, mfr: "Zoetis",              days: 365, sp: ["canine"]          },
+      { name: "Rabies (1 year)", price: 28.0, mfr: "Merial",              days: 365, sp: ["canine","feline"] },
+      { name: "Bordetella",      price: 28.0, mfr: "Merck",               days: 180, sp: ["canine"]          },
+      { name: "Leptospirosis",   price: 30.0, mfr: "Merck Animal Health", days: 365, sp: ["canine"]          },
+      { name: "FVRCP",           price: 30.0, mfr: "Boehringer",          days: 365, sp: ["feline"]          },
+      { name: "FeLV",            price: 32.0, mfr: "Zoetis",              days: 365, sp: ["feline"]          },
+      { name: "Canine Influenza", price: 34.0, mfr: "Merck",              days: 365, sp: ["canine"]          },
+      { name: "Lyme (Borrelia)", price: 36.0, mfr: "Zoetis",              days: 365, sp: ["canine"]          },
+    ];
+    const BMEDS = [
+      { name: "Amoxicillin 250 mg",    price: 24.0, dosage: "10 mg/kg",    freq: "twice daily", route: "oral",       qty: "30 tablets",  dur: 14, refills: 0 },
+      { name: "Metronidazole 250 mg",  price: 18.0, dosage: "15 mg/kg",    freq: "twice daily", route: "oral",       qty: "14 tablets",  dur: 7,  refills: 0 },
+      { name: "Apoquel 16 mg",         price: 95.0, dosage: "0.5 mg/kg",   freq: "once daily",  route: "oral",       qty: "30 tablets",  dur: 30, refills: 2 },
+      { name: "Carprofen 75 mg",       price: 55.0, dosage: "2.2 mg/kg",   freq: "once daily",  route: "oral",       qty: "30 tablets",  dur: 30, refills: 1 },
+      { name: "Prednisolone 5 mg",     price: 20.0, dosage: "1 mg/kg",     freq: "once daily",  route: "oral",       qty: "20 tablets",  dur: 10, refills: 0 },
+      { name: "Gabapentin 100 mg",     price: 22.0, dosage: "5 mg/kg",     freq: "twice daily", route: "oral",       qty: "60 capsules", dur: 30, refills: 2 },
+      { name: "Clavamox 62.5 mg",      price: 32.0, dosage: "12.5 mg/kg",  freq: "twice daily", route: "oral",       qty: "14 tablets",  dur: 7,  refills: 0 },
+      { name: "Otomax ear ointment",   price: 38.0, dosage: "4 drops/ear", freq: "twice daily", route: "otic",       qty: "1 tube",      dur: 10, refills: 0 },
+      { name: "Doxycycline 100 mg",    price: 28.0, dosage: "5 mg/kg",     freq: "twice daily", route: "oral",       qty: "28 tablets",  dur: 14, refills: 0 },
+      { name: "Furosemide 12.5 mg",    price: 15.0, dosage: "1–2 mg/kg",   freq: "twice daily", route: "oral",       qty: "60 tablets",  dur: 30, refills: 3 },
+      { name: "Enalapril 2.5 mg",      price: 18.0, dosage: "0.25 mg/kg",  freq: "once daily",  route: "oral",       qty: "30 tablets",  dur: 30, refills: 5 },
+      { name: "Depo-Medrol 20mg/mL",   price: 45.0, dosage: "1 mg/kg",     freq: "once",        route: "injectable", qty: "1 injection", dur: 1,  refills: 0 },
+    ];
+    const BLABS = [
+      { name: "Heartworm antigen test",        price: 38.0,  result: "Negative",            unit: null,    range: "Negative"           },
+      { name: "Fecal float (parasite screen)", price: 35.0,  result: "Negative",            unit: null,    range: "Negative"           },
+      { name: "Complete blood count (CBC)",    price: 85.0,  result: "Normal",              unit: null,    range: "See report"         },
+      { name: "Blood chemistry panel",         price: 120.0, result: "Normal",              unit: null,    range: "See report"         },
+      { name: "T4 (thyroid) panel",            price: 65.0,  result: "1.8",                 unit: "µg/dL", range: "0.8–4.0"            },
+      { name: "Urinalysis",                    price: 55.0,  result: "Normal",              unit: null,    range: "See report"         },
+      { name: "Feline leukemia / FIV combo",   price: 42.0,  result: "Negative / Negative", unit: null,    range: "Negative / Negative"},
+      { name: "Blood glucose",                 price: 25.0,  result: "98",                  unit: "mg/dL", range: "65–120"             },
+      { name: "Bile acids",                    price: 75.0,  result: "Normal",              unit: null,    range: "See report"         },
+      { name: "Coagulation panel",             price: 95.0,  result: "Normal",              unit: null,    range: "See report"         },
+      { name: "Urine culture",                 price: 65.0,  result: "No growth",           unit: null,    range: "No growth"          },
+      { name: "Skin cytology",                 price: 45.0,  result: "Cocci present",       unit: null,    range: "No organisms"       },
+    ];
+    const BPMT_METHODS = ["credit card","debit card","cash","check"];
+    const BULK_PROVIDERS = [vet1._id, vet2._id];
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    const pat = (arr, i) => arr[i % arr.length];
+    const oid = () => new mongoose.Types.ObjectId();
+
+    // Batch-insert in 1000-doc chunks
+    const insertBatch = async (Model, docs, label) => {
+      for (let i = 0; i < docs.length; i += 1000) {
+        await Model.insertMany(docs.slice(i, i + 1000), { ordered: false });
+      }
+      console.log(`    ✓ ${docs.length.toLocaleString()} ${label}`);
+    };
+
+    // ── Build and insert clients in one shot ──────────────────────────────────
+    const allClientDocs = Array.from({ length: BULK_CLIENT_COUNT }, (_, i) => ({
+      _id:           oid(),
+      first_name:    pat(BFN, i * 7 + 3),
+      last_name:     pat(BLN, i * 13 + 5),
+      email:         `bulk.client.${String(i + 1).padStart(String(BULK_CLIENT_COUNT).length, "0")}@example.com`,
+      phone:         `(217) ${String(200 + Math.floor(i / 100)).padStart(3, "0")}-${String(i % 10000).padStart(4, "0")}`,
+      address_line1: `${100 + i * 3} ${pat(BSTREETS, i)}`,
+      city:          "Springfield",
+      state:         "IL",
+      zip_code:      pat(BZIPS, i),
+      is_active:     true,
+      created_by:    admin._id,
+    }));
+    await insertBatch(Client, allClientDocs, "bulk clients");
+
+    // ── Process clients in chunks of 50 to keep heap manageable ──────────────
+    const CHUNK = 50;
+    let mcBase = 985200000000000;
+    let totalPatients    = 0;
+    let totalAppts       = 0;
+    let totalVisits      = 0;
+    let totalSI          = 0;
+    let totalCharges     = 0;
+    let totalVacs        = 0;
+    let totalRx          = 0;
+    let totalLabs        = 0;
+    let totalPmts        = 0;
+    let totalAllocs      = 0;
+
+    for (let chunkStart = 0; chunkStart < BULK_CLIENT_COUNT; chunkStart += CHUNK) {
+      const chunkEnd    = Math.min(chunkStart + CHUNK, BULK_CLIENT_COUNT);
+      const chunkClients = allClientDocs.slice(chunkStart, chunkEnd);
+
+      // ── Patients for this chunk ────────────────────────────────────────────
+      const chunkPatients = [];
+      for (let ci = 0; ci < chunkClients.length; ci++) {
+        const globalCi  = chunkStart + ci;
+        const petCount  = 2 + (globalCi % 3); // 2–4 pets per client
+        for (let j = 0; j < petCount; j++) {
+          const tmpl = pat(BPTMPL, globalCi * 5 + j);
+          const dob  = new Date(
+            new Date().getFullYear() - 1 - ((globalCi + j) % 10),
+            (globalCi * 3 + j) % 12,
+            1 + (globalCi % 28),
+          );
+          chunkPatients.push({
+            _id:               oid(),
+            name:              j === 0 ? tmpl.name : `${tmpl.name} ${j + 1}`,
+            species:           tmpl.species,
+            breed:             tmpl.breed,
+            sex:               tmpl.sex,
+            is_altered:        (globalCi + j) % 3 !== 0,
+            date_of_birth:     dob,
+            color:             tmpl.color,
+            microchip_number:  String(++mcBase),
+            primary_client_id: chunkClients[ci]._id,
+            location_id:       location._id,
+            is_active:         true,
+            created_by:        admin._id,
+          });
+        }
+      }
+      await Patient.insertMany(chunkPatients, { ordered: false });
+      totalPatients += chunkPatients.length;
+
+      // ── History arrays for this chunk ──────────────────────────────────────
+      const apptDocs   = [];
+      const visitDocs  = [];
+      const siDocs     = [];
+      const chargeDocs = [];
+      const vacDocs    = [];
+      const rxDocs     = [];
+      const labDocs    = [];
+      const pmtDocs    = [];
+      const allocDocs  = [];
+
+      const clientById = new Map(chunkClients.map((c) => [c._id.toString(), c]));
+
+      for (let pi = 0; pi < chunkPatients.length; pi++) {
+        const patient    = chunkPatients[pi];
+        const globalPi   = totalPatients - chunkPatients.length + pi;
+        const client     = clientById.get(patient.primary_client_id.toString());
+        if (!client) continue;
+
+        // 8–14 appointments per patient spread over 3 years
+        const apptCount  = 8 + (globalPi % 7);
+        const spanDays   = 1095; // 3 years
+
+        for (let ai = 0; ai < apptCount; ai++) {
+          const daysBack   = 30 + Math.floor(ai * (spanDays / apptCount)) + (globalPi % 25);
+          const visitDate  = daysAgo(daysBack);
+          const provider   = BULK_PROVIDERS[ai % 2];
+          const isWellness = ai % 4 === 0; // every 4th is wellness
+          const apptType   = isWellness
+            ? "wellness"
+            : pat(["sick","follow-up","vaccine","dental"], globalPi + ai);
+          const reason     = isWellness ? pat(BWELLNESS, globalPi + ai) : pat(BSICK, globalPi + ai);
+
+          const apptId  = oid();
+          const visitId = oid();
+          const pmtId   = oid();
+
+          apptDocs.push({
+            _id:              apptId,
+            patient_id:       patient._id,
+            client_id:        client._id,
+            location_id:      location._id,
+            provider_id:      provider,
+            scheduled_at:     visitDate,
+            duration_minutes: isWellness ? 30 : 20,
+            appointment_type: apptType,
+            status:           "completed",
+            reason,
+            created_by:       admin._id,
+          });
+
+          visitDocs.push({
+            _id:              visitId,
+            patient_id:       patient._id,
+            appointment_id:   apptId,
+            location_id:      location._id,
+            provider_id:      provider,
+            visit_date:       visitDate,
+            chief_complaint:  reason,
+            weight_kg:        parseFloat((2.5 + (globalPi % 38) + ai * 0.1).toFixed(1)),
+            temperature_c:    parseFloat((37.9 + ((globalPi * 3 + ai) % 20) * 0.06).toFixed(1)),
+            heart_rate_bpm:   50 + ((globalPi + ai * 11) % 140),
+            respiratory_rate: 10 + ((globalPi + ai * 4) % 28),
+            subjective:       pat(BSUBJ,  globalPi + ai),
+            objective:        pat(BOBJ,   globalPi + ai),
+            assessment:       pat(BASSMT, globalPi + ai),
+            plan:             pat(BPLAN,  globalPi + ai),
+            status:           "signed-off",
+            created_by:       admin._id,
+          });
+
+          // 2–5 service items per visit
+          const svcCount      = 2 + (ai % 4);
+          let   visitTotal    = 0;
+          const chargeEntries = [];
+
+          for (let si = 0; si < svcCount; si++) {
+            const svc  = isWellness && si === 0
+              ? BSVCS[0]
+              : pat(BSVCS.slice(1), globalPi * 5 + ai + si);
+            const siId = oid();
+            const chId = oid();
+            visitTotal += svc.price;
+
+            siDocs.push({
+              _id:          siId,
+              client_id:    client._id,
+              patient_id:   patient._id,
+              visit_id:     visitId,
+              location_id:  location._id,
+              service_name: svc.name,
+              quantity:     1,
+              unit_price:   svc.price,
+              tax_amount:   0,
+              total_amount: svc.price,
+              is_taxable:   false,
+              tax_rate:     0,
+              status:       "recorded",
+              is_posted:    true,
+              posted_at:    visitDate,
+              posted_by:    admin._id,
+              created_by:   admin._id,
+            });
+            chargeDocs.push({
+              _id:          chId,
+              client_id:    client._id,
+              patient_id:   patient._id,
+              visit_id:     visitId,
+              location_id:  location._id,
+              source_type:  "service_item",
+              source_id:    siId,
+              description:  svc.name,
+              quantity:     1,
+              unit_price:   svc.price,
+              is_taxable:   false,
+              tax_rate:     0,
+              tax_amount:   0,
+              total_amount: svc.price,
+              posted_at:    visitDate,
+              posted_by:    admin._id,
+              created_by:   admin._id,
+            });
+            chargeEntries.push({ chId, amount: svc.price });
+          }
+
+          // Vaccination — every wellness visit + one per species on 6th visit
+          if (isWellness || ai === 5) {
+            const spVacs = BVACS.filter((v) => v.sp.includes(patient.species));
+            const vac    = pat(spVacs.length > 0 ? spVacs : BVACS, globalPi + ai);
+            vacDocs.push({
+              patient_id:       patient._id,
+              visit_id:         visitId,
+              location_id:      location._id,
+              vaccine_name:     vac.name,
+              manufacturer:     vac.mfr,
+              lot_number:       `B${String(globalPi).padStart(6,"0")}-${String(ai).padStart(2,"0")}`,
+              administered_at:  visitDate,
+              due_date:         new Date(visitDate.getTime() + vac.days * 86_400_000),
+              administered_by:  provider,
+              billing_quantity: 1,
+              unit_price:       vac.price,
+              is_taxable:       false,
+              tax_rate:         0,
+              created_by:       admin._id,
+            });
+            visitTotal += vac.price;
+          }
+
+          // Prescription — every 4th non-wellness visit
+          if (!isWellness && (globalPi + ai) % 4 === 0) {
+            const med = pat(BMEDS, globalPi + ai);
+            rxDocs.push({
+              patient_id:       patient._id,
+              visit_id:         visitId,
+              location_id:      location._id,
+              medication_name:  med.name,
+              dosage:           med.dosage,
+              frequency:        med.freq,
+              route:            med.route,
+              quantity:         med.qty,
+              refills:          med.refills,
+              start_date:       visitDate,
+              end_date:         new Date(visitDate.getTime() + med.dur * 86_400_000),
+              prescribed_by:    provider,
+              status:           daysBack > 30 ? "completed" : "active",
+              billing_quantity: 1,
+              unit_price:       med.price,
+              is_taxable:       false,
+              tax_rate:         0,
+              created_by:       admin._id,
+            });
+          }
+
+          // Lab result — every 5th visit
+          if ((globalPi + ai) % 5 === 0) {
+            const lab = pat(BLABS, globalPi + ai);
+            labDocs.push({
+              patient_id:       patient._id,
+              visit_id:         visitId,
+              location_id:      location._id,
+              test_name:        lab.name,
+              result_value:     lab.result,
+              unit:             lab.unit,
+              reference_range:  lab.range,
+              status:           "final",
+              collected_at:     visitDate,
+              resulted_at:      new Date(visitDate.getTime() + 24 * 3_600_000),
+              billing_quantity: 1,
+              unit_price:       lab.price,
+              is_taxable:       false,
+              tax_rate:         0,
+              created_by:       admin._id,
+            });
+          }
+
+          // Payment + allocations
+          pmtDocs.push({
+            _id:            pmtId,
+            client_id:      client._id,
+            patient_id:     patient._id,
+            location_id:    location._id,
+            amount:         visitTotal,
+            payment_method: pat(BPMT_METHODS, globalPi + ai),
+            payment_date:   visitDate,
+            received_by:    receptionist._id,
+            status:         "recorded",
+            created_by:     admin._id,
+          });
+          for (const { chId, amount } of chargeEntries) {
+            allocDocs.push({
+              payment_id:   pmtId,
+              charge_id:    chId,
+              client_id:    client._id,
+              amount,
+              allocated_by: receptionist._id,
+              allocated_at: visitDate,
+              created_by:   admin._id,
+              updated_by:   admin._id,
+            });
+          }
+        }
+      }
+
+      // Insert this chunk
+      await insertBatch(Appointment,       apptDocs,   "appts");
+      await insertBatch(Visit,             visitDocs,  "visits");
+      await insertBatch(ServiceItem,       siDocs,     "service items");
+      await insertBatch(Charge,            chargeDocs, "charges");
+      if (vacDocs.length)  await insertBatch(Vaccination,       vacDocs,    "vaccinations");
+      if (rxDocs.length)   await insertBatch(Prescription,      rxDocs,     "prescriptions");
+      if (labDocs.length)  await insertBatch(LabResult,         labDocs,    "lab results");
+      await insertBatch(Payment,           pmtDocs,    "payments");
+      await insertBatch(PaymentAllocation, allocDocs,  "payment allocations");
+
+      totalAppts   += apptDocs.length;
+      totalVisits  += visitDocs.length;
+      totalSI      += siDocs.length;
+      totalCharges += chargeDocs.length;
+      totalVacs    += vacDocs.length;
+      totalRx      += rxDocs.length;
+      totalLabs    += labDocs.length;
+      totalPmts    += pmtDocs.length;
+      totalAllocs  += allocDocs.length;
+
+      const pct = Math.round((chunkEnd / BULK_CLIENT_COUNT) * 100);
+      process.stdout.write(
+        `  chunk ${chunkEnd}/${BULK_CLIENT_COUNT} (${pct}%)  — ${totalAppts.toLocaleString()} appts so far\r`,
+      );
+    }
+
+    console.log(`\n  ✅ Bulk insert complete:`);
+    console.log(`     clients:      ${BULK_CLIENT_COUNT.toLocaleString()}`);
+    console.log(`     patients:     ${totalPatients.toLocaleString()}`);
+    console.log(`     appointments: ${totalAppts.toLocaleString()}`);
+    console.log(`     visits:       ${totalVisits.toLocaleString()}`);
+    console.log(`     svc items:    ${totalSI.toLocaleString()}`);
+    console.log(`     charges:      ${totalCharges.toLocaleString()}`);
+    console.log(`     vaccinations: ${totalVacs.toLocaleString()}`);
+    console.log(`     prescriptions:${totalRx.toLocaleString()}`);
+    console.log(`     lab results:  ${totalLabs.toLocaleString()}`);
+    console.log(`     payments:     ${totalPmts.toLocaleString()}`);
+    console.log(`     allocations:  ${totalAllocs.toLocaleString()}`);
+  }
+
   // ── DONE ─────────────────────────────────────────────────────────────────────
   console.log("\n✅  Seed complete.\n");
   console.log("  Demo credentials:");
