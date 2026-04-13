@@ -87,7 +87,7 @@ const BalancesSection = () => {
                   {b.client ? (
                     <Link
                       to={`/admin/clients/${b.client_id}`}
-                      className="fw-semibold text-decoration-none"
+                      className="btn btn-link p-0 fw-semibold"
                     >
                       {b.client.first_name} {b.client.last_name}
                     </Link>
@@ -105,7 +105,7 @@ const BalancesSection = () => {
                 </td>
                 <td className="text-end" style={{ width: "120px" }}>
                   <Link
-                    to={`/admin/clients/${b.client_id}`}
+                    to={`/admin/ledger/statement/client/${b.client_id}`}
                     className="btn btn-sm btn-outline-secondary"
                   >
                     Statement

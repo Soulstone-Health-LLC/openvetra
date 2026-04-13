@@ -10,7 +10,9 @@ const computeAge = (patient) => {
 
   if (patient.date_of_birth) {
     const dob = new Date(patient.date_of_birth);
-    const asOf = patient.is_deceased ? new Date(patient.deceased_date) : new Date();
+    const asOf = patient.is_deceased
+      ? new Date(patient.deceased_date)
+      : new Date();
     const months =
       (asOf.getFullYear() - dob.getFullYear()) * 12 +
       (asOf.getMonth() - dob.getMonth());
@@ -82,7 +84,8 @@ const PatientCard = ({
                   Deceased
                   {patient.deceased_date && (
                     <span className="fw-normal ms-1">
-                      &middot; {new Date(patient.deceased_date).toLocaleDateString()}
+                      &middot;{" "}
+                      {new Date(patient.deceased_date).toLocaleDateString()}
                     </span>
                   )}
                 </span>
@@ -123,6 +126,13 @@ const PatientCard = ({
           {/* Action buttons */}
           <div className="d-flex gap-2 flex-shrink-0">
             <Link
+              to={`/admin/ledger/statement/patient/${patientId}`}
+              className="btn btn-sm btn-outline-secondary btn-min-w"
+            >
+              <i className="bi bi-file-earmark-text me-1" aria-hidden="true" />
+              Statement
+            </Link>
+            <Link
               to={`/admin/patients/${patientId}/edit`}
               className="btn btn-sm btn-primary btn-min-w"
             >
@@ -135,17 +145,36 @@ const PatientCard = ({
                 disabled={actioning}
                 items={
                   patient.is_deceased
-                    ? [{ label: "Mark as Alive", onClick: onMarkDeceased, variant: "success" }]
+                    ? [
+                        {
+                          label: "Mark as Alive",
+                          onClick: onMarkDeceased,
+                          variant: "success",
+                        },
+                      ]
                     : [
                         ...(onToggleActive
-                          ? [{
-                              label: patient.is_active === false ? "Mark as Active" : "Mark as Inactive",
-                              onClick: onToggleActive,
-                            }]
+                          ? [
+                              {
+                                label:
+                                  patient.is_active === false
+                                    ? "Mark as Active"
+                                    : "Mark as Inactive",
+                                onClick: onToggleActive,
+                              },
+                            ]
                           : []),
-                        ...(onMarkDeceased && onToggleActive ? [{ type: "divider" }] : []),
+                        ...(onMarkDeceased && onToggleActive
+                          ? [{ type: "divider" }]
+                          : []),
                         ...(onMarkDeceased
-                          ? [{ label: "Mark as Deceased", onClick: onMarkDeceased, variant: "danger" }]
+                          ? [
+                              {
+                                label: "Mark as Deceased",
+                                onClick: onMarkDeceased,
+                                variant: "danger",
+                              },
+                            ]
                           : []),
                       ]
                 }

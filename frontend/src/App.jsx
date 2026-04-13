@@ -46,6 +46,7 @@ import LedgerPage from "./pages/admin/ledger/LedgerPage.jsx";
 import UnpostedChargesPage from "./pages/admin/ledger/UnpostedChargesPage.jsx";
 import PostedChargesPage from "./pages/admin/ledger/PostedChargesPage.jsx";
 import UnallocatedPaymentsPage from "./pages/admin/ledger/UnallocatedPaymentsPage.jsx";
+import StatementPage from "./pages/admin/ledger/StatementPage.jsx";
 
 // Admin — insights & settings
 import ReportsPage from "./pages/admin/reports/ReportsPage.jsx";
@@ -142,6 +143,14 @@ function App() {
             <Route
               path="ledger/payments/unallocated"
               element={<UnallocatedPaymentsPage />}
+            />
+            <Route
+              path="ledger/statement/client/:clientId"
+              element={<StatementPage />}
+            />
+            <Route
+              path="ledger/statement/patient/:patientId"
+              element={<StatementPage />}
             />
 
             {/* Insights & settings */}

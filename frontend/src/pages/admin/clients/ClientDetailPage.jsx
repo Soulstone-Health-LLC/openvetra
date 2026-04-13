@@ -55,7 +55,8 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
     e.preventDefault();
     const errs = {};
     if (!form.password) errs.password = "Password is required.";
-    if (!form.confirm_password) errs.confirm_password = "Please confirm the password.";
+    if (!form.confirm_password)
+      errs.confirm_password = "Please confirm the password.";
     else if (form.password !== form.confirm_password)
       errs.confirm_password = "Passwords do not match.";
     if (Object.keys(errs).length > 0) {
@@ -71,7 +72,9 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
       });
       onSuccess(res.data);
     } catch (err) {
-      setApiError(err?.response?.data?.message ?? "Failed to create portal account.");
+      setApiError(
+        err?.response?.data?.message ?? "Failed to create portal account.",
+      );
       setSaving(false);
     }
   };
@@ -85,15 +88,27 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
       aria-hidden="true"
     >
       <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content" style={{ backgroundColor: "#fff", color: "#212529" }}>
+        <div
+          className="modal-content"
+          style={{ backgroundColor: "#fff", color: "#212529" }}
+        >
           <div className="modal-header">
-            <h5 className="modal-title" id="createPortalModalLabel">Create Portal Account</h5>
-            <button type="button" className="btn-close" onClick={onClose} aria-label="Close" />
+            <h5 className="modal-title" id="createPortalModalLabel">
+              Create Portal Account
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              onClick={onClose}
+              aria-label="Close"
+            />
           </div>
           <form onSubmit={handleSubmit} noValidate>
             <div className="modal-body">
               {apiError && (
-                <div className="alert alert-danger py-2" role="alert">{apiError}</div>
+                <div className="alert alert-danger py-2" role="alert">
+                  {apiError}
+                </div>
               )}
               <p className="text-muted small mb-3">
                 A portal account will be created for{" "}
@@ -101,7 +116,10 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
               </p>
               <div className="mb-3">
                 <label htmlFor="cp-password" className="form-label">
-                  Password <span className="text-danger" aria-hidden="true">*</span>
+                  Password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="cp-password"
@@ -112,11 +130,16 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
                   onChange={handleChange}
                   autoComplete="new-password"
                 />
-                {errors.password && <div className="invalid-feedback">{errors.password}</div>}
+                {errors.password && (
+                  <div className="invalid-feedback">{errors.password}</div>
+                )}
               </div>
               <div className="mb-3">
                 <label htmlFor="cp-confirm" className="form-label">
-                  Confirm password <span className="text-danger" aria-hidden="true">*</span>
+                  Confirm password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="cp-confirm"
@@ -128,18 +151,32 @@ const CreatePortalAccountModal = ({ show, client, onClose, onSuccess }) => {
                   autoComplete="new-password"
                 />
                 {errors.confirm_password && (
-                  <div className="invalid-feedback">{errors.confirm_password}</div>
+                  <div className="invalid-feedback">
+                    {errors.confirm_password}
+                  </div>
                 )}
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onClose}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={saving}
+              >
                 {saving ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                    <span
+                      className="spinner-border spinner-border-sm me-2"
+                      role="status"
+                      aria-hidden="true"
+                    />
                     Creating…
                   </>
                 ) : (
@@ -196,7 +233,8 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
     e.preventDefault();
     const errs = {};
     if (!form.password) errs.password = "Password is required.";
-    if (!form.confirm_password) errs.confirm_password = "Please confirm the password.";
+    if (!form.confirm_password)
+      errs.confirm_password = "Please confirm the password.";
     else if (form.password !== form.confirm_password)
       errs.confirm_password = "Passwords do not match.";
     if (Object.keys(errs).length > 0) {
@@ -206,7 +244,9 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
     setSaving(true);
     setApiError(null);
     try {
-      await usersApi.adminResetPassword(userId, { new_password: form.password });
+      await usersApi.adminResetPassword(userId, {
+        new_password: form.password,
+      });
       toast.success("Portal password reset.");
       onClose();
     } catch (err) {
@@ -224,19 +264,34 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
       aria-hidden="true"
     >
       <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content" style={{ backgroundColor: "#fff", color: "#212529" }}>
+        <div
+          className="modal-content"
+          style={{ backgroundColor: "#fff", color: "#212529" }}
+        >
           <div className="modal-header">
-            <h5 className="modal-title" id="portalPwModalLabel">Reset Portal Password</h5>
-            <button type="button" className="btn-close" onClick={onClose} aria-label="Close" />
+            <h5 className="modal-title" id="portalPwModalLabel">
+              Reset Portal Password
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              onClick={onClose}
+              aria-label="Close"
+            />
           </div>
           <form onSubmit={handleSubmit} noValidate>
             <div className="modal-body">
               {apiError && (
-                <div className="alert alert-danger py-2" role="alert">{apiError}</div>
+                <div className="alert alert-danger py-2" role="alert">
+                  {apiError}
+                </div>
               )}
               <div className="mb-3">
                 <label htmlFor="pp-password" className="form-label">
-                  New password <span className="text-danger" aria-hidden="true">*</span>
+                  New password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="pp-password"
@@ -247,11 +302,16 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
                   onChange={handleChange}
                   autoComplete="new-password"
                 />
-                {errors.password && <div className="invalid-feedback">{errors.password}</div>}
+                {errors.password && (
+                  <div className="invalid-feedback">{errors.password}</div>
+                )}
               </div>
               <div className="mb-3">
                 <label htmlFor="pp-confirm" className="form-label">
-                  Confirm password <span className="text-danger" aria-hidden="true">*</span>
+                  Confirm password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="pp-confirm"
@@ -263,18 +323,32 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
                   autoComplete="new-password"
                 />
                 {errors.confirm_password && (
-                  <div className="invalid-feedback">{errors.confirm_password}</div>
+                  <div className="invalid-feedback">
+                    {errors.confirm_password}
+                  </div>
                 )}
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onClose}
+              >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-warning" disabled={saving}>
+              <button
+                type="submit"
+                className="btn btn-warning"
+                disabled={saving}
+              >
                 {saving ? (
                   <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                    <span
+                      className="spinner-border spinner-border-sm me-2"
+                      role="status"
+                      aria-hidden="true"
+                    />
                     Saving…
                   </>
                 ) : (
@@ -298,7 +372,13 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 // ─── tab panels ───────────────────────────────────────────────────────────────
 
-const OverviewTab = ({ client, onCreatePortalAccount, onRevokePortal, onResetPortalPassword, actioning }) => {
+const OverviewTab = ({
+  client,
+  onCreatePortalAccount,
+  onRevokePortal,
+  onResetPortalPassword,
+  actioning,
+}) => {
   const address = [
     client.address_line1,
     client.address_line2,
@@ -687,6 +767,16 @@ const ClientDetailPage = () => {
                 </button>
               )}
               <Link
+                to={`/admin/ledger/statement/client/${id}`}
+                className="btn btn-sm btn-outline-secondary btn-min-w"
+              >
+                <i
+                  className="bi bi-file-earmark-text me-1"
+                  aria-hidden="true"
+                />
+                Statement
+              </Link>
+              <Link
                 to={`/admin/clients/${id}/edit`}
                 className="btn btn-sm btn-primary btn-min-w"
               >
@@ -698,12 +788,27 @@ const ClientDetailPage = () => {
                 disabled={actioning}
                 items={[
                   isActive
-                    ? { label: "Deactivate", onClick: handleDeactivate, variant: "danger" }
-                    : { label: "Activate", onClick: handleActivate, variant: "success" },
+                    ? {
+                        label: "Deactivate",
+                        onClick: handleDeactivate,
+                        variant: "danger",
+                      }
+                    : {
+                        label: "Activate",
+                        onClick: handleActivate,
+                        variant: "success",
+                      },
                   ...(client.portal_user_id
                     ? [
-                        { label: "Reset Portal Password", onClick: () => setPortalModal("resetPw") },
-                        { label: "Revoke Portal Access", onClick: handleRevokePortal, variant: "danger" },
+                        {
+                          label: "Reset Portal Password",
+                          onClick: () => setPortalModal("resetPw"),
+                        },
+                        {
+                          label: "Revoke Portal Access",
+                          onClick: handleRevokePortal,
+                          variant: "danger",
+                        },
                       ]
                     : []),
                 ]}

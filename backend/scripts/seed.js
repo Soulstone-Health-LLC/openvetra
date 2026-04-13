@@ -1846,10 +1846,11 @@ try {
     patientId,
     visitId,
     locationId,
+    postedAt,
   }) {
     if (!doc || doc.unit_price == null) return;
     if (await Charge.findOne({ source_id: doc._id })) return;
-    const now = new Date();
+    const now = postedAt ?? new Date();
     await Charge.create({
       client_id: clientId,
       patient_id: patientId,
@@ -2000,6 +2001,7 @@ try {
     clientId: client5._id,
     patientId: patient8._id,
     locationId: location._id,
+    postedAt: daysAgo(30),
   });
   const labBearCBC = await createLabResult({
     patient_id: patient6._id,
@@ -2026,6 +2028,7 @@ try {
     patientId: patient6._id,
     visitId: visit3._id,
     locationId: location._id,
+    postedAt: daysAgo(30),
   });
 
   // ── 14. PRESCRIPTIONS ────────────────────────────────────────────────────────
@@ -2127,6 +2130,7 @@ try {
     clientId: client5._id,
     patientId: patient8._id,
     locationId: location._id,
+    postedAt: daysAgo(180),
   });
   await createPrescription({
     patient_id: patient1._id,
@@ -2225,7 +2229,7 @@ try {
     // Ensure a posted Charge exists for this service item (idempotent)
     const existingCharge = await Charge.findOne({ source_id: si._id });
     if (!existingCharge) {
-      const now = new Date();
+      const now = data.posted_at ?? new Date();
       await Charge.create({
         client_id: si.client_id,
         patient_id: si.patient_id,
@@ -2262,6 +2266,7 @@ try {
     service_name: "Annual wellness exam",
     quantity: 1,
     unit_price: 65.0,
+    posted_at: daysAgo(90),
   });
   const siBellaWellnessDa2pp = await createServiceItem({
     client_id: client1._id,
@@ -2271,6 +2276,7 @@ try {
     service_name: "DA2PP vaccine",
     quantity: 1,
     unit_price: 32.0,
+    posted_at: daysAgo(90),
   });
   const siBellaWellnessRabies = await createServiceItem({
     client_id: client1._id,
@@ -2280,6 +2286,7 @@ try {
     service_name: "Rabies vaccine",
     quantity: 1,
     unit_price: 28.0,
+    posted_at: daysAgo(90),
   });
   const siBellaWellnessBord = await createServiceItem({
     client_id: client1._id,
@@ -2289,6 +2296,7 @@ try {
     service_name: "Bordetella vaccine",
     quantity: 1,
     unit_price: 28.0,
+    posted_at: daysAgo(90),
   });
   const siBellaWellnessHw = await createServiceItem({
     client_id: client1._id,
@@ -2298,6 +2306,7 @@ try {
     service_name: "Heartworm antigen test",
     quantity: 1,
     unit_price: 38.0,
+    posted_at: daysAgo(90),
   });
   const siBellaWellnessFecal = await createServiceItem({
     client_id: client1._id,
@@ -2307,6 +2316,7 @@ try {
     service_name: "Fecal float (parasite screen)",
     quantity: 1,
     unit_price: 35.0,
+    posted_at: daysAgo(90),
   });
   // Luna — sick (45 days ago)
   const siLunaExam = await createServiceItem({
@@ -2317,6 +2327,7 @@ try {
     service_name: "Office visit - sick",
     quantity: 1,
     unit_price: 75.0,
+    posted_at: daysAgo(45),
   });
   const siLunaT4 = await createServiceItem({
     client_id: client2._id,
@@ -2326,6 +2337,7 @@ try {
     service_name: "T4 (thyroid) panel",
     quantity: 1,
     unit_price: 65.0,
+    posted_at: daysAgo(45),
   });
   const siLunaRx = await createServiceItem({
     client_id: client2._id,
@@ -2335,6 +2347,7 @@ try {
     service_name: "Methimazole 5 mg (60 tabs)",
     quantity: 1,
     unit_price: 42.0,
+    posted_at: daysAgo(45),
   });
   // Bear — sick (30 days ago)
   const siBearExam = await createServiceItem({
@@ -2345,6 +2358,7 @@ try {
     service_name: "Office visit - sick",
     quantity: 1,
     unit_price: 75.0,
+    posted_at: daysAgo(30),
   });
   const siBearXray = await createServiceItem({
     client_id: client4._id,
@@ -2354,6 +2368,7 @@ try {
     service_name: "Radiograph - 2 views",
     quantity: 1,
     unit_price: 150.0,
+    posted_at: daysAgo(30),
   });
   const siBearRx = await createServiceItem({
     client_id: client4._id,
@@ -2363,6 +2378,7 @@ try {
     service_name: "Vetprofen (carprofen) 75 mg (30 tabs)",
     quantity: 1,
     unit_price: 55.0,
+    posted_at: daysAgo(30),
   });
   // Oliver — wellness (60 days ago)
   const siOliverExam = await createServiceItem({
@@ -2373,6 +2389,7 @@ try {
     service_name: "Annual wellness exam",
     quantity: 1,
     unit_price: 65.0,
+    posted_at: daysAgo(60),
   });
   const siOliverFvrcp = await createServiceItem({
     client_id: client3._id,
@@ -2382,6 +2399,7 @@ try {
     service_name: "FVRCP vaccine",
     quantity: 1,
     unit_price: 30.0,
+    posted_at: daysAgo(60),
   });
   const siOliverRabies = await createServiceItem({
     client_id: client3._id,
@@ -2391,6 +2409,7 @@ try {
     service_name: "Rabies vaccine",
     quantity: 1,
     unit_price: 28.0,
+    posted_at: daysAgo(60),
   });
   const siOliverCombo = await createServiceItem({
     client_id: client3._id,
@@ -2400,6 +2419,7 @@ try {
     service_name: "Feline leukemia / FIV combo",
     quantity: 1,
     unit_price: 42.0,
+    posted_at: daysAgo(60),
   });
   // Bella — ear visit (10 days ago)
   const siBellaEarExam = await createServiceItem({
@@ -2410,6 +2430,7 @@ try {
     service_name: "Office visit - sick",
     quantity: 1,
     unit_price: 75.0,
+    posted_at: daysAgo(10),
   });
   const siBellaCytology = await createServiceItem({
     client_id: client1._id,
@@ -2419,6 +2440,7 @@ try {
     service_name: "Ear cytology",
     quantity: 1,
     unit_price: 45.0,
+    posted_at: daysAgo(10),
   });
   const siBellaOtomax = await createServiceItem({
     client_id: client1._id,
@@ -2428,6 +2450,7 @@ try {
     service_name: "Otomax ear ointment",
     quantity: 1,
     unit_price: 38.0,
+    posted_at: daysAgo(10),
   });
   // Rex — wellness (20 days ago)
   const siRexExam = await createServiceItem({
@@ -2438,6 +2461,7 @@ try {
     service_name: "Annual wellness exam",
     quantity: 1,
     unit_price: 65.0,
+    posted_at: daysAgo(20),
   });
   const siRexDa2pp = await createServiceItem({
     client_id: client6._id,
@@ -2447,6 +2471,7 @@ try {
     service_name: "DA2PP vaccine",
     quantity: 1,
     unit_price: 32.0,
+    posted_at: daysAgo(20),
   });
   const siRexRabies = await createServiceItem({
     client_id: client6._id,
@@ -2456,6 +2481,7 @@ try {
     service_name: "Rabies vaccine",
     quantity: 1,
     unit_price: 28.0,
+    posted_at: daysAgo(20),
   });
   const siRexHw = await createServiceItem({
     client_id: client6._id,
@@ -2465,6 +2491,7 @@ try {
     service_name: "Heartworm antigen test",
     quantity: 1,
     unit_price: 38.0,
+    posted_at: daysAgo(20),
   });
 
   // Coco — today, puppy wellness (exam posted; vaccines are unposted vaccination records)
