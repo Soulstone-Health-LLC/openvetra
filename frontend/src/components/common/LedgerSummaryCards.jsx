@@ -82,6 +82,18 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
   return (
     <div className="row g-3 mb-4">
       <LedgerCard
+        title="Outstanding Balance"
+        primary={loading ? "…" : fmt$(summary.outstanding_balance)}
+        secondary={
+          loading
+            ? ""
+            : `${summary.clients_with_balances_count ?? 0} client(s) with balance`
+        }
+        icon="exclamation-circle"
+        variant="danger"
+        linkTo="/admin/ledger#balances"
+      />
+      <LedgerCard
         title="Unposted Charges"
         primary={loading ? "…" : fmt$(summary.unposted_sum)}
         secondary={
@@ -114,18 +126,6 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         icon="cash-stack"
         variant="success"
         linkTo="/admin/ledger/payments/unallocated"
-      />
-      <LedgerCard
-        title="Outstanding Balance"
-        primary={loading ? "…" : fmt$(summary.outstanding_balance)}
-        secondary={
-          loading
-            ? ""
-            : `${summary.clients_with_balances_count ?? 0} client(s) with balance`
-        }
-        icon="exclamation-circle"
-        variant="danger"
-        linkTo="/admin/ledger#balances"
       />
     </div>
   );
