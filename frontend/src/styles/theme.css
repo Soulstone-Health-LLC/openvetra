@@ -201,6 +201,29 @@
   outline-offset: 2px;
 }
 
+/* ── Pagination ───────────────────────────────────────────────────────────── */
+.pagination {
+  --bs-pagination-color:                #ffffff;
+  --bs-pagination-bg:                   rgba(255, 255, 255, 0.08);
+  --bs-pagination-border-color:         rgba(98, 89, 202, 0.35);
+
+  --bs-pagination-hover-color:          #ffffff;
+  --bs-pagination-hover-bg:             rgba(98, 89, 202, 0.35);
+  --bs-pagination-hover-border-color:   rgba(98, 89, 202, 0.5);
+
+  --bs-pagination-focus-color:          #ffffff;
+  --bs-pagination-focus-bg:             rgba(98, 89, 202, 0.35);
+  --bs-pagination-focus-box-shadow:     0 0 0 0.2rem rgba(98, 89, 202, 0.35);
+
+  --bs-pagination-active-color:         #ffffff;
+  --bs-pagination-active-bg:            #6259ca;
+  --bs-pagination-active-border-color:  #6259ca;
+
+  --bs-pagination-disabled-color:       rgba(255, 255, 255, 0.3);
+  --bs-pagination-disabled-bg:          rgba(255, 255, 255, 0.04);
+  --bs-pagination-disabled-border-color: rgba(98, 89, 202, 0.15);
+}
+
 /* ── btn-link ─────────────────────────────────────────────────────────────── */
 /* Ensure btn-link uses the brand primary colour and has no underline by default */
 .btn-link {
