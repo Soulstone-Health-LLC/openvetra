@@ -4,6 +4,7 @@ import PaymentAllocation from "../models/paymentAllocationModel.js";
 import Payment from "../models/paymentModel.js";
 import Charge from "../models/chargeModel.js";
 import Patient from "../models/patientModel.js";
+import Client from "../models/clientModel.js";
 
 // ─── CREATE ALLOCATION ────────────────────────────────────────────────────────
 // @desc    Link a payment to a posted charge
@@ -268,6 +269,146 @@ const autoAllocate = asyncHandler(async (req, res) => {
   });
 });
 
+// ─── AUTO-ALLOCATE BY PAYMENT (FIFO) ───────────────────────────────────────────
+// @desc    Apply unallocated payment funds to oldest outstanding charges (FIFO).
+//          When payment_id is supplied, only processes that single payment.
+//          Otherwise filters payments by client_name / date_from / date_to.
+// @route   POST /api/v1/allocations/auto-by-payment
+// @access  Admin, Veterinarian, Vet Tech, Office Staff
+const autoAllocateByPayment = asyncHandler(async (req, res) => {
+  const { payment_id, client_name, date_from, date_to } = req.body;
+
+  // Build initial match for payments
+  const initialMatch = { status: "recorded" };
+  if (payment_id) {
+    initialMatch._id = new mongoose.Types.ObjectId(payment_id);
+  } else {
+    if (client_name) {
+      const matchedClients = await Client.find({
+        $or: [
+          { first_name: { $regex: client_name, $options: "i" } },
+          { last_name: { $regex: client_name, $options: "i" } },
+        ],
+      })
+        .select("_id")
+        .lean();
+      initialMatch.client_id = { $in: matchedClients.map((c) => c._id) };
+    }
+    if (date_from || date_to) {
+      initialMatch.payment_date = {};
+      if (date_from) initialMatch.payment_date.$gte = new Date(date_from);
+      if (date_to)
+        initialMatch.payment_date.$lte = new Date(date_to + "T23:59:59");
+    }
+  }
+
+  // Load payments with remaining balance, oldest first
+  const payments = await Payment.aggregate([
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "paymentallocations",
+        localField: "_id",
+        foreignField: "payment_id",
+        as: "allocations",
+      },
+    },
+    {
+      $addFields: {
+        remaining: {
+          $subtract: ["$amount", { $sum: "$allocations.amount" }],
+        },
+      },
+    },
+    { $match: { remaining: { $gt: 0 } } },
+    { $sort: { payment_date: 1 } },
+    { $project: { _id: 1, client_id: 1, remaining: 1 } },
+  ]);
+
+  if (payments.length === 0) {
+    return res.json({ allocations_created: 0, amount_applied: 0 });
+  }
+
+  // Per-client: load oldest outstanding charges with remaining balance
+  const clientIds = [...new Set(payments.map((p) => p.client_id.toString()))];
+  const clientChargeMap = {};
+  await Promise.all(
+    clientIds.map(async (clientId) => {
+      const charges = await Charge.aggregate([
+        {
+          $match: {
+            client_id: new mongoose.Types.ObjectId(clientId),
+            status: "posted",
+          },
+        },
+        {
+          $lookup: {
+            from: "paymentallocations",
+            localField: "_id",
+            foreignField: "charge_id",
+            as: "allocations",
+          },
+        },
+        {
+          $addFields: {
+            remaining_balance: {
+              $subtract: ["$total_amount", { $sum: "$allocations.amount" }],
+            },
+          },
+        },
+        { $match: { remaining_balance: { $gt: 0 } } },
+        { $sort: { posted_at: 1 } },
+        { $project: { _id: 1, client_id: 1, remaining_balance: 1 } },
+      ]);
+      clientChargeMap[clientId] = charges.map((c) => ({ ...c }));
+    }),
+  );
+
+  // FIFO: for each payment (oldest first), apply to oldest outstanding charges
+  const paymentsMutable = payments.map((p) => ({ ...p }));
+  let allocations_created = 0;
+  let amount_applied = 0;
+
+  for (const payment of paymentsMutable) {
+    const clientId = payment.client_id.toString();
+    const charges = clientChargeMap[clientId] ?? [];
+
+    for (const charge of charges) {
+      if (payment.remaining <= 0.005) break;
+      if (charge.remaining_balance <= 0.005) continue;
+
+      const apply =
+        Math.round(
+          Math.min(payment.remaining, charge.remaining_balance) * 100,
+        ) / 100;
+      if (apply <= 0) continue;
+
+      const allocation = new PaymentAllocation({
+        payment_id: payment._id,
+        charge_id: charge._id,
+        client_id: payment.client_id,
+        amount: apply,
+        allocated_by: req.user._id,
+        allocated_at: new Date(),
+        created_by: req.user._id,
+        updated_by: req.user._id,
+      });
+      allocation._changedBy = req.user._id;
+      await allocation.save();
+
+      payment.remaining -= apply;
+      charge.remaining_balance -= apply;
+      allocations_created++;
+      amount_applied += apply;
+    }
+  }
+
+  res.json({
+    allocations_created,
+    amount_applied: Math.round(amount_applied * 100) / 100,
+  });
+});
+
 export {
   createAllocation,
   getAllocationsByPayment,
@@ -276,4 +417,5 @@ export {
   getAllocationById,
   deleteAllocation,
   autoAllocate,
+  autoAllocateByPayment,
 };

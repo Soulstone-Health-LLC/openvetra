@@ -9,6 +9,7 @@ import {
   getAllocationById,
   deleteAllocation,
   autoAllocate,
+  autoAllocateByPayment,
 } from "../controllers/paymentAllocationControllers.js";
 
 const router = express.Router();
@@ -37,8 +38,11 @@ router
 
 // ── Collection ───────────────────────────────────────────────────────────────
 router.route("/").post(protect, billingStaff, createAllocation);
-// Named action must come before /:id
+// Named actions must come before /:id
 router.route("/auto").post(protect, billingStaff, autoAllocate);
+router
+  .route("/auto-by-payment")
+  .post(protect, billingStaff, autoAllocateByPayment);
 // ── Single resource ──────────────────────────────────────────────────────────
 router
   .route("/:id")

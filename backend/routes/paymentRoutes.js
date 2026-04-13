@@ -6,6 +6,7 @@ import {
   getPayments,
   getPaymentById,
   updatePayment,
+  deletePayment,
   voidPayment,
   getPaymentsByClient,
   getUnallocatedPayments,
@@ -41,6 +42,7 @@ router
 router
   .route("/:id")
   .get(protect, billingStaff, getPaymentById)
-  .put(protect, managers, updatePayment);
+  .put(protect, managers, updatePayment)
+  .delete(protect, managers, deletePayment);
 
 export default router;

@@ -1,6 +1,7 @@
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import Payment from "../models/paymentModel.js";
+import PaymentAllocation from "../models/paymentAllocationModel.js";
 import Client from "../models/clientModel.js";
 
 // ─── CREATE PAYMENT ───────────────────────────────────────────────────────────
@@ -80,7 +81,7 @@ const getPaymentById = asyncHandler(async (req, res) => {
 });
 
 // ─── UPDATE PAYMENT ───────────────────────────────────────────────────────────
-// @desc    Update a payment (notes only)
+// @desc    Update a payment — full edit allowed only when no allocations exist
 // @route   PUT /api/v1/payments/:id
 // @access  Admin, Super User
 const updatePayment = asyncHandler(async (req, res) => {
@@ -96,7 +97,36 @@ const updatePayment = asyncHandler(async (req, res) => {
     throw new Error("Cannot update a voided payment");
   }
 
-  const { notes } = req.body;
+  const allocationCount = await PaymentAllocation.countDocuments({
+    payment_id: payment._id,
+  });
+  if (allocationCount > 0) {
+    res.status(400);
+    throw new Error(
+      "Cannot edit a payment that already has allocations. Remove all allocations first.",
+    );
+  }
+
+  const {
+    location_id,
+    amount,
+    payment_method,
+    payment_date,
+    check_number,
+    card_last_four,
+    received_by,
+    notes,
+  } = req.body;
+
+  if (location_id !== undefined) payment.location_id = location_id;
+  if (amount !== undefined) payment.amount = amount;
+  if (payment_method !== undefined) payment.payment_method = payment_method;
+  if (payment_date !== undefined) payment.payment_date = payment_date;
+  if (check_number !== undefined)
+    payment.check_number = check_number ?? undefined;
+  if (card_last_four !== undefined)
+    payment.card_last_four = card_last_four ?? undefined;
+  if (received_by !== undefined) payment.received_by = received_by ?? undefined;
   if (notes !== undefined) payment.notes = notes;
 
   payment.updated_by = req.user._id;
@@ -104,6 +134,34 @@ const updatePayment = asyncHandler(async (req, res) => {
   await payment.save();
 
   res.json(payment);
+});
+
+// ─── DELETE PAYMENT ───────────────────────────────────────────────────────────
+// @desc    Delete a payment — only allowed when no allocations exist
+// @route   DELETE /api/v1/payments/:id
+// @access  Admin, Super User
+const deletePayment = asyncHandler(async (req, res) => {
+  const payment = await Payment.findById(req.params.id);
+
+  if (!payment) {
+    res.status(404);
+    throw new Error("Payment not found");
+  }
+
+  const allocationCount = await PaymentAllocation.countDocuments({
+    payment_id: payment._id,
+  });
+  if (allocationCount > 0) {
+    res.status(400);
+    throw new Error(
+      "Cannot delete a payment that has allocations. Remove all allocations first.",
+    );
+  }
+
+  payment._changedBy = req.user._id;
+  await payment.deleteOne();
+
+  res.json({ message: "Payment deleted" });
 });
 
 // ─── VOID PAYMENT ─────────────────────────────────────────────────────────────
@@ -237,6 +295,7 @@ export {
   getPayments,
   getPaymentById,
   updatePayment,
+  deletePayment,
   voidPayment,
   getPaymentsByClient,
   getUnallocatedPayments,
