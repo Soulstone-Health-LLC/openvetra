@@ -1,9 +1,13 @@
 /**
- * Seed script — creates the admin user + a full set of demo data.
+ * Performance seed script — creates the admin user + full demo data + ~700k
+ * bulk documents for performance testing.
  * Usage: npm run seed  (or: make seed)
+ *
+ * For a smaller focused demo dataset use seed.demo.js / make seed-demo instead.
  *
  * Reads from environment:
  *   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_FIRST_NAME, ADMIN_LAST_NAME
+ *   BULK_CLIENTS  — number of bulk clients to generate (default: 2000)
  *
  * The script is idempotent: re-running it will skip already-existing records
  * where a natural unique key exists (email, code+type, microchip, etc.) and

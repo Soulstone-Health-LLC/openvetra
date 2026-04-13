@@ -1,5 +1,5 @@
 # Makefile
-.PHONY: build run up stop clean logs start api restart seed demo \
+.PHONY: build run up stop clean logs start api restart seed seed-demo demo \
         prod-up prod-start prod-stop prod-logs prod-seed
 
 # Docker-related variables
@@ -41,9 +41,13 @@ api:
 # Quick restart
 restart: stop up logs
 
-# Run the seed script inside the running backend container
+# Run the full performance seed script inside the running backend container
 seed:
 	$(DOCKER_COMPOSE) exec backend npm run seed
+
+# Run the demo (small) seed script
+seed-demo:
+	$(DOCKER_COMPOSE) exec backend npm run seed:demo
 
 # Bring up MongoDB + backend, then seed demo data
 demo: api
