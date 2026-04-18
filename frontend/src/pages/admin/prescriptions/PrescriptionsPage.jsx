@@ -1,8 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
-import * as patientsApi from "../../../api/patients.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
@@ -34,7 +33,8 @@ const StatusBadge = ({ status }) => {
 
 const PrescriptionsPage = () => {
   const [prescriptions, setPrescriptions] = useState([]);
-  const [patientsMap, setPatientsMap] = useState({});
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -45,51 +45,32 @@ const PrescriptionsPage = () => {
   const [modalShow, setModalShow] = useState(false);
   const [modalItem, setModalItem] = useState(null);
 
+  const searchDebounceRef = useRef(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await prescriptionsApi.getAll({
+        page,
+        limit: PAGE_SIZE,
+        search: search.trim() || undefined,
+        status: statusFilter,
+      });
+      const { data, total: t, pages } = res.data;
+      setPrescriptions(data ?? []);
+      setTotal(t ?? 0);
+      setTotalPages(pages ?? 1);
+    } catch {
+      setError("Failed to load prescriptions.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter]);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const [rxRes, patientsRes] = await Promise.all([
-          prescriptionsApi.getAll(),
-          patientsApi.getAll(),
-        ]);
-        if (cancelled) return;
-        const map = {};
-        (patientsRes.data ?? []).forEach((p) => {
-          map[p._id] = p;
-        });
-        setPatientsMap(map);
-        setPrescriptions(rxRes.data ?? []);
-      } catch {
-        if (!cancelled) setError("Failed to load prescriptions.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // ── filtering ──────────────────────────────────────────────────────────────
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return prescriptions.filter((rx) => {
-      if (statusFilter !== "all" && rx.status !== statusFilter) return false;
-      if (q) {
-        const patient = patientsMap[rx.patient_id];
-        const patName = (patient?.name ?? "").toLowerCase();
-        const medName = (rx.medication_name ?? "").toLowerCase();
-        if (!patName.includes(q) && !medName.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [prescriptions, patientsMap, search, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }, [load]);
 
   // ── status change ──────────────────────────────────────────────────────────
 
@@ -104,8 +85,11 @@ const PrescriptionsPage = () => {
         setActioning(true);
         try {
           const res = await prescriptionsApi.updateStatus(rx._id, newStatus);
+          // Preserve embedded patient from the existing row
           setPrescriptions((prev) =>
-            prev.map((x) => (x._id === rx._id ? res.data : x)),
+            prev.map((x) =>
+              x._id === rx._id ? { ...res.data, patient: x.patient } : x,
+            ),
           );
           toast.success(`Prescription marked as ${newStatus}.`);
         } catch (err) {
@@ -180,8 +164,13 @@ const PrescriptionsPage = () => {
                   placeholder="Patient or medication name…"
                   value={search}
                   onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
+                    const val = e.target.value;
+                    setSearch(val);
+                    clearTimeout(searchDebounceRef.current);
+                    searchDebounceRef.current = setTimeout(
+                      () => setPage(1),
+                      300,
+                    );
                   }}
                 />
               </div>
@@ -250,15 +239,15 @@ const PrescriptionsPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginated.length === 0 ? (
+                    {prescriptions.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="text-center py-4">
                           No prescriptions found.
                         </td>
                       </tr>
                     ) : (
-                      paginated.map((rx) => {
-                        const patient = patientsMap[rx.patient_id];
+                      prescriptions.map((rx) => {
+                        const patient = rx.patient;
                         return (
                           <tr key={rx._id}>
                             <td>
@@ -317,7 +306,7 @@ const PrescriptionsPage = () => {
                   page={page}
                   totalPages={totalPages}
                   onPageChange={setPage}
-                  totalItems={filtered.length}
+                  totalItems={total}
                   perPage={PAGE_SIZE}
                 />
               </div>
@@ -342,14 +331,9 @@ const PrescriptionsPage = () => {
       <PrescriptionModal
         show={modalShow}
         onClose={() => setModalShow(false)}
-        onSaved={(saved) => {
+        onSaved={() => {
           setModalShow(false);
-          setPrescriptions((prev) => {
-            const idx = prev.findIndex((x) => x._id === saved._id);
-            return idx >= 0
-              ? prev.map((x) => (x._id === saved._id ? saved : x))
-              : [saved, ...prev];
-          });
+          load();
         }}
         visitId={null}
         patientId={modalItem?.patient_id ?? ""}

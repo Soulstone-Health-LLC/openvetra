@@ -97,16 +97,16 @@ const AppointmentFormModal = ({
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      patientsApi.getAll(),
-      clientsApi.getAll(),
+      patientsApi.getAll({ limit: 2000 }),
+      clientsApi.getAll({ limit: 2000 }),
       locationsApi.getAll(),
       usersApi.getAll(),
       personsApi.getAll(),
     ])
       .then(([patRes, cliRes, locRes, userRes, perRes]) => {
         if (cancelled) return;
-        setPatients(patRes.data ?? []);
-        setClients(cliRes.data ?? []);
+        setPatients(patRes.data.data ?? []);
+        setClients(cliRes.data.data ?? []);
         setLocations(locRes.data ?? []);
         setUsers(userRes.data ?? []);
         setPersons(perRes.data ?? []);

@@ -93,15 +93,15 @@ const VaccinationModal = ({
       usersApi.getAll(),
       personsApi.getAll(),
       locationsApi.getAll({ is_active: true }),
-      patientsApi.getAll(),
-      clientsApi.getAll(),
+      patientsApi.getAll({ limit: 2000 }),
+      clientsApi.getAll({ limit: 2000 }),
     ])
       .then(([uRes, pRes, locRes, patRes, cliRes]) => {
         setUsers(uRes.data ?? []);
         setPersons(pRes.data ?? []);
         setLocations(locRes.data ?? []);
-        setPatients(patRes.data ?? []);
-        setClients(cliRes.data ?? []);
+        setPatients(patRes.data.data ?? []);
+        setClients(cliRes.data.data ?? []);
       })
       .catch(() => {});
   }, []);

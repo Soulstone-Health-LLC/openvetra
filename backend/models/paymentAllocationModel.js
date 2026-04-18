@@ -48,6 +48,10 @@ const paymentAllocationSchema = new mongoose.Schema(
 
 paymentAllocationSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+paymentAllocationSchema.index({ payment_id: 1 });
+paymentAllocationSchema.index({ charge_id: 1 });
+
 const PaymentAllocation = mongoose.model(
   "PaymentAllocation",
   paymentAllocationSchema,

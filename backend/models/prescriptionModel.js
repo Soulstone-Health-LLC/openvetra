@@ -141,6 +141,11 @@ prescriptionSchema.pre("save", async function () {
   }
 });
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+prescriptionSchema.index({ start_date: -1 });
+prescriptionSchema.index({ patient_id: 1 });
+prescriptionSchema.index({ status: 1 });
+
 const Prescription = mongoose.model("Prescription", prescriptionSchema);
 
 export default Prescription;

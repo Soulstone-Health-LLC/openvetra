@@ -1,19 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import * as appointmentsApi from "../../api/appointments.js";
-import * as patientsApi from "../../api/patients.js";
-import * as vaccinationsApi from "../../api/vaccinations.js";
-import * as visitsApi from "../../api/visits.js";
+import * as dashboardApi from "../../api/dashboard.js";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
-
-const todayRange = () => {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  return { start, end };
-};
 
 const STATUS_BADGE = {
   scheduled: "secondary",
@@ -98,7 +87,6 @@ const DashboardPage = () => {
     openVisits: null,
   });
   const [todayAppts, setTodayAppts] = useState([]);
-  const [patientMap, setPatientMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -107,66 +95,17 @@ const DashboardPage = () => {
 
     const load = async () => {
       try {
-        const [apptRes, patientRes, vaccRes, visitRes] = await Promise.all([
-          appointmentsApi.getAll(),
-          patientsApi.getAll(),
-          vaccinationsApi.getAll(),
-          visitsApi.getAll(),
-        ]);
-
+        const res = await dashboardApi.getStats();
         if (cancelled) return;
 
-        const { start, end } = todayRange();
-        const in30 = new Date();
-        in30.setDate(in30.getDate() + 30);
-
-        const allAppts = apptRes.data ?? [];
-        const allPatients = patientRes.data ?? [];
-        const allVacc = vaccRes.data ?? [];
-        const allVisits = visitRes.data ?? [];
-
-        // Build patient lookup map
-        const pMap = {};
-        allPatients.forEach((p) => {
-          pMap[p._id] = p;
-        });
-
-        // Today's appointments (excluding cancelled/no-show for the list)
-        const todayAll = allAppts.filter((a) => {
-          const d = new Date(a.scheduled_at);
-          return d >= start && d <= end;
-        });
-
-        // Active (non-cancelled) appointments today for the count
-        const todayActive = todayAll.filter(
-          (a) => a.status !== "cancelled" && a.status !== "no-show",
-        );
-
-        // Vaccinations overdue or due within 30 days (with a due_date set)
-        const vaccDue = allVacc.filter((v) => {
-          if (!v.due_date) return false;
-          const d = new Date(v.due_date);
-          return d <= in30;
-        });
-
-        // Open visits (status !== 'signed-off')
-        const openVisits = allVisits.filter((v) => v.status !== "signed-off");
-
+        const { stats: s, todayAppts: appts } = res.data;
         setStats({
-          activePatients: allPatients.filter((p) => p.is_active !== false)
-            .length,
-          todayAppointments: todayActive.length,
-          vaccinationsDue: vaccDue.length,
-          openVisits: openVisits.length,
+          activePatients: s.activePatients,
+          todayAppointments: s.todayAppointments,
+          vaccinationsDue: s.vaccinationsDue,
+          openVisits: s.openVisits,
         });
-
-        // Sort today's list by scheduled_at
-        setTodayAppts(
-          todayAll.sort(
-            (a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at),
-          ),
-        );
-        setPatientMap(pMap);
+        setTodayAppts(appts ?? []);
       } catch {
         if (!cancelled) setError("Failed to load dashboard data.");
       } finally {
@@ -274,7 +213,7 @@ const DashboardPage = () => {
                 </thead>
                 <tbody>
                   {todayAppts.map((appt) => {
-                    const patient = patientMap[appt.patient_id];
+                    const patient = appt.patient;
                     return (
                       <tr key={appt._id}>
                         <td className="text-nowrap">

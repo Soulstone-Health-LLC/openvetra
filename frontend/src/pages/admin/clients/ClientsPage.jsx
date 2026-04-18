@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import * as clientsApi from "../../../api/clients.js";
 import Pagination from "../../../components/common/Pagination.jsx";
@@ -11,54 +11,46 @@ const PAGE_SIZE = 25;
 
 const ClientsPage = () => {
   const [clients, setClients] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("active");
   const [page, setPage] = useState(1);
 
+  const searchDebounceRef = useRef(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await clientsApi.getAll({
+        page,
+        limit: PAGE_SIZE,
+        search: search.trim() || undefined,
+        status: statusFilter,
+      });
+      const { data, total: t, pages } = res.data;
+      setClients(data ?? []);
+      setTotal(t ?? 0);
+      setTotalPages(pages ?? 1);
+    } catch {
+      setError("Failed to load clients.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter]);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const res = await clientsApi.getAll();
-        if (!cancelled) setClients(res.data ?? []);
-      } catch {
-        if (!cancelled) setError("Failed to load clients.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // ── filtering ──────────────────────────────────────────────────────────────
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return clients.filter((c) => {
-      if (statusFilter === "active" && c.is_active === false) return false;
-      if (statusFilter === "inactive" && c.is_active !== false) return false;
-      if (q) {
-        const name = `${c.first_name} ${c.last_name}`.toLowerCase();
-        const email = (c.email ?? "").toLowerCase();
-        const phone = (c.phone ?? "").toLowerCase();
-        if (!name.includes(q) && !email.includes(q) && !phone.includes(q))
-          return false;
-      }
-      return true;
-    });
-  }, [clients, search, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }, [load]);
 
   const handleSearchChange = (e) => {
-    setSearch(e.target.value);
-    setPage(1);
+    const val = e.target.value;
+    setSearch(val);
+    clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => setPage(1), 300);
   };
   const handleStatusChange = (e) => {
     setStatusFilter(e.target.value);
@@ -153,14 +145,14 @@ const ClientsPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginated.length === 0 ? (
+                    {clients.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="text-center py-4">
                           No clients found.
                         </td>
                       </tr>
                     ) : (
-                      paginated.map((c) => (
+                      clients.map((c) => (
                         <tr key={c._id}>
                           <td>
                             <Link
@@ -177,12 +169,18 @@ const ClientsPage = () => {
                           <td>
                             {c.portal_user_id ? (
                               <span className="text-success small">
-                                <i className="bi bi-check-circle-fill text-success me-1" aria-hidden="true" />
+                                <i
+                                  className="bi bi-check-circle-fill text-success me-1"
+                                  aria-hidden="true"
+                                />
                                 Active
                               </span>
                             ) : (
                               <span className="text-muted small">
-                                <i className="bi bi-dash-circle text-muted me-1" aria-hidden="true" />
+                                <i
+                                  className="bi bi-dash-circle text-muted me-1"
+                                  aria-hidden="true"
+                                />
                                 None
                               </span>
                             )}
@@ -209,7 +207,7 @@ const ClientsPage = () => {
                   page={page}
                   totalPages={totalPages}
                   onPageChange={setPage}
-                  totalItems={filtered.length}
+                  totalItems={total}
                   perPage={PAGE_SIZE}
                 />
               </div>

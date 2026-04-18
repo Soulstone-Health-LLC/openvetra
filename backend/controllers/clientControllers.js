@@ -45,49 +45,77 @@ const createClient = asyncHandler(async (req, res) => {
 });
 
 // ─── LIST ALL CLIENTS ─────────────────────────────────────────────────────────
-// @desc    Get all client records
+// @desc    Get client records with server-side pagination, filtering, search
 // @route   GET /api/v1/clients/
 // @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
 const getClients = asyncHandler(async (req, res) => {
-  const clients = await Client.find({})
-    .sort({ last_name: 1, first_name: 1 })
-    .lean();
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(2000, Math.max(1, parseInt(req.query.limit) || 25));
+  const skip = (page - 1) * limit;
+  const { search, status } = req.query;
 
-  const clientIds = clients.map((c) => c._id);
-  const counts = await Patient.aggregate([
-    {
-      $match: {
-        $or: [
-          { primary_client_id: { $in: clientIds } },
-          { additional_client_ids: { $in: clientIds } },
-        ],
-      },
-    },
-    {
-      $facet: {
-        primary: [{ $group: { _id: "$primary_client_id", n: { $sum: 1 } } }],
-        additional: [
-          { $unwind: "$additional_client_ids" },
-          { $group: { _id: "$additional_client_ids", n: { $sum: 1 } } },
-        ],
-      },
-    },
+  // Build filter on indexed fields
+  const filter = {};
+  if (status === "active") filter.is_active = true;
+  else if (status === "inactive") filter.is_active = false;
+
+  // Text search across first+last name, email, phone
+  if (search?.trim()) {
+    const q = search.trim();
+    filter.$or = [
+      { first_name: { $regex: q, $options: "i" } },
+      { last_name: { $regex: q, $options: "i" } },
+      { email: { $regex: q, $options: "i" } },
+      { phone: { $regex: q, $options: "i" } },
+    ];
+  }
+
+  const [clients, total] = await Promise.all([
+    Client.find(filter)
+      .sort({ last_name: 1, first_name: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Client.countDocuments(filter),
   ]);
 
-  const countMap = {};
-  for (const { _id, n } of counts[0]?.primary ?? []) {
-    countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
-  }
-  for (const { _id, n } of counts[0]?.additional ?? []) {
-    countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
+  // Patient counts scoped to just this page's clients
+  const clientIds = clients.map((c) => c._id);
+  let countMap = {};
+  if (clientIds.length > 0) {
+    const counts = await Patient.aggregate([
+      {
+        $match: {
+          $or: [
+            { primary_client_id: { $in: clientIds } },
+            { additional_client_ids: { $in: clientIds } },
+          ],
+        },
+      },
+      {
+        $facet: {
+          primary: [{ $group: { _id: "$primary_client_id", n: { $sum: 1 } } }],
+          additional: [
+            { $unwind: "$additional_client_ids" },
+            { $group: { _id: "$additional_client_ids", n: { $sum: 1 } } },
+          ],
+        },
+      },
+    ]);
+    for (const { _id, n } of counts[0]?.primary ?? []) {
+      countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
+    }
+    for (const { _id, n } of counts[0]?.additional ?? []) {
+      countMap[String(_id)] = (countMap[String(_id)] ?? 0) + n;
+    }
   }
 
-  const result = clients.map((c) => ({
+  const data = clients.map((c) => ({
     ...c,
     patient_count: countMap[String(c._id)] ?? 0,
   }));
 
-  res.json(result);
+  res.json({ data, total, pages: Math.max(1, Math.ceil(total / limit)), page });
 });
 
 // ─── GET CLIENT BY ID ─────────────────────────────────────────────────────────

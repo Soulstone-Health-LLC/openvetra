@@ -116,6 +116,11 @@ labResultSchema.pre("save", async function () {
   }
 });
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+labResultSchema.index({ resulted_at: -1 });
+labResultSchema.index({ patient_id: 1 });
+labResultSchema.index({ status: 1 });
+
 const LabResult = mongoose.model("LabResult", labResultSchema);
 
 export default LabResult;

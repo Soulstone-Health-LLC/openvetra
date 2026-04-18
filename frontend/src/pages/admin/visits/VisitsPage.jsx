@@ -160,22 +160,27 @@ const VisitsPage = () => {
     } catch {
       /* storage unavailable */
     }
-  }, [providerFilter, locationFilter, appointmentStatusFilter, visitStatusFilter]);
+  }, [
+    providerFilter,
+    locationFilter,
+    appointmentStatusFilter,
+    visitStatusFilter,
+  ]);
 
   // ── load lookup data (once on mount) ───────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      patientsApi.getAll(),
-      clientsApi.getAll(),
+      patientsApi.getAll({ limit: 2000 }),
+      clientsApi.getAll({ limit: 2000 }),
       locationsApi.getAll(),
       usersApi.getAll(),
       personsApi.getAll(),
     ])
       .then(([patRes, cliRes, locRes, userRes, perRes]) => {
         if (cancelled) return;
-        setPatients(patRes.data ?? []);
-        setClients(cliRes.data ?? []);
+        setPatients(patRes.data.data ?? []);
+        setClients(cliRes.data.data ?? []);
         setLocations(locRes.data ?? []);
         setUsers(userRes.data ?? []);
         setPersons(perRes.data ?? []);
@@ -372,13 +377,17 @@ const VisitsPage = () => {
   };
   const toggleAppointmentStatus = (status) => {
     setAppointmentStatusFilter((prev) =>
-      prev.includes(status) ? prev.filter((x) => x !== status) : [...prev, status],
+      prev.includes(status)
+        ? prev.filter((x) => x !== status)
+        : [...prev, status],
     );
     setSelectedAppointmentId(null);
   };
   const toggleVisitStatus = (status) => {
     setVisitStatusFilter((prev) =>
-      prev.includes(status) ? prev.filter((x) => x !== status) : [...prev, status],
+      prev.includes(status)
+        ? prev.filter((x) => x !== status)
+        : [...prev, status],
     );
     setSelectedAppointmentId(null);
   };
@@ -716,24 +725,26 @@ const VisitsPage = () => {
               Appointment Status
             </span>
             <div className="d-flex flex-wrap gap-1">
-              {Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => (
-                <div key={value}>
-                  <input
-                    type="checkbox"
-                    className="btn-check"
-                    id={`vappt-${value}`}
-                    autoComplete="off"
-                    checked={appointmentStatusFilter.includes(value)}
-                    onChange={() => toggleAppointmentStatus(value)}
-                  />
-                  <label
-                    className="btn btn-sm btn-outline-secondary"
-                    htmlFor={`vappt-${value}`}
-                  >
-                    {label}
-                  </label>
-                </div>
-              ))}
+              {Object.entries(APPOINTMENT_STATUS_LABELS).map(
+                ([value, label]) => (
+                  <div key={value}>
+                    <input
+                      type="checkbox"
+                      className="btn-check"
+                      id={`vappt-${value}`}
+                      autoComplete="off"
+                      checked={appointmentStatusFilter.includes(value)}
+                      onChange={() => toggleAppointmentStatus(value)}
+                    />
+                    <label
+                      className="btn btn-sm btn-outline-secondary"
+                      htmlFor={`vappt-${value}`}
+                    >
+                      {label}
+                    </label>
+                  </div>
+                ),
+              )}
             </div>
           </div>
 

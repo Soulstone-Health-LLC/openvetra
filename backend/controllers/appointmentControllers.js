@@ -84,7 +84,26 @@ const getAppointments = asyncHandler(async (req, res) => {
     else if (ids.length > 1) filter.location_id = { $in: ids };
   }
 
-  const appointments = await Appointment.find(filter).sort({ scheduled_at: 1 });
+  const pipeline = [{ $match: filter }];
+
+  // Embed patient name so the frontend doesn't need a separate patients fetch
+  pipeline.push(
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient_id",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "patientArr",
+      },
+    },
+    { $addFields: { patient: { $arrayElemAt: ["$patientArr", 0] } } },
+    { $project: { patientArr: 0 } },
+  );
+
+  pipeline.push({ $sort: { scheduled_at: 1 } });
+
+  const appointments = await Appointment.aggregate(pipeline);
   res.json(appointments);
 });
 

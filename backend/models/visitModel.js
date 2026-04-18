@@ -84,6 +84,12 @@ const visitSchema = new mongoose.Schema(
 
 visitSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+visitSchema.index({ visit_date: -1 });
+visitSchema.index({ patient_id: 1 });
+visitSchema.index({ appointment_id: 1 });
+visitSchema.index({ status: 1 });
+
 const Visit = mongoose.model("Visit", visitSchema);
 
 export default Visit;

@@ -32,6 +32,7 @@ import invoiceRoutes from "./routes/invoiceRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import portalRoutes from "./routes/portalRoutes.js";
 import practiceSettingsRoutes from "./routes/practiceSettingsRoutes.js";
+import dashboardRoutes from "./routes/dashboardRoutes.js";
 
 const app = express();
 
@@ -145,6 +146,9 @@ app.use("/api/v1/invoices", invoiceRoutes);
 
 // Uploaded files — served statically at /uploads/*
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// Routes - Dashboard
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 // Routes - Reports
 app.use("/api/v1/reports", reportRoutes);

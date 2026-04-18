@@ -85,6 +85,13 @@ const appointmentSchema = new mongoose.Schema(
 
 appointmentSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+appointmentSchema.index({ scheduled_at: 1 });
+appointmentSchema.index({ patient_id: 1 });
+appointmentSchema.index({ provider_id: 1 });
+appointmentSchema.index({ location_id: 1 });
+appointmentSchema.index({ status: 1 });
+
 const Appointment = mongoose.model("Appointment", appointmentSchema);
 
 export default Appointment;

@@ -1,19 +1,15 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { toast } from "react-toastify";
 import * as appointmentsApi from "../../../api/appointments.js";
-import * as patientsApi from "../../../api/patients.js";
 import * as locationsApi from "../../../api/locations.js";
 import * as usersApi from "../../../api/users.js";
 import * as personsApi from "../../../api/persons.js";
-import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
-import Pagination from "../../../components/common/Pagination.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 import { useAuth } from "../../../hooks/useAuth.js";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 25;
 const LS_KEY = "openvetra.appts.prefs";
 
 const loadPrefs = () => {
@@ -224,7 +220,6 @@ const AppointmentsPage = () => {
 
   // ── data ──────────────────────────────────────────────────────────────────
   const [appointments, setAppointments] = useState([]);
-  const [patients, setPatients] = useState([]);
   const [locations, setLocations] = useState([]);
   const [users, setUsers] = useState([]);
   const [persons, setPersons] = useState([]);
@@ -232,10 +227,9 @@ const AppointmentsPage = () => {
   const [error, setError] = useState(null);
 
   // ── UI state ──────────────────────────────────────────────────────────────
-  const [view, setView] = useState(() => loadPrefs().view ?? "list"); // 'list' | 'calendar'
   const [calendarMode, setCalendarMode] = useState(
     () => loadPrefs().calendarMode ?? "month",
-  ); // 'month' | 'week'
+  ); // 'month' | 'week' | 'day'
   const [calendarDate, setCalendarDate] = useState(() => {
     const d = new Date();
     const mode = loadPrefs().calendarMode ?? "month";
@@ -248,8 +242,6 @@ const AppointmentsPage = () => {
     const stored = loadPrefs().statusFilter;
     return Array.isArray(stored) ? stored : [];
   });
-  const [dateFrom, setDateFrom] = useState(() => loadPrefs().dateFrom ?? "");
-  const [dateTo, setDateTo] = useState(() => loadPrefs().dateTo ?? "");
   const [locationFilter, setLocationFilter] = useState(() => {
     const stored = loadPrefs().locationFilter;
     return Array.isArray(stored) ? stored : [];
@@ -258,7 +250,6 @@ const AppointmentsPage = () => {
     const stored = loadPrefs().providerFilter;
     return Array.isArray(stored) ? stored : [];
   });
-  const [page, setPage] = useState(1);
   const [confirm, setConfirm] = useState(null);
   const [actioning, setActioning] = useState(false);
 
@@ -277,7 +268,6 @@ const AppointmentsPage = () => {
 
   useLayoutEffect(() => {
     if (
-      view !== "calendar" ||
       (calendarMode !== "week" && calendarMode !== "day") ||
       !weekScrollRef.current
     )
@@ -288,7 +278,7 @@ const AppointmentsPage = () => {
     // Scroll so current time is visible ~2 hours from the top.
     // Does not depend on clientHeight, so it works regardless of when layout resolves.
     weekScrollRef.current.scrollTop = Math.max(0, scrollPx - WEEK_HOUR_PX * 2);
-  }, [view, calendarMode, loading]);
+  }, [calendarMode, loading]);
 
   // ── persist preferences ───────────────────────────────────────────────────
   useEffect(() => {
@@ -296,12 +286,9 @@ const AppointmentsPage = () => {
       localStorage.setItem(
         LS_KEY,
         JSON.stringify({
-          view,
           calendarMode,
           search,
           statusFilter,
-          dateFrom,
-          dateTo,
           locationFilter,
           providerFilter,
         }),
@@ -309,33 +296,21 @@ const AppointmentsPage = () => {
     } catch {
       /* storage unavailable — silently ignore */
     }
-  }, [
-    view,
-    calendarMode,
-    search,
-    statusFilter,
-    dateFrom,
-    dateTo,
-    locationFilter,
-    providerFilter,
-  ]);
+  }, [calendarMode, search, statusFilter, locationFilter, providerFilter]);
 
   // ── load data ─────────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [apptRes, patientRes, locationRes, userRes, personRes] =
-          await Promise.all([
-            appointmentsApi.getAll(),
-            patientsApi.getAll(),
-            locationsApi.getAll(),
-            usersApi.getAll(),
-            personsApi.getAll(),
-          ]);
+        const [apptRes, locationRes, userRes, personRes] = await Promise.all([
+          appointmentsApi.getAll(),
+          locationsApi.getAll(),
+          usersApi.getAll(),
+          personsApi.getAll(),
+        ]);
         if (cancelled) return;
         setAppointments(apptRes.data ?? []);
-        setPatients(patientRes.data ?? []);
         setLocations(locationRes.data ?? []);
         setUsers(userRes.data ?? []);
         setPersons(personRes.data ?? []);
@@ -352,10 +327,6 @@ const AppointmentsPage = () => {
   }, []);
 
   // ── lookup maps ───────────────────────────────────────────────────────────
-  const patientMap = useMemo(
-    () => Object.fromEntries(patients.map((p) => [p._id, p])),
-    [patients],
-  );
   const locationMap = useMemo(
     () => Object.fromEntries(locations.map((l) => [l._id, l])),
     [locations],
@@ -386,36 +357,14 @@ const AppointmentsPage = () => {
           !providerFilter.includes(a.provider_id)
         )
           return false;
-        if (view === "list") {
-          if (dateFrom && new Date(a.scheduled_at) < new Date(dateFrom))
-            return false;
-          if (dateTo) {
-            const to = new Date(dateTo);
-            to.setHours(23, 59, 59, 999);
-            if (new Date(a.scheduled_at) > to) return false;
-          }
-        }
         if (q) {
-          const name = (patientMap[a.patient_id]?.name ?? "").toLowerCase();
+          const name = (a.patient?.name ?? "").toLowerCase();
           if (!name.includes(q)) return false;
         }
         return true;
       })
       .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
-  }, [
-    appointments,
-    statusFilter,
-    locationFilter,
-    providerFilter,
-    dateFrom,
-    dateTo,
-    search,
-    patientMap,
-    view,
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }, [appointments, statusFilter, locationFilter, providerFilter, search]);
 
   // ── appointments by date (for calendar) ───────────────────────────────────
   const appointmentsByDate = useMemo(() => {
@@ -505,7 +454,7 @@ const AppointmentsPage = () => {
 
   // ── actions ───────────────────────────────────────────────────────────────
   const handleCancel = (appt) => {
-    const name = patientMap[appt.patient_id]?.name ?? "this appointment";
+    const name = appt.patient?.name ?? "this appointment";
     setConfirm({
       title: "Cancel Appointment",
       message: `Cancel the appointment for "${name}"?`,
@@ -532,7 +481,7 @@ const AppointmentsPage = () => {
   };
 
   const handleDelete = (appt) => {
-    const name = patientMap[appt.patient_id]?.name ?? "this appointment";
+    const name = appt.patient?.name ?? "this appointment";
     setConfirm({
       title: "Delete Appointment",
       message: `Permanently delete the appointment for "${name}"? This cannot be undone.`,
@@ -560,21 +509,18 @@ const AppointmentsPage = () => {
     setStatusFilter((prev) =>
       prev.includes(val) ? prev.filter((s) => s !== val) : [...prev, val],
     );
-    setPage(1);
   };
 
   const toggleLocation = (val) => {
     setLocationFilter((prev) =>
       prev.includes(val) ? prev.filter((x) => x !== val) : [...prev, val],
     );
-    setPage(1);
   };
 
   const toggleProvider = (val) => {
     setProviderFilter((prev) =>
       prev.includes(val) ? prev.filter((x) => x !== val) : [...prev, val],
     );
-    setPage(1);
   };
 
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -584,17 +530,10 @@ const AppointmentsPage = () => {
     setStatusFilter([]);
     setLocationFilter([]);
     setProviderFilter([]);
-    setDateFrom("");
-    setDateTo("");
-    setPage(1);
   };
 
   const activeFilterCount =
-    statusFilter.length +
-    locationFilter.length +
-    providerFilter.length +
-    (view === "list" && dateFrom ? 1 : 0) +
-    (view === "list" && dateTo ? 1 : 0);
+    statusFilter.length + locationFilter.length + providerFilter.length;
 
   const getMenuItems = (appt) => {
     const canCancel = !["cancelled", "completed", "no-show"].includes(
@@ -648,77 +587,44 @@ const AppointmentsPage = () => {
       <div className="d-flex align-items-center justify-content-between mb-4 gap-2 flex-wrap">
         <h1 className="h3 mb-0">Appointments</h1>
         <div className="d-flex gap-2 flex-wrap">
-          {/* view toggle */}
+          {/* calendar mode toggle */}
           <div
             className="btn-group btn-group-sm"
             role="group"
-            aria-label="View toggle"
+            aria-label="Calendar mode"
           >
             <button
               type="button"
-              className={`btn ${view === "list" ? "btn-secondary" : "btn-outline-secondary"}`}
-              onClick={() => setView("list")}
+              className={`btn ${calendarMode === "month" ? "btn-secondary" : "btn-outline-secondary"}`}
+              onClick={() => {
+                setCalendarMode("month");
+                const d = new Date();
+                setCalendarDate(new Date(d.getFullYear(), d.getMonth(), 1));
+              }}
             >
-              <i className="bi bi-list-ul me-1" aria-hidden="true" />
-              List
+              Month
             </button>
             <button
               type="button"
-              className={`btn ${view === "calendar" ? "btn-secondary" : "btn-outline-secondary"}`}
+              className={`btn ${calendarMode === "week" ? "btn-secondary" : "btn-outline-secondary"}`}
               onClick={() => {
-                setView("calendar");
-                const d = new Date();
-                setCalendarDate(
-                  calendarMode === "month"
-                    ? new Date(d.getFullYear(), d.getMonth(), 1)
-                    : d,
-                );
+                setCalendarMode("week");
+                setCalendarDate(new Date());
               }}
             >
-              <i className="bi bi-calendar3 me-1" aria-hidden="true" />
-              Calendar
+              Week
+            </button>
+            <button
+              type="button"
+              className={`btn ${calendarMode === "day" ? "btn-secondary" : "btn-outline-secondary"}`}
+              onClick={() => {
+                setCalendarMode("day");
+                setCalendarDate(new Date());
+              }}
+            >
+              Day
             </button>
           </div>
-          {/* calendar mode toggle */}
-          {view === "calendar" && (
-            <div
-              className="btn-group btn-group-sm"
-              role="group"
-              aria-label="Calendar mode"
-            >
-              <button
-                type="button"
-                className={`btn ${calendarMode === "month" ? "btn-secondary" : "btn-outline-secondary"}`}
-                onClick={() => {
-                  setCalendarMode("month");
-                  const d = new Date();
-                  setCalendarDate(new Date(d.getFullYear(), d.getMonth(), 1));
-                }}
-              >
-                Month
-              </button>
-              <button
-                type="button"
-                className={`btn ${calendarMode === "week" ? "btn-secondary" : "btn-outline-secondary"}`}
-                onClick={() => {
-                  setCalendarMode("week");
-                  setCalendarDate(new Date());
-                }}
-              >
-                Week
-              </button>
-              <button
-                type="button"
-                className={`btn ${calendarMode === "day" ? "btn-secondary" : "btn-outline-secondary"}`}
-                onClick={() => {
-                  setCalendarMode("day");
-                  setCalendarDate(new Date());
-                }}
-              >
-                Day
-              </button>
-            </div>
-          )}
           <button
             type="button"
             className="btn btn-sm btn-primary"
@@ -754,7 +660,6 @@ const AppointmentsPage = () => {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setPage(1);
             }}
           />
         </div>
@@ -820,30 +725,6 @@ const AppointmentsPage = () => {
             <i className="bi bi-x" aria-hidden="true" />
           </button>
         ))}
-        {view === "list" && dateFrom && (
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
-            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
-            onClick={() => setDateFrom("")}
-            aria-label="Remove from-date filter"
-          >
-            From {dateFrom}
-            <i className="bi bi-x" aria-hidden="true" />
-          </button>
-        )}
-        {view === "list" && dateTo && (
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
-            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
-            onClick={() => setDateTo("")}
-            aria-label="Remove to-date filter"
-          >
-            To {dateTo}
-            <i className="bi bi-x" aria-hidden="true" />
-          </button>
-        )}
         {activeFilterCount > 0 && (
           <button
             type="button"
@@ -1015,49 +896,6 @@ const AppointmentsPage = () => {
               </div>
             </div>
           )}
-
-          {view === "list" && (
-            <div className="mb-4">
-              <span className="form-label d-block fw-semibold mb-2">
-                Date range
-              </span>
-              <div className="d-flex flex-column gap-2">
-                <div>
-                  <label
-                    htmlFor="date-from"
-                    className="form-label form-label-sm"
-                  >
-                    From
-                  </label>
-                  <input
-                    id="date-from"
-                    type="date"
-                    className="form-control form-control-sm"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="date-to" className="form-label form-label-sm">
-                    To
-                  </label>
-                  <input
-                    id="date-to"
-                    type="date"
-                    className="form-control form-control-sm"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setDateTo(e.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
         {activeFilterCount > 0 && (
           <div
@@ -1078,845 +916,733 @@ const AppointmentsPage = () => {
         )}
       </div>
 
-      {/* ══ LIST VIEW ══════════════════════════════════════════════════════════ */}
-      {view === "list" && (
-        <>
-          {/* ── table ─────────────────────────────────────────── */}
-          <div className="card">
-            <div className="card-body p-0">
-              <div className="table-responsive">
-                <table
-                  className="table table-hover mb-0"
-                  aria-label="Appointments"
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">Patient</th>
-                      <th scope="col">Date & Time</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Location</th>
-                      <th scope="col">Provider</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginated.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="text-center py-4">
-                          No appointments found.
-                        </td>
-                      </tr>
-                    ) : (
-                      paginated.map((a) => {
-                        const statusCfg =
-                          STATUS_CONFIG[a.status] ?? STATUS_CONFIG.scheduled;
-                        return (
-                          <tr key={a._id}>
-                            <td className="fw-semibold">
-                              <button
-                                type="button"
-                                className="btn btn-link p-0 fw-semibold text-start"
-                                onClick={() => openApptModal({ id: a._id })}
-                              >
-                                {patientMap[a.patient_id]?.name ?? "—"}
-                              </button>
-                            </td>
-                            <td style={{ whiteSpace: "nowrap" }}>
-                              {formatDateTime(a.scheduled_at)}
-                              {a.duration_minutes && (
-                                <div className="text-muted small">
-                                  {a.duration_minutes} min
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              {a.appointment_type
-                                ? (TYPE_LABELS[a.appointment_type] ??
-                                  a.appointment_type)
-                                : "—"}
-                            </td>
-                            <td>{locationMap[a.location_id]?.name ?? "—"}</td>
-                            <td>{userMap[a.provider_id]?.email ?? "—"}</td>
-                            <td>
-                              <span
-                                className="badge"
-                                style={{
-                                  backgroundColor: STATUS_COLORS[a.status],
-                                  color: DARK_TEXT_STATUSES.has(a.status)
-                                    ? "#000"
-                                    : "#fff",
-                                }}
-                              >
-                                {statusCfg.label}
-                              </span>
-                            </td>
-                            <td className="text-end" style={{ width: "48px" }}>
-                              <ActionMenu
-                                ariaLabel="Appointment actions"
-                                disabled={actioning}
-                                items={getMenuItems(a)}
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <div className="px-3 py-2 border-top">
-                <Pagination
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={setPage}
-                  totalItems={filtered.length}
-                  perPage={PAGE_SIZE}
-                />
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
       {/* ══ CALENDAR VIEW ══════════════════════════════════════════════════════ */}
-      {view === "calendar" && (
-        <div
-          className="card"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            flex: 1,
-            minHeight: 0,
-            overflow: "hidden",
-          }}
-        >
-          {/* ── calendar nav ──────────────────────────────────── */}
-          <div className="card-header">
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr auto 1fr",
-                alignItems: "center",
-                gap: "0.5rem",
-              }}
-            >
-              {/* left — empty, balances the grid */}
-              <div />
+      <div
+        className="card"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+        {/* ── calendar nav ──────────────────────────────────── */}
+        <div className="card-header">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
+              gap: "0.5rem",
+            }}
+          >
+            {/* left — empty, balances the grid */}
+            <div />
 
-              {/* center — prev / title / next */}
-              <div className="d-flex align-items-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={prevPeriod}
-                  aria-label="Previous"
-                >
-                  <i className="bi bi-chevron-left" aria-hidden="true" />
-                </button>
-                <span
-                  className="fw-semibold"
-                  style={{ minWidth: "220px", textAlign: "center" }}
-                >
-                  {calendarTitle}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={nextPeriod}
-                  aria-label="Next"
-                >
-                  <i className="bi bi-chevron-right" aria-hidden="true" />
-                </button>
-              </div>
+            {/* center — prev / title / next */}
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={prevPeriod}
+                aria-label="Previous"
+              >
+                <i className="bi bi-chevron-left" aria-hidden="true" />
+              </button>
+              <span
+                className="fw-semibold"
+                style={{ minWidth: "220px", textAlign: "center" }}
+              >
+                {calendarTitle}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={nextPeriod}
+                aria-label="Next"
+              >
+                <i className="bi bi-chevron-right" aria-hidden="true" />
+              </button>
+            </div>
 
-              {/* right — Today button */}
-              <div className="d-flex justify-content-end">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={goToday}
-                >
-                  Today
-                </button>
-              </div>
+            {/* right — Today button */}
+            <div className="d-flex justify-content-end">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={goToday}
+              >
+                Today
+              </button>
             </div>
           </div>
+        </div>
 
-          {/* ── month grid ────────────────────────────────────── */}
-          {calendarMode === "month" && (
-            <div
-              className="card-body p-0"
-              style={{ flex: 1, overflow: "auto" }}
+        {/* ── month grid ────────────────────────────────────── */}
+        {calendarMode === "month" && (
+          <div className="card-body p-0" style={{ flex: 1, overflow: "auto" }}>
+            <table
+              className="table table-bordered mb-0"
+              style={{ tableLayout: "fixed", height: "100%" }}
             >
-              <table
-                className="table table-bordered mb-0"
-                style={{ tableLayout: "fixed", height: "100%" }}
-              >
-                <thead>
-                  <tr>
-                    {DAY_SHORT.map((d) => (
-                      <th
-                        key={d}
-                        className="text-center small fw-semibold py-2"
-                        style={{ width: "14.28%" }}
-                      >
-                        {d}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody style={{ height: "100%" }}>
-                  {Array.from({ length: monthGrid.length / 7 }).map(
-                    (_, rowIdx) => (
-                      <tr key={rowIdx}>
-                        {monthGrid
-                          .slice(rowIdx * 7, rowIdx * 7 + 7)
-                          .map(({ date, current }) => {
-                            const key = formatDateKey(date);
-                            const dayAppts = appointmentsByDate[key] ?? [];
-                            const isToday = key === todayKey;
-                            const isPast = key < todayKey;
-                            return (
-                              <td
-                                key={key}
-                                className="cal-month-day"
-                                style={{
-                                  minHeight: 90,
-                                  verticalAlign: "top",
-                                  padding: "4px",
-                                  cursor: "pointer",
-                                  opacity: current ? 1 : 0.4,
-                                  backgroundColor: isPast
-                                    ? "rgba(0,0,0,0.08)"
-                                    : undefined,
-                                }}
-                                onClick={() => openApptModal({ date: key })}
-                              >
-                                <div className="text-end mb-1">
-                                  <span
-                                    className={`small fw-semibold ${isToday ? "text-white" : ""}`}
-                                    style={
-                                      isToday
-                                        ? {
-                                            background: "#0d6efd",
-                                            borderRadius: "50%",
-                                            padding: "0 5px",
-                                          }
-                                        : {}
-                                    }
-                                  >
-                                    {date.getDate()}
-                                  </span>
-                                </div>
-                                {dayAppts.slice(0, 3).map((appt) => (
-                                  <div
-                                    key={appt._id}
-                                    className="text-white rounded px-1 mb-1"
-                                    style={{
-                                      backgroundColor:
-                                        STATUS_COLORS[appt.status] ?? "#6c757d",
-                                      fontSize: "0.67rem",
-                                      lineHeight: 1.5,
-                                      cursor: "pointer",
-                                      whiteSpace: "nowrap",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                    }}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openApptModal({ id: appt._id });
-                                    }}
-                                    role="button"
-                                    title={`${patientMap[appt.patient_id]?.name ?? "?"} · ${formatTime(appt.scheduled_at)}`}
-                                  >
-                                    <span className="fw-semibold">
-                                      {formatTime(appt.scheduled_at)}
-                                    </span>{" "}
-                                    {patientMap[appt.patient_id]?.name ?? "?"}
-                                  </div>
-                                ))}
-                                {dayAppts.length > 3 && (
-                                  <div
-                                    className="text-muted"
-                                    style={{ fontSize: "0.67rem" }}
-                                  >
-                                    +{dayAppts.length - 3} more
-                                  </div>
-                                )}
-                              </td>
-                            );
-                          })}
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {calendarMode === "week" &&
-            (() => {
-              const totalHeight = WEEK_HOURS.length * WEEK_HOUR_PX;
-              const now = new Date();
-              const nowMin = now.getHours() * 60 + now.getMinutes();
-              const nowTop =
-                ((nowMin - WEEK_GRID_START * 60) * WEEK_HOUR_PX) / 60;
-              const showNowLine =
-                nowMin >= WEEK_GRID_START * 60 && nowMin < WEEK_GRID_END * 60;
-
-              return (
-                <div
-                  style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    overflowX: "auto",
-                    minHeight: 0,
-                  }}
-                >
-                  <div
-                    style={{
-                      minWidth: 560,
-                      flex: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                      minHeight: 0,
-                    }}
-                  >
-                    {/* sticky day header */}
-                    <div
-                      className="border-bottom"
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "52px repeat(7, 1fr)",
-                        position: "sticky",
-                        top: 0,
-                        zIndex: 3,
-                        background: "var(--bs-card-bg, #fff)",
-                      }}
+              <thead>
+                <tr>
+                  {DAY_SHORT.map((d) => (
+                    <th
+                      key={d}
+                      className="text-center small fw-semibold py-2"
+                      style={{ width: "14.28%" }}
                     >
-                      <div /> {/* time-gutter spacer */}
-                      {weekDays.map((day) => {
-                        const key = formatDateKey(day);
-                        const isToday = key === todayKey;
-                        return (
-                          <div
-                            key={key}
-                            className={`text-center py-2 small fw-semibold${isToday ? " text-primary" : ""}`}
-                          >
-                            <div>{DAY_SHORT[day.getDay()]}</div>
-                            <span
-                              style={
-                                isToday
-                                  ? {
-                                      background: "#0d6efd",
-                                      color: "#fff",
-                                      borderRadius: "50%",
-                                      display: "inline-block",
-                                      width: 26,
-                                      height: 26,
-                                      lineHeight: "26px",
-                                    }
-                                  : {}
-                              }
-                            >
-                              {day.getDate()}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* scrollable time body */}
-                    <div
-                      ref={weekScrollRef}
-                      style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
-                    >
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "52px repeat(7, 1fr)",
-                          position: "relative",
-                        }}
-                      >
-                        {/* time label column */}
-                        <div>
-                          {WEEK_HOURS.map((h) => (
-                            <div
-                              key={h}
-                              style={{
-                                height: WEEK_HOUR_PX,
-                                display: "flex",
-                                alignItems: "flex-start",
-                                justifyContent: "flex-end",
-                                paddingRight: 6,
-                                paddingTop: 2,
-                                fontSize: "0.68rem",
-                                color: "var(--bs-secondary-color, #6c757d)",
-                                userSelect: "none",
-                              }}
-                            >
-                              {formatHour(h)}
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* day columns */}
-                        {weekDays.map((day) => {
-                          const key = formatDateKey(day);
+                      {d}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody style={{ height: "100%" }}>
+                {Array.from({ length: monthGrid.length / 7 }).map(
+                  (_, rowIdx) => (
+                    <tr key={rowIdx}>
+                      {monthGrid
+                        .slice(rowIdx * 7, rowIdx * 7 + 7)
+                        .map(({ date, current }) => {
+                          const key = formatDateKey(date);
+                          const dayAppts = appointmentsByDate[key] ?? [];
                           const isToday = key === todayKey;
                           const isPast = key < todayKey;
-                          const dayAppts = appointmentsByDate[key] ?? [];
-
                           return (
-                            <div
+                            <td
                               key={key}
-                              className={isPast ? "cal-day-past" : undefined}
+                              className="cal-month-day"
                               style={{
-                                position: "relative",
-                                height: totalHeight,
-                                borderLeft:
-                                  "1px solid var(--bs-border-color, #dee2e6)",
+                                minHeight: 90,
+                                verticalAlign: "top",
+                                padding: "4px",
+                                cursor: "pointer",
+                                opacity: current ? 1 : 0.4,
+                                backgroundColor: isPast
+                                  ? "rgba(0,0,0,0.08)"
+                                  : undefined,
                               }}
+                              onClick={() => openApptModal({ date: key })}
                             >
-                              {/* hour grid lines */}
-                              {WEEK_HOURS.map((h) => (
-                                <div
-                                  key={h}
-                                  style={{
-                                    position: "absolute",
-                                    top: (h - WEEK_GRID_START) * WEEK_HOUR_PX,
-                                    left: 0,
-                                    right: 0,
-                                    height: WEEK_HOUR_PX,
-                                    borderTop:
-                                      "1px solid var(--bs-border-color, #dee2e6)",
-                                  }}
-                                >
-                                  {/* half-hour dashed line */}
-                                  <div
-                                    style={{
-                                      position: "absolute",
-                                      top: WEEK_HOUR_PX / 2,
-                                      left: 0,
-                                      right: 0,
-                                      borderTop:
-                                        "1px dashed var(--bs-border-color-translucent, rgba(0,0,0,0.1))",
-                                    }}
-                                  />
-                                </div>
-                              ))}
-
-                              {/* click-to-add half-hour slots */}
-                              {WEEK_HOURS.flatMap((h) =>
-                                [0, 1].map((half) => {
-                                  const slotMin = h * 60 + half * 30;
-                                  const slotTop =
-                                    ((slotMin - WEEK_GRID_START * 60) *
-                                      WEEK_HOUR_PX) /
-                                    60;
-                                  const hh = String(h).padStart(2, "0");
-                                  const mm = half === 0 ? "00" : "30";
-                                  return (
-                                    <div
-                                      key={`${h}-${half}`}
-                                      className="cal-week-slot"
-                                      style={{
-                                        position: "absolute",
-                                        top: slotTop,
-                                        height: WEEK_HOUR_PX / 2,
-                                        left: 0,
-                                        right: 0,
-                                        zIndex: 1,
-                                      }}
-                                      onClick={() =>
-                                        openApptModal({
-                                          date: key,
-                                          time: `${hh}:${mm}`,
-                                        })
-                                      }
-                                    />
-                                  );
-                                }),
-                              )}
-
-                              {/* current-time indicator */}
-                              {isToday && showNowLine && (
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    top: nowTop,
-                                    left: 0,
-                                    right: 0,
-                                    borderTop: "2px solid #dc3545",
-                                    zIndex: 3,
-                                    pointerEvents: "none",
-                                  }}
-                                >
-                                  <div
-                                    style={{
-                                      position: "absolute",
-                                      top: -5,
-                                      left: -4,
-                                      width: 9,
-                                      height: 9,
-                                      borderRadius: "50%",
-                                      background: "#dc3545",
-                                    }}
-                                  />
-                                </div>
-                              )}
-
-                              {/* appointments */}
-                              {(() => {
-                                const colLayout = computeColumns(dayAppts);
-                                return dayAppts.map((appt) => {
-                                  const dt = new Date(appt.scheduled_at);
-                                  const startMin =
-                                    dt.getHours() * 60 + dt.getMinutes();
-                                  const top = Math.max(
-                                    0,
-                                    ((startMin - WEEK_GRID_START * 60) *
-                                      WEEK_HOUR_PX) /
-                                      60,
-                                  );
-                                  const rawH =
-                                    ((appt.duration_minutes ?? 30) *
-                                      WEEK_HOUR_PX) /
-                                    60;
-                                  const height = Math.max(24, rawH);
-                                  const textColor = DARK_TEXT_STATUSES.has(
-                                    appt.status,
-                                  )
-                                    ? "#000"
-                                    : "#fff";
-                                  const { col, totalCols } = colLayout.get(
-                                    appt._id,
-                                  );
-                                  const pct = 100 / totalCols;
-                                  return (
-                                    <div
-                                      key={appt._id}
-                                      role="button"
-                                      title={`${patientMap[appt.patient_id]?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
-                                      style={{
-                                        position: "absolute",
-                                        top,
-                                        height,
-                                        left: `calc(${col * pct}% + 1px)`,
-                                        width: `calc(${pct}% - 2px)`,
-                                        backgroundColor:
-                                          STATUS_COLORS[appt.status] ??
-                                          "#6c757d",
-                                        borderRadius: 4,
-                                        padding: "2px 5px",
-                                        overflow: "hidden",
-                                        cursor: "pointer",
-                                        zIndex: 2,
-                                        color: textColor,
-                                        fontSize: "0.72rem",
-                                        lineHeight: 1.25,
-                                        userSelect: "none",
-                                      }}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openApptModal({ id: appt._id });
-                                      }}
-                                    >
-                                      <div
-                                        className="fw-semibold"
-                                        style={{
-                                          whiteSpace: "nowrap",
-                                          overflow: "hidden",
-                                          textOverflow: "ellipsis",
-                                        }}
-                                      >
-                                        {formatTime(appt.scheduled_at)}{" "}
-                                        {patientMap[appt.patient_id]?.name ??
-                                          "?"}
-                                      </div>
-                                      {height >= 38 &&
-                                        appt.appointment_type && (
-                                          <div
-                                            style={{
-                                              opacity: 0.9,
-                                              fontSize: "0.67rem",
-                                            }}
-                                          >
-                                            {TYPE_LABELS[
-                                              appt.appointment_type
-                                            ] ?? appt.appointment_type}
-                                          </div>
-                                        )}
-                                    </div>
-                                  );
-                                });
-                              })()}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-          {/* ── day time-grid ─────────────────────────────── */}
-          {calendarMode === "day" &&
-            (() => {
-              const totalHeight = WEEK_HOURS.length * WEEK_HOUR_PX;
-              const now = new Date();
-              const nowMin = now.getHours() * 60 + now.getMinutes();
-              const nowTop =
-                ((nowMin - WEEK_GRID_START * 60) * WEEK_HOUR_PX) / 60;
-              const showNowLine =
-                nowMin >= WEEK_GRID_START * 60 && nowMin < WEEK_GRID_END * 60;
-              const key = formatDateKey(calendarDate);
-              const isToday = key === todayKey;
-              const isPast = key < todayKey;
-              const dayAppts = appointmentsByDate[key] ?? [];
-
-              return (
-                <div
-                  style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    overflowX: "auto",
-                    minHeight: 0,
-                  }}
-                >
-                  <div
-                    style={{
-                      minWidth: 320,
-                      flex: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                      minHeight: 0,
-                    }}
-                  >
-                    {/* scrollable time body */}
-                    <div
-                      ref={weekScrollRef}
-                      style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
-                    >
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "52px 1fr",
-                          position: "relative",
-                        }}
-                      >
-                        {/* time label column */}
-                        <div>
-                          {WEEK_HOURS.map((h) => (
-                            <div
-                              key={h}
-                              style={{
-                                height: WEEK_HOUR_PX,
-                                display: "flex",
-                                alignItems: "flex-start",
-                                justifyContent: "flex-end",
-                                paddingRight: 6,
-                                paddingTop: 2,
-                                fontSize: "0.68rem",
-                                color: "var(--bs-secondary-color, #6c757d)",
-                                userSelect: "none",
-                              }}
-                            >
-                              {formatHour(h)}
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* single day column */}
-                        <div
-                          className={isPast ? "cal-day-past" : undefined}
-                          style={{
-                            position: "relative",
-                            height: totalHeight,
-                            borderLeft:
-                              "1px solid var(--bs-border-color, #dee2e6)",
-                          }}
-                        >
-                          {/* hour grid lines */}
-                          {WEEK_HOURS.map((h) => (
-                            <div
-                              key={h}
-                              style={{
-                                position: "absolute",
-                                top: (h - WEEK_GRID_START) * WEEK_HOUR_PX,
-                                left: 0,
-                                right: 0,
-                                height: WEEK_HOUR_PX,
-                                borderTop:
-                                  "1px solid var(--bs-border-color, #dee2e6)",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  position: "absolute",
-                                  top: WEEK_HOUR_PX / 2,
-                                  left: 0,
-                                  right: 0,
-                                  borderTop:
-                                    "1px dashed var(--bs-border-color-translucent, rgba(0,0,0,0.1))",
-                                }}
-                              />
-                            </div>
-                          ))}
-
-                          {/* click-to-add half-hour slots */}
-                          {WEEK_HOURS.flatMap((h) =>
-                            [0, 1].map((half) => {
-                              const slotMin = h * 60 + half * 30;
-                              const slotTop =
-                                ((slotMin - WEEK_GRID_START * 60) *
-                                  WEEK_HOUR_PX) /
-                                60;
-                              const hh = String(h).padStart(2, "0");
-                              const mm = half === 0 ? "00" : "30";
-                              return (
-                                <div
-                                  key={`${h}-${half}`}
-                                  className="cal-week-slot"
-                                  style={{
-                                    position: "absolute",
-                                    top: slotTop,
-                                    height: WEEK_HOUR_PX / 2,
-                                    left: 0,
-                                    right: 0,
-                                    zIndex: 1,
-                                  }}
-                                  onClick={() =>
-                                    openApptModal({
-                                      date: key,
-                                      time: `${hh}:${mm}`,
-                                    })
+                              <div className="text-end mb-1">
+                                <span
+                                  className={`small fw-semibold ${isToday ? "text-white" : ""}`}
+                                  style={
+                                    isToday
+                                      ? {
+                                          background: "#0d6efd",
+                                          borderRadius: "50%",
+                                          padding: "0 5px",
+                                        }
+                                      : {}
                                   }
-                                />
-                              );
-                            }),
-                          )}
-
-                          {/* current-time indicator */}
-                          {isToday && showNowLine && (
-                            <div
-                              style={{
-                                position: "absolute",
-                                top: nowTop,
-                                left: 0,
-                                right: 0,
-                                borderTop: "2px solid #dc3545",
-                                zIndex: 3,
-                                pointerEvents: "none",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  position: "absolute",
-                                  top: -5,
-                                  left: -4,
-                                  width: 9,
-                                  height: 9,
-                                  borderRadius: "50%",
-                                  background: "#dc3545",
-                                }}
-                              />
-                            </div>
-                          )}
-
-                          {/* appointments */}
-                          {(() => {
-                            const colLayout = computeColumns(dayAppts);
-                            return dayAppts.map((appt) => {
-                              const dt = new Date(appt.scheduled_at);
-                              const startMin =
-                                dt.getHours() * 60 + dt.getMinutes();
-                              const top = Math.max(
-                                0,
-                                ((startMin - WEEK_GRID_START * 60) *
-                                  WEEK_HOUR_PX) /
-                                  60,
-                              );
-                              const rawH =
-                                ((appt.duration_minutes ?? 30) * WEEK_HOUR_PX) /
-                                60;
-                              const height = Math.max(24, rawH);
-                              const textColor = DARK_TEXT_STATUSES.has(
-                                appt.status,
-                              )
-                                ? "#000"
-                                : "#fff";
-                              const { col, totalCols } = colLayout.get(
-                                appt._id,
-                              );
-                              const pct = 100 / totalCols;
-                              return (
+                                >
+                                  {date.getDate()}
+                                </span>
+                              </div>
+                              {dayAppts.slice(0, 3).map((appt) => (
                                 <div
                                   key={appt._id}
-                                  role="button"
-                                  title={`${patientMap[appt.patient_id]?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
+                                  className="text-white rounded px-1 mb-1"
                                   style={{
-                                    position: "absolute",
-                                    top,
-                                    height,
-                                    left: `calc(${col * pct}% + 1px)`,
-                                    width: `calc(${pct}% - 2px)`,
                                     backgroundColor:
                                       STATUS_COLORS[appt.status] ?? "#6c757d",
-                                    borderRadius: 4,
-                                    padding: "2px 5px",
-                                    overflow: "hidden",
+                                    fontSize: "0.67rem",
+                                    lineHeight: 1.5,
                                     cursor: "pointer",
-                                    zIndex: 2,
-                                    color: textColor,
-                                    fontSize: "0.72rem",
-                                    lineHeight: 1.25,
-                                    userSelect: "none",
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     openApptModal({ id: appt._id });
                                   }}
+                                  role="button"
+                                  title={`${appt.patient?.name ?? "?"} · ${formatTime(appt.scheduled_at)}`}
                                 >
+                                  <span className="fw-semibold">
+                                    {formatTime(appt.scheduled_at)}
+                                  </span>{" "}
+                                  {appt.patient?.name ?? "?"}
+                                </div>
+                              ))}
+                              {dayAppts.length > 3 && (
+                                <div
+                                  className="text-muted"
+                                  style={{ fontSize: "0.67rem" }}
+                                >
+                                  +{dayAppts.length - 3} more
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {calendarMode === "week" &&
+          (() => {
+            const totalHeight = WEEK_HOURS.length * WEEK_HOUR_PX;
+            const now = new Date();
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const nowTop =
+              ((nowMin - WEEK_GRID_START * 60) * WEEK_HOUR_PX) / 60;
+            const showNowLine =
+              nowMin >= WEEK_GRID_START * 60 && nowMin < WEEK_GRID_END * 60;
+
+            return (
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  overflowX: "auto",
+                  minHeight: 0,
+                }}
+              >
+                <div
+                  style={{
+                    minWidth: 560,
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: 0,
+                  }}
+                >
+                  {/* sticky day header */}
+                  <div
+                    className="border-bottom"
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "52px repeat(7, 1fr)",
+                      position: "sticky",
+                      top: 0,
+                      zIndex: 3,
+                      background: "var(--bs-card-bg, #fff)",
+                    }}
+                  >
+                    <div /> {/* time-gutter spacer */}
+                    {weekDays.map((day) => {
+                      const key = formatDateKey(day);
+                      const isToday = key === todayKey;
+                      return (
+                        <div
+                          key={key}
+                          className={`text-center py-2 small fw-semibold${isToday ? " text-primary" : ""}`}
+                        >
+                          <div>{DAY_SHORT[day.getDay()]}</div>
+                          <span
+                            style={
+                              isToday
+                                ? {
+                                    background: "#0d6efd",
+                                    color: "#fff",
+                                    borderRadius: "50%",
+                                    display: "inline-block",
+                                    width: 26,
+                                    height: 26,
+                                    lineHeight: "26px",
+                                  }
+                                : {}
+                            }
+                          >
+                            {day.getDate()}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* scrollable time body */}
+                  <div
+                    ref={weekScrollRef}
+                    style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
+                  >
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "52px repeat(7, 1fr)",
+                        position: "relative",
+                      }}
+                    >
+                      {/* time label column */}
+                      <div>
+                        {WEEK_HOURS.map((h) => (
+                          <div
+                            key={h}
+                            style={{
+                              height: WEEK_HOUR_PX,
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "flex-end",
+                              paddingRight: 6,
+                              paddingTop: 2,
+                              fontSize: "0.68rem",
+                              color: "var(--bs-secondary-color, #6c757d)",
+                              userSelect: "none",
+                            }}
+                          >
+                            {formatHour(h)}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* day columns */}
+                      {weekDays.map((day) => {
+                        const key = formatDateKey(day);
+                        const isToday = key === todayKey;
+                        const isPast = key < todayKey;
+                        const dayAppts = appointmentsByDate[key] ?? [];
+
+                        return (
+                          <div
+                            key={key}
+                            className={isPast ? "cal-day-past" : undefined}
+                            style={{
+                              position: "relative",
+                              height: totalHeight,
+                              borderLeft:
+                                "1px solid var(--bs-border-color, #dee2e6)",
+                            }}
+                          >
+                            {/* hour grid lines */}
+                            {WEEK_HOURS.map((h) => (
+                              <div
+                                key={h}
+                                style={{
+                                  position: "absolute",
+                                  top: (h - WEEK_GRID_START) * WEEK_HOUR_PX,
+                                  left: 0,
+                                  right: 0,
+                                  height: WEEK_HOUR_PX,
+                                  borderTop:
+                                    "1px solid var(--bs-border-color, #dee2e6)",
+                                }}
+                              >
+                                {/* half-hour dashed line */}
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: WEEK_HOUR_PX / 2,
+                                    left: 0,
+                                    right: 0,
+                                    borderTop:
+                                      "1px dashed var(--bs-border-color-translucent, rgba(0,0,0,0.1))",
+                                  }}
+                                />
+                              </div>
+                            ))}
+
+                            {/* click-to-add half-hour slots */}
+                            {WEEK_HOURS.flatMap((h) =>
+                              [0, 1].map((half) => {
+                                const slotMin = h * 60 + half * 30;
+                                const slotTop =
+                                  ((slotMin - WEEK_GRID_START * 60) *
+                                    WEEK_HOUR_PX) /
+                                  60;
+                                const hh = String(h).padStart(2, "0");
+                                const mm = half === 0 ? "00" : "30";
+                                return (
                                   <div
-                                    className="fw-semibold"
+                                    key={`${h}-${half}`}
+                                    className="cal-week-slot"
                                     style={{
-                                      whiteSpace: "nowrap",
+                                      position: "absolute",
+                                      top: slotTop,
+                                      height: WEEK_HOUR_PX / 2,
+                                      left: 0,
+                                      right: 0,
+                                      zIndex: 1,
+                                    }}
+                                    onClick={() =>
+                                      openApptModal({
+                                        date: key,
+                                        time: `${hh}:${mm}`,
+                                      })
+                                    }
+                                  />
+                                );
+                              }),
+                            )}
+
+                            {/* current-time indicator */}
+                            {isToday && showNowLine && (
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  top: nowTop,
+                                  left: 0,
+                                  right: 0,
+                                  borderTop: "2px solid #dc3545",
+                                  zIndex: 3,
+                                  pointerEvents: "none",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: -5,
+                                    left: -4,
+                                    width: 9,
+                                    height: 9,
+                                    borderRadius: "50%",
+                                    background: "#dc3545",
+                                  }}
+                                />
+                              </div>
+                            )}
+
+                            {/* appointments */}
+                            {(() => {
+                              const colLayout = computeColumns(dayAppts);
+                              return dayAppts.map((appt) => {
+                                const dt = new Date(appt.scheduled_at);
+                                const startMin =
+                                  dt.getHours() * 60 + dt.getMinutes();
+                                const top = Math.max(
+                                  0,
+                                  ((startMin - WEEK_GRID_START * 60) *
+                                    WEEK_HOUR_PX) /
+                                    60,
+                                );
+                                const rawH =
+                                  ((appt.duration_minutes ?? 30) *
+                                    WEEK_HOUR_PX) /
+                                  60;
+                                const height = Math.max(24, rawH);
+                                const textColor = DARK_TEXT_STATUSES.has(
+                                  appt.status,
+                                )
+                                  ? "#000"
+                                  : "#fff";
+                                const { col, totalCols } = colLayout.get(
+                                  appt._id,
+                                );
+                                const pct = 100 / totalCols;
+                                return (
+                                  <div
+                                    key={appt._id}
+                                    role="button"
+                                    title={`${appt.patient?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
+                                    style={{
+                                      position: "absolute",
+                                      top,
+                                      height,
+                                      left: `calc(${col * pct}% + 1px)`,
+                                      width: `calc(${pct}% - 2px)`,
+                                      backgroundColor:
+                                        STATUS_COLORS[appt.status] ?? "#6c757d",
+                                      borderRadius: 4,
+                                      padding: "2px 5px",
                                       overflow: "hidden",
-                                      textOverflow: "ellipsis",
+                                      cursor: "pointer",
+                                      zIndex: 2,
+                                      color: textColor,
+                                      fontSize: "0.72rem",
+                                      lineHeight: 1.25,
+                                      userSelect: "none",
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openApptModal({ id: appt._id });
                                     }}
                                   >
-                                    {formatTime(appt.scheduled_at)}{" "}
-                                    {patientMap[appt.patient_id]?.name ?? "?"}
-                                  </div>
-                                  {height >= 38 && appt.appointment_type && (
                                     <div
+                                      className="fw-semibold"
                                       style={{
-                                        opacity: 0.9,
-                                        fontSize: "0.67rem",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
                                       }}
                                     >
-                                      {TYPE_LABELS[appt.appointment_type] ??
-                                        appt.appointment_type}
+                                      {formatTime(appt.scheduled_at)}{" "}
+                                      {appt.patient?.name ?? "?"}
                                     </div>
-                                  )}
+                                    {height >= 38 && appt.appointment_type && (
+                                      <div
+                                        style={{
+                                          opacity: 0.9,
+                                          fontSize: "0.67rem",
+                                        }}
+                                      >
+                                        {TYPE_LABELS[appt.appointment_type] ??
+                                          appt.appointment_type}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              });
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+        {/* ── day time-grid ─────────────────────────────── */}
+        {calendarMode === "day" &&
+          (() => {
+            const totalHeight = WEEK_HOURS.length * WEEK_HOUR_PX;
+            const now = new Date();
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const nowTop =
+              ((nowMin - WEEK_GRID_START * 60) * WEEK_HOUR_PX) / 60;
+            const showNowLine =
+              nowMin >= WEEK_GRID_START * 60 && nowMin < WEEK_GRID_END * 60;
+            const key = formatDateKey(calendarDate);
+            const isToday = key === todayKey;
+            const isPast = key < todayKey;
+            const dayAppts = appointmentsByDate[key] ?? [];
+
+            return (
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  overflowX: "auto",
+                  minHeight: 0,
+                }}
+              >
+                <div
+                  style={{
+                    minWidth: 320,
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: 0,
+                  }}
+                >
+                  {/* scrollable time body */}
+                  <div
+                    ref={weekScrollRef}
+                    style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
+                  >
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "52px 1fr",
+                        position: "relative",
+                      }}
+                    >
+                      {/* time label column */}
+                      <div>
+                        {WEEK_HOURS.map((h) => (
+                          <div
+                            key={h}
+                            style={{
+                              height: WEEK_HOUR_PX,
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "flex-end",
+                              paddingRight: 6,
+                              paddingTop: 2,
+                              fontSize: "0.68rem",
+                              color: "var(--bs-secondary-color, #6c757d)",
+                              userSelect: "none",
+                            }}
+                          >
+                            {formatHour(h)}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* single day column */}
+                      <div
+                        className={isPast ? "cal-day-past" : undefined}
+                        style={{
+                          position: "relative",
+                          height: totalHeight,
+                          borderLeft:
+                            "1px solid var(--bs-border-color, #dee2e6)",
+                        }}
+                      >
+                        {/* hour grid lines */}
+                        {WEEK_HOURS.map((h) => (
+                          <div
+                            key={h}
+                            style={{
+                              position: "absolute",
+                              top: (h - WEEK_GRID_START) * WEEK_HOUR_PX,
+                              left: 0,
+                              right: 0,
+                              height: WEEK_HOUR_PX,
+                              borderTop:
+                                "1px solid var(--bs-border-color, #dee2e6)",
+                            }}
+                          >
+                            <div
+                              style={{
+                                position: "absolute",
+                                top: WEEK_HOUR_PX / 2,
+                                left: 0,
+                                right: 0,
+                                borderTop:
+                                  "1px dashed var(--bs-border-color-translucent, rgba(0,0,0,0.1))",
+                              }}
+                            />
+                          </div>
+                        ))}
+
+                        {/* click-to-add half-hour slots */}
+                        {WEEK_HOURS.flatMap((h) =>
+                          [0, 1].map((half) => {
+                            const slotMin = h * 60 + half * 30;
+                            const slotTop =
+                              ((slotMin - WEEK_GRID_START * 60) *
+                                WEEK_HOUR_PX) /
+                              60;
+                            const hh = String(h).padStart(2, "0");
+                            const mm = half === 0 ? "00" : "30";
+                            return (
+                              <div
+                                key={`${h}-${half}`}
+                                className="cal-week-slot"
+                                style={{
+                                  position: "absolute",
+                                  top: slotTop,
+                                  height: WEEK_HOUR_PX / 2,
+                                  left: 0,
+                                  right: 0,
+                                  zIndex: 1,
+                                }}
+                                onClick={() =>
+                                  openApptModal({
+                                    date: key,
+                                    time: `${hh}:${mm}`,
+                                  })
+                                }
+                              />
+                            );
+                          }),
+                        )}
+
+                        {/* current-time indicator */}
+                        {isToday && showNowLine && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: nowTop,
+                              left: 0,
+                              right: 0,
+                              borderTop: "2px solid #dc3545",
+                              zIndex: 3,
+                              pointerEvents: "none",
+                            }}
+                          >
+                            <div
+                              style={{
+                                position: "absolute",
+                                top: -5,
+                                left: -4,
+                                width: 9,
+                                height: 9,
+                                borderRadius: "50%",
+                                background: "#dc3545",
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {/* appointments */}
+                        {(() => {
+                          const colLayout = computeColumns(dayAppts);
+                          return dayAppts.map((appt) => {
+                            const dt = new Date(appt.scheduled_at);
+                            const startMin =
+                              dt.getHours() * 60 + dt.getMinutes();
+                            const top = Math.max(
+                              0,
+                              ((startMin - WEEK_GRID_START * 60) *
+                                WEEK_HOUR_PX) /
+                                60,
+                            );
+                            const rawH =
+                              ((appt.duration_minutes ?? 30) * WEEK_HOUR_PX) /
+                              60;
+                            const height = Math.max(24, rawH);
+                            const textColor = DARK_TEXT_STATUSES.has(
+                              appt.status,
+                            )
+                              ? "#000"
+                              : "#fff";
+                            const { col, totalCols } = colLayout.get(appt._id);
+                            const pct = 100 / totalCols;
+                            return (
+                              <div
+                                key={appt._id}
+                                role="button"
+                                title={`${appt.patient?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
+                                style={{
+                                  position: "absolute",
+                                  top,
+                                  height,
+                                  left: `calc(${col * pct}% + 1px)`,
+                                  width: `calc(${pct}% - 2px)`,
+                                  backgroundColor:
+                                    STATUS_COLORS[appt.status] ?? "#6c757d",
+                                  borderRadius: 4,
+                                  padding: "2px 5px",
+                                  overflow: "hidden",
+                                  cursor: "pointer",
+                                  zIndex: 2,
+                                  color: textColor,
+                                  fontSize: "0.72rem",
+                                  lineHeight: 1.25,
+                                  userSelect: "none",
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openApptModal({ id: appt._id });
+                                }}
+                              >
+                                <div
+                                  className="fw-semibold"
+                                  style={{
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {formatTime(appt.scheduled_at)}{" "}
+                                  {appt.patient?.name ?? "?"}
                                 </div>
-                              );
-                            });
-                          })()}
-                        </div>
+                                {height >= 38 && appt.appointment_type && (
+                                  <div
+                                    style={{
+                                      opacity: 0.9,
+                                      fontSize: "0.67rem",
+                                    }}
+                                  >
+                                    {TYPE_LABELS[appt.appointment_type] ??
+                                      appt.appointment_type}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          });
+                        })()}
                       </div>
                     </div>
                   </div>
                 </div>
-              );
-            })()}
-        </div>
-      )}
+              </div>
+            );
+          })()}
+      </div>
 
       {/* ── appointment form modal ──────────────────────────────── */}
       <AppointmentFormModal

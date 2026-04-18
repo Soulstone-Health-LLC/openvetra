@@ -77,15 +77,15 @@ const AppointmentFormPage = () => {
       try {
         const [patientRes, clientRes, locationRes, userRes, personRes] =
           await Promise.all([
-            patientsApi.getAll(),
-            clientsApi.getAll(),
+            patientsApi.getAll({ limit: 2000 }),
+            clientsApi.getAll({ limit: 2000 }),
             locationsApi.getAll(),
             usersApi.getAll(),
             personsApi.getAll(),
           ]);
         if (cancelled) return;
-        setPatients(patientRes.data ?? []);
-        setClients(clientRes.data ?? []);
+        setPatients(patientRes.data.data ?? []);
+        setClients(clientRes.data.data ?? []);
         setLocations(locationRes.data ?? []);
         setUsers(userRes.data ?? []);
         setPersons(personRes.data ?? []);

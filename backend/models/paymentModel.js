@@ -72,6 +72,11 @@ const paymentSchema = new mongoose.Schema(
 
 paymentSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+paymentSchema.index({ payment_date: -1 });
+paymentSchema.index({ client_id: 1 });
+paymentSchema.index({ status: 1 });
+
 const Payment = mongoose.model("Payment", paymentSchema);
 
 export default Payment;

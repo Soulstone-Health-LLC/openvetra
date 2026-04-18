@@ -93,13 +93,13 @@ const LabResultModal = ({
   useEffect(() => {
     Promise.all([
       locationsApi.getAll({ is_active: true }),
-      patientsApi.getAll(),
-      clientsApi.getAll(),
+      patientsApi.getAll({ limit: 2000 }),
+      clientsApi.getAll({ limit: 2000 }),
     ])
       .then(([locRes, patRes, cliRes]) => {
         setLocations(locRes.data ?? []);
-        setPatients(patRes.data ?? []);
-        setClients(cliRes.data ?? []);
+        setPatients(patRes.data.data ?? []);
+        setClients(cliRes.data.data ?? []);
       })
       .catch(() => {});
   }, []);

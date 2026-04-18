@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import * as patientsApi from "../../../api/patients.js";
-import * as clientsApi from "../../../api/clients.js";
 import * as locationsApi from "../../../api/locations.js";
 import Pagination from "../../../components/common/Pagination.jsx";
 
@@ -25,7 +24,8 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 const PatientsPage = () => {
   const [patients, setPatients] = useState([]);
-  const [clientMap, setClientMap] = useState({});
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [locationMap, setLocationMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -34,77 +34,51 @@ const PatientsPage = () => {
   const [statusFilter, setStatusFilter] = useState("active");
   const [page, setPage] = useState(1);
 
+  // Debounce search input so we don't fire on every keystroke
+  const searchDebounceRef = useRef(null);
+
+  // Load locations once (small reference table)
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const [pRes, cRes, lRes] = await Promise.all([
-          patientsApi.getAll(),
-          clientsApi.getAll(),
-          locationsApi.getAll(),
-        ]);
-        if (cancelled) return;
-
-        const cMap = {};
-        (cRes.data ?? []).forEach((c) => {
-          cMap[c._id] = c;
-        });
-        const lMap = {};
-        (lRes.data ?? []).forEach((l) => {
-          lMap[l._id] = l;
-        });
-
-        setPatients(pRes.data ?? []);
-        setClientMap(cMap);
-        setLocationMap(lMap);
-      } catch {
-        if (!cancelled) setError("Failed to load patients.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
+    locationsApi.getAll().then((res) => {
+      const lMap = {};
+      (res.data ?? []).forEach((l) => {
+        lMap[l._id] = l;
+      });
+      setLocationMap(lMap);
+    });
   }, []);
 
-  // ── filtering ──────────────────────────────────────────────────────────────
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await patientsApi.getAll({
+        page,
+        limit: PAGE_SIZE,
+        search: search.trim() || undefined,
+        species: speciesFilter || undefined,
+        status: statusFilter,
+      });
+      const { data, total: t, pages } = res.data;
+      setPatients(data ?? []);
+      setTotal(t ?? 0);
+      setTotalPages(pages ?? 1);
+    } catch {
+      setError("Failed to load patients.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, speciesFilter, statusFilter]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return patients.filter((p) => {
-      if (statusFilter === "active" && (p.is_active === false || p.is_deceased)) return false;
-      if (statusFilter === "inactive" && (p.is_active !== false || p.is_deceased)) return false;
-      if (statusFilter === "deceased" && !p.is_deceased) return false;
-      if (speciesFilter && p.species !== speciesFilter) return false;
-      if (q) {
-        const primary = clientMap[p.primary_client_id];
-        const primaryName = primary
-          ? `${primary.first_name} ${primary.last_name}`.toLowerCase()
-          : "";
-        const additionalNames = (p.additional_client_ids ?? [])
-          .map((cid) => {
-            const c = clientMap[cid];
-            return c ? `${c.first_name} ${c.last_name}`.toLowerCase() : "";
-          })
-          .join(" ");
-        const nameMatch = (p.name ?? "").toLowerCase().includes(q);
-        const breedMatch = (p.breed ?? "").toLowerCase().includes(q);
-        const clientMatch =
-          primaryName.includes(q) || additionalNames.includes(q);
-        if (!nameMatch && !breedMatch && !clientMatch) return false;
-      }
-      return true;
-    });
-  }, [patients, clientMap, search, speciesFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const handleSearchChange = (e) => {
-    setSearch(e.target.value);
-    setPage(1);
+    const val = e.target.value;
+    setSearch(val);
+    clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => setPage(1), 300);
   };
   const handleSpeciesChange = (e) => {
     setSpeciesFilter(e.target.value);
@@ -221,15 +195,15 @@ const PatientsPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginated.length === 0 ? (
+                    {patients.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="text-center py-4">
                           No patients found.
                         </td>
                       </tr>
                     ) : (
-                      paginated.map((p) => {
-                        const primaryClient = clientMap[p.primary_client_id];
+                      patients.map((p) => {
+                        const primaryClient = p.primaryClient;
                         const additionalCount = (p.additional_client_ids ?? [])
                           .length;
                         const location = locationMap[p.location_id];
@@ -268,11 +242,15 @@ const PatientsPage = () => {
                             <td>{location?.name ?? "—"}</td>
                             <td>
                               {p.is_deceased ? (
-                                <span className="badge bg-secondary">Deceased</span>
+                                <span className="badge bg-secondary">
+                                  Deceased
+                                </span>
                               ) : p.is_active !== false ? (
                                 <span className="badge bg-success">Active</span>
                               ) : (
-                                <span className="badge bg-secondary">Inactive</span>
+                                <span className="badge bg-secondary">
+                                  Inactive
+                                </span>
                               )}
                             </td>
                           </tr>
@@ -289,7 +267,7 @@ const PatientsPage = () => {
                   page={page}
                   totalPages={totalPages}
                   onPageChange={setPage}
-                  totalItems={filtered.length}
+                  totalItems={total}
                   perPage={PAGE_SIZE}
                 />
               </div>

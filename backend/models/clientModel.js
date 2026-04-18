@@ -81,6 +81,12 @@ clientSchema.virtual("full_name").get(function () {
 
 clientSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+clientSchema.index({ last_name: 1, first_name: 1 });
+clientSchema.index({ is_active: 1 });
+clientSchema.index({ email: 1 }, { sparse: true });
+clientSchema.index({ phone: 1 }, { sparse: true });
+
 const Client = mongoose.model("Client", clientSchema);
 
 export default Client;

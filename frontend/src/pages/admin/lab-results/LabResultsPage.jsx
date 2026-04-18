@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import * as labResultsApi from "../../../api/labResults.js";
-import * as patientsApi from "../../../api/patients.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
 import LabResultModal from "../../../components/visits/LabResultModal.jsx";
@@ -49,7 +48,8 @@ const StatusBadge = ({ status }) => {
 
 const LabResultsPage = () => {
   const [labResults, setLabResults] = useState([]);
-  const [patientsMap, setPatientsMap] = useState({});
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -58,51 +58,32 @@ const LabResultsPage = () => {
   const [modalShow, setModalShow] = useState(false);
   const [modalItem, setModalItem] = useState(null);
 
+  const searchDebounceRef = useRef(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await labResultsApi.getAll({
+        page,
+        limit: PAGE_SIZE,
+        search: search.trim() || undefined,
+        status: statusFilter,
+      });
+      const { data, total: t, pages } = res.data;
+      setLabResults(data ?? []);
+      setTotal(t ?? 0);
+      setTotalPages(pages ?? 1);
+    } catch {
+      setError("Failed to load lab results.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter]);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const [lrRes, patientsRes] = await Promise.all([
-          labResultsApi.getAll(),
-          patientsApi.getAll(),
-        ]);
-        if (cancelled) return;
-        const map = {};
-        (patientsRes.data ?? []).forEach((p) => {
-          map[p._id] = p;
-        });
-        setPatientsMap(map);
-        setLabResults(lrRes.data ?? []);
-      } catch {
-        if (!cancelled) setError("Failed to load lab results.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // ── filtering ──────────────────────────────────────────────────────────────
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return labResults.filter((lr) => {
-      if (statusFilter !== "all" && lr.status !== statusFilter) return false;
-      if (q) {
-        const patient = patientsMap[lr.patient_id];
-        const patName = (patient?.name ?? "").toLowerCase();
-        const testName = (lr.test_name ?? "").toLowerCase();
-        if (!patName.includes(q) && !testName.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [labResults, patientsMap, search, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  }, [load]);
 
   const buildActions = (lr) => [
     {
@@ -151,8 +132,13 @@ const LabResultsPage = () => {
                   placeholder="Patient or test name…"
                   value={search}
                   onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
+                    const val = e.target.value;
+                    setSearch(val);
+                    clearTimeout(searchDebounceRef.current);
+                    searchDebounceRef.current = setTimeout(
+                      () => setPage(1),
+                      300,
+                    );
                   }}
                 />
               </div>
@@ -220,15 +206,15 @@ const LabResultsPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginated.length === 0 ? (
+                    {labResults.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="text-center py-4">
                           No lab results found.
                         </td>
                       </tr>
                     ) : (
-                      paginated.map((lr) => {
-                        const patient = patientsMap[lr.patient_id];
+                      labResults.map((lr) => {
+                        const patient = lr.patient;
                         const result = lr.unit
                           ? `${lr.result_value} ${lr.unit}`
                           : lr.result_value;
@@ -283,7 +269,7 @@ const LabResultsPage = () => {
                   page={page}
                   totalPages={totalPages}
                   onPageChange={setPage}
-                  totalItems={filtered.length}
+                  totalItems={total}
                   perPage={PAGE_SIZE}
                 />
               </div>
@@ -295,14 +281,9 @@ const LabResultsPage = () => {
       <LabResultModal
         show={modalShow}
         onClose={() => setModalShow(false)}
-        onSaved={(saved) => {
+        onSaved={() => {
           setModalShow(false);
-          setLabResults((prev) => {
-            const idx = prev.findIndex((x) => x._id === saved._id);
-            return idx >= 0
-              ? prev.map((x) => (x._id === saved._id ? saved : x))
-              : [saved, ...prev];
-          });
+          load();
         }}
         visitId={null}
         patientId={modalItem?.patient_id ?? ""}

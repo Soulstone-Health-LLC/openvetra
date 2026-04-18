@@ -60,12 +60,89 @@ const createPatient = asyncHandler(async (req, res) => {
 });
 
 // ─── LIST ALL PATIENTS ────────────────────────────────────────────────────────
-// @desc    Get all patient records
+// @desc    Get patient records with server-side pagination, filtering, search
 // @route   GET /api/v1/patients/
 // @access  Admin, Super User, Veterinarian, Vet Tech, Receptionist
 const getPatients = asyncHandler(async (req, res) => {
-  const patients = await Patient.find({}).sort({ name: 1 });
-  res.json(patients);
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(2000, Math.max(1, parseInt(req.query.limit) || 25));
+  const skip = (page - 1) * limit;
+  const { search, species, status } = req.query;
+
+  // Initial match on indexed fields
+  const initialMatch = {};
+  if (species) initialMatch.species = species;
+  if (status === "active") {
+    initialMatch.is_active = true;
+    initialMatch.is_deceased = { $ne: true };
+  } else if (status === "inactive") {
+    initialMatch.is_active = false;
+    initialMatch.is_deceased = { $ne: true };
+  } else if (status === "deceased") {
+    initialMatch.is_deceased = true;
+  }
+  // status === "all" → no filter
+
+  const pipeline = [
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "clients",
+        localField: "primary_client_id",
+        foreignField: "_id",
+        pipeline: [{ $project: { first_name: 1, last_name: 1 } }],
+        as: "primaryClientArr",
+      },
+    },
+    {
+      $addFields: { primaryClient: { $arrayElemAt: ["$primaryClientArr", 0] } },
+    },
+    { $project: { primaryClientArr: 0 } },
+  ];
+
+  // Text search across name, breed, and primary client name
+  if (search?.trim()) {
+    pipeline.push({
+      $match: {
+        $or: [
+          { name: { $regex: search.trim(), $options: "i" } },
+          { breed: { $regex: search.trim(), $options: "i" } },
+          {
+            $expr: {
+              $regexMatch: {
+                input: {
+                  $concat: [
+                    { $ifNull: ["$primaryClient.first_name", ""] },
+                    " ",
+                    { $ifNull: ["$primaryClient.last_name", ""] },
+                  ],
+                },
+                regex: search.trim(),
+                options: "i",
+              },
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  pipeline.push({ $sort: { name: 1 } });
+
+  const [result] = await Patient.aggregate([
+    ...pipeline,
+    {
+      $facet: {
+        data: [{ $skip: skip }, { $limit: limit }],
+        total: [{ $count: "count" }],
+      },
+    },
+  ]);
+
+  const data = result?.data ?? [];
+  const total = result?.total[0]?.count ?? 0;
+
+  res.json({ data, total, pages: Math.max(1, Math.ceil(total / limit)), page });
 });
 
 // ─── GET PATIENT BY ID ────────────────────────────────────────────────────────

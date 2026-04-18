@@ -53,14 +53,60 @@ const createLabResult = asyncHandler(async (req, res) => {
 });
 
 // ─── LIST ALL LAB RESULTS ─────────────────────────────────────────────────────
-// @desc    Get all lab results
+// @desc    Get lab results with server-side pagination, filtering, search
 // @route   GET /api/v1/lab-results/
 // @access  Admin, Super User, Veterinarian, Vet Tech
 const getLabResults = asyncHandler(async (req, res) => {
-  const labResults = await LabResult.find({})
-    .populate("patient_id", "name")
-    .sort({ resulted_at: -1 });
-  res.json(labResults);
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
+  const skip = (page - 1) * limit;
+  const { search, status } = req.query;
+
+  const initialMatch = {};
+  if (status && status !== "all") initialMatch.status = status;
+
+  const pipeline = [
+    { $match: initialMatch },
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient_id",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "patientArr",
+      },
+    },
+    { $addFields: { patient: { $arrayElemAt: ["$patientArr", 0] } } },
+    { $project: { patientArr: 0 } },
+  ];
+
+  if (search?.trim()) {
+    pipeline.push({
+      $match: {
+        $or: [
+          { "patient.name": { $regex: search.trim(), $options: "i" } },
+          { test_name: { $regex: search.trim(), $options: "i" } },
+        ],
+      },
+    });
+  }
+
+  pipeline.push({ $sort: { resulted_at: -1 } });
+
+  const [result] = await LabResult.aggregate([
+    ...pipeline,
+    {
+      $facet: {
+        data: [{ $skip: skip }, { $limit: limit }],
+        total: [{ $count: "count" }],
+      },
+    },
+  ]);
+
+  const data = result?.data ?? [];
+  const total = result?.total[0]?.count ?? 0;
+
+  res.json({ data, total, pages: Math.max(1, Math.ceil(total / limit)), page });
 });
 
 // ─── GET LAB RESULT BY ID ─────────────────────────────────────────────────────

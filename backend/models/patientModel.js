@@ -95,6 +95,12 @@ const patientSchema = new mongoose.Schema(
 
 patientSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+patientSchema.index({ name: 1 });
+patientSchema.index({ primary_client_id: 1 });
+patientSchema.index({ is_active: 1 });
+patientSchema.index({ species: 1 });
+
 const Patient = mongoose.model("Patient", patientSchema);
 
 export default Patient;

@@ -130,6 +130,11 @@ vaccinationSchema.pre("save", async function () {
 
 vaccinationSchema.plugin(auditLogPlugin);
 
+// ── Performance indexes ───────────────────────────────────────────────────────
+vaccinationSchema.index({ patient_id: 1 });
+vaccinationSchema.index({ administered_at: -1 });
+// vaccinationSchema.index({ due_date: 1 }) — already defined above
+
 const Vaccination = mongoose.model("Vaccination", vaccinationSchema);
 
 export default Vaccination;
