@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import * as labResultsApi from "../../../api/labResults.js";
 import * as patientsApi from "../../../api/patients.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import LabResultModal from "../../../components/visits/LabResultModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -47,7 +48,6 @@ const StatusBadge = ({ status }) => {
 // ─── main page ────────────────────────────────────────────────────────────────
 
 const LabResultsPage = () => {
-  const navigate = useNavigate();
   const [labResults, setLabResults] = useState([]);
   const [patientsMap, setPatientsMap] = useState({});
   const [loading, setLoading] = useState(true);
@@ -55,6 +55,8 @@ const LabResultsPage = () => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [modalShow, setModalShow] = useState(false);
+  const [modalItem, setModalItem] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +107,10 @@ const LabResultsPage = () => {
   const buildActions = (lr) => [
     {
       label: "Edit",
-      onClick: () => navigate(`/admin/lab-results/${lr._id}`),
+      onClick: () => {
+        setModalItem(lr);
+        setModalShow(true);
+      },
     },
   ];
 
@@ -114,10 +119,17 @@ const LabResultsPage = () => {
       {/* ── page header ───────────────────────────────────────── */}
       <div className="d-flex align-items-center justify-content-between mb-4 gap-2 flex-wrap">
         <h1 className="h3 mb-0">Lab Results</h1>
-        <Link to="/admin/lab-results/new" className="btn btn-primary">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setModalItem(null);
+            setModalShow(true);
+          }}
+        >
           <i className="bi bi-plus-lg me-1" aria-hidden="true" />
           New Lab Result
-        </Link>
+        </button>
       </div>
 
       {/* ── filters ───────────────────────────────────────────── */}
@@ -235,12 +247,16 @@ const LabResultsPage = () => {
                               )}
                             </td>
                             <td>
-                              <Link
-                                to={`/admin/lab-results/${lr._id}`}
+                              <button
+                                type="button"
                                 className="btn btn-link p-0 text-start"
+                                onClick={() => {
+                                  setModalItem(lr);
+                                  setModalShow(true);
+                                }}
                               >
                                 {lr.test_name}
-                              </Link>
+                              </button>
                             </td>
                             <td>{result}</td>
                             <td>{lr.reference_range || "—"}</td>
@@ -275,6 +291,24 @@ const LabResultsPage = () => {
           )}
         </div>
       </div>
+
+      <LabResultModal
+        show={modalShow}
+        onClose={() => setModalShow(false)}
+        onSaved={(saved) => {
+          setModalShow(false);
+          setLabResults((prev) => {
+            const idx = prev.findIndex((x) => x._id === saved._id);
+            return idx >= 0
+              ? prev.map((x) => (x._id === saved._id ? saved : x))
+              : [saved, ...prev];
+          });
+        }}
+        visitId={null}
+        patientId={modalItem?.patient_id ?? ""}
+        locationId={modalItem?.location_id ?? ""}
+        item={modalItem}
+      />
     </div>
   );
 };

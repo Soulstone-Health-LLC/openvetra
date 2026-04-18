@@ -3,12 +3,16 @@ import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../api/vaccinations.js";
 import * as locationsApi from "../../api/locations.js";
+import * as patientsApi from "../../api/patients.js";
+import * as clientsApi from "../../api/clients.js";
 import * as usersApi from "../../api/users.js";
 import * as personsApi from "../../api/persons.js";
 import CodePicker from "../common/CodePicker.jsx";
+import PatientClientPicker from "../common/PatientClientPicker.jsx";
 import DateInput from "../common/DateInput.jsx";
 import ProviderPicker from "../common/ProviderPicker.jsx";
 import PercentInput from "../common/PercentInput.jsx";
+import CurrencyInput from "../common/CurrencyInput.jsx";
 
 const EMPTY = {
   vaccine_name: "",
@@ -73,23 +77,31 @@ const VaccinationModal = ({
   const [persons, setPersons] = useState([]);
   const [locations, setLocations] = useState([]);
   const [selectedLocationId, setSelectedLocationId] = useState("");
+  const [patients, setPatients] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState("");
 
   // ── existing-vaccinations state ──
   const [existing, setExisting] = useState([]);
   const [existingLoading, setExistingLoading] = useState(false);
   const [associating, setAssociating] = useState(null); // vax._id being linked
 
-  // Load providers and locations once on mount
+  // Load providers, locations, and patients once on mount
   useEffect(() => {
     Promise.all([
       usersApi.getAll(),
       personsApi.getAll(),
       locationsApi.getAll({ is_active: true }),
+      patientsApi.getAll(),
+      clientsApi.getAll(),
     ])
-      .then(([uRes, pRes, locRes]) => {
+      .then(([uRes, pRes, locRes, patRes, cliRes]) => {
         setUsers(uRes.data ?? []);
         setPersons(pRes.data ?? []);
         setLocations(locRes.data ?? []);
+        setPatients(patRes.data ?? []);
+        setClients(cliRes.data ?? []);
       })
       .catch(() => {});
   }, []);
@@ -116,6 +128,8 @@ const VaccinationModal = ({
       setSelectedLocationId(
         item?.location_id ? String(item.location_id) : (locationId ?? ""),
       );
+      setSelectedPatientId(item?.patient_id ? String(item.patient_id) : "");
+      setSelectedClientId(item?.client_id ? String(item.client_id) : "");
       setForm(
         item
           ? {
@@ -203,6 +217,8 @@ const VaccinationModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!patientId && !selectedPatientId)
+      errs.patient_id = "Patient is required.";
     if (!locationId && !selectedLocationId)
       errs.location_id = "Location is required.";
     if (!form.vaccine_name.trim())
@@ -236,7 +252,8 @@ const VaccinationModal = ({
     setSaving(true);
     try {
       const payload = {
-        patient_id: patientId,
+        patient_id: selectedPatientId || patientId,
+        client_id: selectedClientId || undefined,
         visit_id: visitId,
         location_id: selectedLocationId || locationId,
         vaccine_name: form.vaccine_name.trim(),
@@ -293,7 +310,7 @@ const VaccinationModal = ({
       aria-labelledby="vaccinationModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
@@ -348,11 +365,43 @@ const VaccinationModal = ({
 
           {/* ── New Vaccination tab ── */}
           {(activeTab === "new" || item) && (
-            <form onSubmit={handleSubmit} noValidate>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: "1 1 auto",
+                overflow: "hidden",
+                minHeight: 0,
+              }}
+            >
               <div className="modal-body">
                 {apiError && (
                   <div className="alert alert-danger py-2 small" role="alert">
                     {apiError}
+                  </div>
+                )}
+
+                {/* Patient — shown when not pre-supplied by a visit */}
+                {!patientId && (
+                  <div className="row mb-3">
+                    <PatientClientPicker
+                      patients={patients}
+                      clients={clients}
+                      patientId={selectedPatientId}
+                      clientId={selectedClientId}
+                      onChange={({ patient_id, client_id }) => {
+                        setSelectedPatientId(patient_id);
+                        setSelectedClientId(client_id);
+                        if (errors.patient_id)
+                          setErrors((prev) => ({
+                            ...prev,
+                            patient_id: undefined,
+                          }));
+                      }}
+                      errors={errors}
+                    />
                   </div>
                 )}
 
@@ -609,18 +658,14 @@ const VaccinationModal = ({
                     />
                   </div>
                   <div className="col-sm-4">
-                    <label htmlFor="vax-unit_price" className="form-label">
-                      Unit Price ($)
-                    </label>
-                    <input
+                    <CurrencyInput
                       id="vax-unit_price"
                       name="unit_price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="form-control"
+                      label="Unit Price"
                       value={form.unit_price}
-                      onChange={handleChange}
+                      onChange={(v) =>
+                        setForm((f) => ({ ...f, unit_price: v }))
+                      }
                     />
                   </div>
                   <div className="col-sm-4 d-flex flex-column justify-content-end">

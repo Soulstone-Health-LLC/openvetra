@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import * as servicesApi from "../../api/services.js";
 import CodePicker from "../common/CodePicker.jsx";
 import PercentInput from "../common/PercentInput.jsx";
+import CurrencyInput from "../common/CurrencyInput.jsx";
 
 const EMPTY = {
   service_name: "",
@@ -249,7 +250,7 @@ const ServiceModal = ({
       aria-labelledby="serviceModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
@@ -304,7 +305,17 @@ const ServiceModal = ({
 
           {/* ── New Service tab ── */}
           {(activeTab === "new" || item) && (
-            <form onSubmit={handleSubmit} noValidate>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: "1 1 auto",
+                overflow: "hidden",
+                minHeight: 0,
+              }}
+            >
               <div className="modal-body">
                 {apiError && (
                   <div className="alert alert-danger py-2 small" role="alert">
@@ -402,27 +413,22 @@ const ServiceModal = ({
 
                   {/* Unit Price */}
                   <div className="col-sm-4">
-                    <label htmlFor="svc-unit_price" className="form-label">
-                      Unit Price ($){" "}
-                      <span className="text-danger" aria-hidden="true">
-                        *
-                      </span>
-                    </label>
-                    <input
+                    <CurrencyInput
                       id="svc-unit_price"
                       name="unit_price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className={`form-control${errors.unit_price ? " is-invalid" : ""}`}
+                      label="Unit Price"
+                      required
                       value={form.unit_price}
-                      onChange={handleChange}
+                      onChange={(v) => {
+                        setForm((f) => ({ ...f, unit_price: v }));
+                        if (errors.unit_price)
+                          setErrors((prev) => ({
+                            ...prev,
+                            unit_price: undefined,
+                          }));
+                      }}
+                      error={errors.unit_price}
                     />
-                    {errors.unit_price && (
-                      <div className="invalid-feedback">
-                        {errors.unit_price}
-                      </div>
-                    )}
                   </div>
 
                   {/* Taxable toggle */}

@@ -276,7 +276,7 @@ const AppointmentFormModal = ({
         aria-labelledby="appointmentFormModalLabel"
         aria-hidden="true"
       >
-        <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div className="modal-dialog modal-lg modal-dialog-scrollable">
           <form
             className="modal-content"
             style={{ backgroundColor: "#fff", color: "#212529" }}

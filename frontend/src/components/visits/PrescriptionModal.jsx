@@ -3,12 +3,16 @@ import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as prescriptionsApi from "../../api/prescriptions.js";
 import * as locationsApi from "../../api/locations.js";
+import * as patientsApi from "../../api/patients.js";
+import * as clientsApi from "../../api/clients.js";
 import * as usersApi from "../../api/users.js";
 import * as personsApi from "../../api/persons.js";
 import CodePicker from "../common/CodePicker.jsx";
+import PatientClientPicker from "../common/PatientClientPicker.jsx";
 import DateInput from "../common/DateInput.jsx";
 import ProviderPicker from "../common/ProviderPicker.jsx";
 import PercentInput from "../common/PercentInput.jsx";
+import CurrencyInput from "../common/CurrencyInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -92,6 +96,10 @@ const PrescriptionModal = ({
   const [persons, setPersons] = useState([]);
   const [locations, setLocations] = useState([]);
   const [selectedLocationId, setSelectedLocationId] = useState("");
+  const [patients, setPatients] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState("");
 
   // ── existing-prescriptions state ──
   const [existing, setExisting] = useState([]);
@@ -100,17 +108,21 @@ const PrescriptionModal = ({
 
   const vetPersons = persons.filter((p) => p.staff_role === "veterinarian");
 
-  // Load providers and locations once on mount (non-critical — silently ignore failures)
+  // Load providers, locations, and patients once on mount (non-critical — silently ignore failures)
   useEffect(() => {
     Promise.all([
       usersApi.getAll(),
       personsApi.getAll(),
       locationsApi.getAll({ is_active: true }),
+      patientsApi.getAll(),
+      clientsApi.getAll(),
     ])
-      .then(([uRes, pRes, locRes]) => {
+      .then(([uRes, pRes, locRes, patRes, cliRes]) => {
         setUsers(uRes.data ?? []);
         setPersons(pRes.data ?? []);
         setLocations(locRes.data ?? []);
+        setPatients(patRes.data ?? []);
+        setClients(cliRes.data ?? []);
       })
       .catch(() => {});
   }, []);
@@ -136,6 +148,8 @@ const PrescriptionModal = ({
       setSelectedLocationId(
         item?.location_id ? String(item.location_id) : (locationId ?? ""),
       );
+      setSelectedPatientId(item?.patient_id ? String(item.patient_id) : "");
+      setSelectedClientId(item?.client_id ? String(item.client_id) : "");
       setForm(
         item
           ? {
@@ -229,6 +243,8 @@ const PrescriptionModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!patientId && !selectedPatientId)
+      errs.patient_id = "Patient is required.";
     if (!locationId && !selectedLocationId)
       errs.location_id = "Location is required.";
     if (!form.medication_name.trim())
@@ -254,7 +270,8 @@ const PrescriptionModal = ({
     setSaving(true);
     try {
       const payload = {
-        patient_id: patientId,
+        patient_id: selectedPatientId || patientId,
+        client_id: selectedClientId || undefined,
         visit_id: visitId,
         location_id: selectedLocationId || locationId,
         medication_name: form.medication_name.trim(),
@@ -314,7 +331,7 @@ const PrescriptionModal = ({
       aria-labelledby="prescriptionModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
@@ -369,11 +386,43 @@ const PrescriptionModal = ({
 
           {/* ── New Prescription tab ── */}
           {(activeTab === "new" || item) && (
-            <form onSubmit={handleSubmit} noValidate>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: "1 1 auto",
+                overflow: "hidden",
+                minHeight: 0,
+              }}
+            >
               <div className="modal-body">
                 {apiError && (
                   <div className="alert alert-danger py-2 small" role="alert">
                     {apiError}
+                  </div>
+                )}
+
+                {/* Patient — shown when not pre-supplied by a visit */}
+                {!patientId && (
+                  <div className="row mb-3">
+                    <PatientClientPicker
+                      patients={patients}
+                      clients={clients}
+                      patientId={selectedPatientId}
+                      clientId={selectedClientId}
+                      onChange={({ patient_id, client_id }) => {
+                        setSelectedPatientId(patient_id);
+                        setSelectedClientId(client_id);
+                        if (errors.patient_id)
+                          setErrors((prev) => ({
+                            ...prev,
+                            patient_id: undefined,
+                          }));
+                      }}
+                      errors={errors}
+                    />
                   </div>
                 )}
 
@@ -694,18 +743,14 @@ const PrescriptionModal = ({
                     />
                   </div>
                   <div className="col-sm-4">
-                    <label htmlFor="rx-unit_price" className="form-label">
-                      Unit Price ($)
-                    </label>
-                    <input
+                    <CurrencyInput
                       id="rx-unit_price"
                       name="unit_price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="form-control"
+                      label="Unit Price"
                       value={form.unit_price}
-                      onChange={handleChange}
+                      onChange={(v) =>
+                        setForm((f) => ({ ...f, unit_price: v }))
+                      }
                     />
                   </div>
                   <div className="col-sm-4 d-flex flex-column justify-content-end">

@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -104,12 +105,13 @@ const VaccinationTable = ({
                 )}
               </td>
               <td>
-                <Link
-                  to={`/admin/vaccinations/${v._id}`}
+                <button
+                  type="button"
                   className="btn btn-link p-0 text-start"
+                  onClick={() => onEdit(v)}
                 >
                   {v.vaccine_name}
-                </Link>
+                </button>
               </td>
               <td>{formatDate(v.due_date)}</td>
               <td className="text-end" style={{ width: "48px" }}>
@@ -152,7 +154,6 @@ const EMPTY_DASHBOARD = {
 };
 
 const VaccinationsPage = () => {
-  const navigate = useNavigate();
   const [dashboard, setDashboard] = useState(EMPTY_DASHBOARD);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -160,6 +161,8 @@ const VaccinationsPage = () => {
   const [confirm, setConfirm] = useState(null);
   const [overduePage, setOverduePage] = useState(1);
   const [dueSoonPage, setDueSoonPage] = useState(1);
+  const [modalShow, setModalShow] = useState(false);
+  const [modalItem, setModalItem] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -233,10 +236,17 @@ const VaccinationsPage = () => {
       {/* ── page header ───────────────────────────────────────────────────── */}
       <div className="d-flex align-items-center justify-content-between mb-4 gap-2 flex-wrap">
         <h1 className="h3 mb-0">Vaccinations</h1>
-        <Link to="/admin/vaccinations/new" className="btn btn-primary">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setModalItem(null);
+            setModalShow(true);
+          }}
+        >
           <i className="bi bi-plus-lg me-1" aria-hidden="true" />
           Record Vaccination
-        </Link>
+        </button>
       </div>
 
       {/* ── error ─────────────────────────────────────────────── */}
@@ -292,7 +302,10 @@ const VaccinationsPage = () => {
                   )}
                   emptyMsg="No overdue vaccinations."
                   actioning={actioning}
-                  onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
+                  onEdit={(v) => {
+                    setModalItem(v);
+                    setModalShow(true);
+                  }}
                   onDelete={(v) =>
                     handleDelete(v, "overdue", "overdueTotalCount")
                   }
@@ -350,7 +363,10 @@ const VaccinationsPage = () => {
                   )}
                   emptyMsg="No vaccinations due in the next 30 days."
                   actioning={actioning}
-                  onEdit={(v) => navigate(`/admin/vaccinations/${v._id}`)}
+                  onEdit={(v) => {
+                    setModalItem(v);
+                    setModalShow(true);
+                  }}
                   onDelete={(v) =>
                     handleDelete(v, "dueSoon", "dueSoonTotalCount")
                   }
@@ -391,6 +407,25 @@ const VaccinationsPage = () => {
           onCancel={() => setConfirm(null)}
         />
       )}
+
+      <VaccinationModal
+        show={modalShow}
+        onClose={() => setModalShow(false)}
+        onSaved={(saved) => {
+          setModalShow(false);
+          // Re-fetch the dashboard so overdue/due-soon buckets stay accurate
+          setLoading(true);
+          vaccinationsApi
+            .getDashboard()
+            .then((res) => setDashboard(res.data))
+            .catch(() => {})
+            .finally(() => setLoading(false));
+        }}
+        visitId={null}
+        patientId={modalItem?.patient_id ?? ""}
+        locationId={modalItem?.location_id ?? ""}
+        item={modalItem}
+      />
     </div>
   );
 };

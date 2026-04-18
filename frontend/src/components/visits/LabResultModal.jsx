@@ -3,9 +3,13 @@ import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
 import * as labResultsApi from "../../api/labResults.js";
 import * as locationsApi from "../../api/locations.js";
+import * as patientsApi from "../../api/patients.js";
+import * as clientsApi from "../../api/clients.js";
 import CodePicker from "../common/CodePicker.jsx";
+import PatientClientPicker from "../common/PatientClientPicker.jsx";
 import DateInput from "../common/DateInput.jsx";
 import PercentInput from "../common/PercentInput.jsx";
+import CurrencyInput from "../common/CurrencyInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -80,12 +84,23 @@ const LabResultModal = ({
   const [associating, setAssociating] = useState(null); // lr._id being linked
   const [locations, setLocations] = useState([]);
   const [selectedLocationId, setSelectedLocationId] = useState("");
+  const [patients, setPatients] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState("");
 
-  // Load locations once on mount (non-critical — silently ignore failures)
+  // Load locations, patients, and clients once on mount (non-critical — silently ignore failures)
   useEffect(() => {
-    locationsApi
-      .getAll({ is_active: true })
-      .then((res) => setLocations(res.data ?? []))
+    Promise.all([
+      locationsApi.getAll({ is_active: true }),
+      patientsApi.getAll(),
+      clientsApi.getAll(),
+    ])
+      .then(([locRes, patRes, cliRes]) => {
+        setLocations(locRes.data ?? []);
+        setPatients(patRes.data ?? []);
+        setClients(cliRes.data ?? []);
+      })
       .catch(() => {});
   }, []);
 
@@ -110,6 +125,8 @@ const LabResultModal = ({
       setSelectedLocationId(
         item?.location_id ? String(item.location_id) : (locationId ?? ""),
       );
+      setSelectedPatientId(item?.patient_id ? String(item.patient_id) : "");
+      setSelectedClientId(item?.client_id ? String(item.client_id) : "");
       setForm(
         item
           ? {
@@ -177,6 +194,8 @@ const LabResultModal = ({
 
   const validate = () => {
     const errs = {};
+    if (!patientId && !selectedPatientId)
+      errs.patient_id = "Patient is required.";
     if (!locationId && !selectedLocationId)
       errs.location_id = "Location is required.";
     if (!form.test_name.trim()) errs.test_name = "Test name is required.";
@@ -196,7 +215,8 @@ const LabResultModal = ({
     setSaving(true);
     try {
       const payload = {
-        patient_id: patientId,
+        patient_id: selectedPatientId || patientId,
+        client_id: selectedClientId || undefined,
         visit_id: visitId,
         location_id: selectedLocationId || locationId,
         test_name: form.test_name.trim(),
@@ -252,7 +272,7 @@ const LabResultModal = ({
       aria-labelledby="labResultModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
@@ -307,11 +327,43 @@ const LabResultModal = ({
 
           {/* ── New Lab Result tab ── */}
           {(activeTab === "new" || item) && (
-            <form onSubmit={handleSubmit} noValidate>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: "1 1 auto",
+                overflow: "hidden",
+                minHeight: 0,
+              }}
+            >
               <div className="modal-body">
                 {apiError && (
                   <div className="alert alert-danger py-2 small" role="alert">
                     {apiError}
+                  </div>
+                )}
+
+                {/* Patient — shown when not pre-supplied by a visit */}
+                {!patientId && (
+                  <div className="row mb-3">
+                    <PatientClientPicker
+                      patients={patients}
+                      clients={clients}
+                      patientId={selectedPatientId}
+                      clientId={selectedClientId}
+                      onChange={({ patient_id, client_id }) => {
+                        setSelectedPatientId(patient_id);
+                        setSelectedClientId(client_id);
+                        if (errors.patient_id)
+                          setErrors((prev) => ({
+                            ...prev,
+                            patient_id: undefined,
+                          }));
+                      }}
+                      errors={errors}
+                    />
                   </div>
                 )}
 
@@ -561,18 +613,14 @@ const LabResultModal = ({
                     />
                   </div>
                   <div className="col-sm-4">
-                    <label htmlFor="lr-unit_price" className="form-label">
-                      Unit Price ($)
-                    </label>
-                    <input
+                    <CurrencyInput
                       id="lr-unit_price"
                       name="unit_price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="form-control"
+                      label="Unit Price"
                       value={form.unit_price}
-                      onChange={handleChange}
+                      onChange={(v) =>
+                        setForm((f) => ({ ...f, unit_price: v }))
+                      }
                     />
                   </div>
                   <div className="col-sm-4 d-flex flex-column justify-content-end">

@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
 import * as patientsApi from "../../../api/patients.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -32,7 +33,6 @@ const StatusBadge = ({ status }) => {
 // ─── main page ────────────────────────────────────────────────────────────────
 
 const PrescriptionsPage = () => {
-  const navigate = useNavigate();
   const [prescriptions, setPrescriptions] = useState([]);
   const [patientsMap, setPatientsMap] = useState({});
   const [loading, setLoading] = useState(true);
@@ -42,6 +42,8 @@ const PrescriptionsPage = () => {
   const [page, setPage] = useState(1);
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [modalShow, setModalShow] = useState(false);
+  const [modalItem, setModalItem] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +123,10 @@ const PrescriptionsPage = () => {
     const items = [
       {
         label: "Edit",
-        onClick: () => navigate(`/admin/prescriptions/${rx._id}`),
+        onClick: () => {
+          setModalItem(rx);
+          setModalShow(true);
+        },
       },
     ];
     if (rx.status === "active") {
@@ -143,10 +148,17 @@ const PrescriptionsPage = () => {
       {/* ── page header ───────────────────────────────────────── */}
       <div className="d-flex align-items-center justify-content-between mb-4 gap-2 flex-wrap">
         <h1 className="h3 mb-0">Prescriptions</h1>
-        <Link to="/admin/prescriptions/new" className="btn btn-primary">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setModalItem(null);
+            setModalShow(true);
+          }}
+        >
           <i className="bi bi-plus-lg me-1" aria-hidden="true" />
           New Prescription
-        </Link>
+        </button>
       </div>
 
       {/* ── filters ───────────────────────────────────────────── */}
@@ -262,12 +274,16 @@ const PrescriptionsPage = () => {
                               )}
                             </td>
                             <td>
-                              <Link
-                                to={`/admin/prescriptions/${rx._id}`}
+                              <button
+                                type="button"
                                 className="btn btn-link p-0 text-start"
+                                onClick={() => {
+                                  setModalItem(rx);
+                                  setModalShow(true);
+                                }}
                               >
                                 {rx.medication_name}
-                              </Link>
+                              </button>
                             </td>
                             <td>
                               <div>{rx.dosage}</div>
@@ -322,6 +338,24 @@ const PrescriptionsPage = () => {
           onCancel={() => setConfirm(null)}
         />
       )}
+
+      <PrescriptionModal
+        show={modalShow}
+        onClose={() => setModalShow(false)}
+        onSaved={(saved) => {
+          setModalShow(false);
+          setPrescriptions((prev) => {
+            const idx = prev.findIndex((x) => x._id === saved._id);
+            return idx >= 0
+              ? prev.map((x) => (x._id === saved._id ? saved : x))
+              : [saved, ...prev];
+          });
+        }}
+        visitId={null}
+        patientId={modalItem?.patient_id ?? ""}
+        locationId={modalItem?.location_id ?? ""}
+        item={modalItem}
+      />
     </div>
   );
 };

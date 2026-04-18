@@ -167,7 +167,7 @@ const EditPaymentModal = ({ show, payment, onClose, onSaved }) => {
       aria-labelledby="editPaymentModalLabel"
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div className="modal-dialog modal-lg modal-dialog-scrollable">
         <div
           className="modal-content"
           style={{ backgroundColor: "#fff", color: "#212529" }}
@@ -184,7 +184,17 @@ const EditPaymentModal = ({ show, payment, onClose, onSaved }) => {
             />
           </div>
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flex: "1 1 auto",
+              overflow: "hidden",
+              minHeight: 0,
+            }}
+          >
             <div className="modal-body">
               {apiError && (
                 <div className="alert alert-danger py-2 small" role="alert">
