@@ -131,6 +131,23 @@ const AppointmentFormModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── patch client_id once patients load if defaultPatientId was pre-filled ────
+  useEffect(() => {
+    if (
+      !show ||
+      !isNew ||
+      !defaultPatientId ||
+      form.client_id ||
+      patients.length === 0
+    )
+      return;
+    const p = patients.find((pt) => pt._id === defaultPatientId);
+    if (p?.primary_client_id) {
+      setForm((f) => ({ ...f, client_id: String(p.primary_client_id) }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patients]);
+
   // ── show / hide + load appointment in edit mode ──────────────────────────────
   useEffect(() => {
     if (!bsModalRef.current) return;
@@ -138,10 +155,14 @@ const AppointmentFormModal = ({
       setErrors({});
       setApiError(null);
       if (isNew) {
+        const defaultPatient = defaultPatientId
+          ? patients.find((p) => p._id === defaultPatientId)
+          : null;
         setForm({
           ...EMPTY_FORM,
           scheduled_at: getInitialScheduledAt(),
           patient_id: defaultPatientId ?? "",
+          client_id: String(defaultPatient?.primary_client_id ?? ""),
         });
       } else {
         setApptLoading(true);

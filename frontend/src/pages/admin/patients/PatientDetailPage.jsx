@@ -9,7 +9,6 @@ import PatientCard from "../../../components/common/PatientCard.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
-import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
 import LabResultModal from "../../../components/visits/LabResultModal.jsx";
@@ -29,37 +28,6 @@ const formatDate = (iso) => {
     month: "short",
     day: "numeric",
   });
-};
-
-const VISIT_BADGE = { "in-progress": "warning", completed: "success" };
-
-const PRESCRIPTION_BADGE = {
-  active: "success",
-  completed: "secondary",
-  discontinued: "secondary",
-  "in error": "danger",
-};
-
-const DIAGNOSIS_BADGE = {
-  working: "warning",
-  confirmed: "success",
-  resolved: "secondary",
-  "in error": "danger",
-};
-
-const LAB_BADGE = {
-  pending: "warning",
-  final: "success",
-  corrected: "info",
-  "in error": "danger",
-};
-
-const TIMELINE_ICON = {
-  visit: "bi-clipboard2-pulse",
-  vaccination: "bi-shield-plus",
-  prescription: "bi-capsule",
-  diagnosis: "bi-search",
-  lab_result: "bi-flask",
 };
 
 const StatusBadge = ({ label, map }) => {
@@ -138,8 +106,11 @@ const OverviewTab = ({ patient, primaryClient, additionalClients }) => (
 
 const VisitsTab = ({ visits }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(visits.length / PAGE_SIZE);
-  const paginated = visits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sorted = [...visits].sort(
+    (a, b) => new Date(b.visit_date ?? 0) - new Date(a.visit_date ?? 0),
+  );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return visits.length === 0 ? (
     <p className="text-center py-3">No visit records found.</p>
   ) : (
@@ -156,11 +127,16 @@ const VisitsTab = ({ visits }) => {
           <tbody>
             {paginated.map((v) => (
               <tr key={v._id}>
-                <td>{formatDate(v.visit_date)}</td>
-                <td>{v.chief_complaint ?? "—"}</td>
                 <td>
-                  <StatusBadge label={v.status} map={VISIT_BADGE} />
+                  <Link
+                    to={`/admin/visits/${v._id}`}
+                    className="btn-link fw-semibold"
+                  >
+                    {formatDate(v.visit_date)}
+                  </Link>
                 </td>
+                <td>{v.chief_complaint ?? "—"}</td>
+                <td>{capitalize(v.status ?? "")}</td>
               </tr>
             ))}
           </tbody>
@@ -171,7 +147,7 @@ const VisitsTab = ({ visits }) => {
           page={page}
           totalPages={totalPages}
           onPageChange={setPage}
-          totalItems={visits.length}
+          totalItems={sorted.length}
           perPage={PAGE_SIZE}
         />
       </div>
@@ -187,11 +163,12 @@ const VaccinationsTab = ({
   actioning,
 }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(vaccinations.length / PAGE_SIZE);
-  const paginated = vaccinations.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
+  const sorted = [...vaccinations].sort(
+    (a, b) =>
+      new Date(b.administered_at ?? 0) - new Date(a.administered_at ?? 0),
   );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <div className="d-flex justify-content-end mb-3">
@@ -215,7 +192,6 @@ const VaccinationsTab = ({
                   <th scope="col">Vaccine</th>
                   <th scope="col">Administered</th>
                   <th scope="col">Due Date</th>
-                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -242,26 +218,6 @@ const VaccinationsTab = ({
                         </span>
                       )}
                     </td>
-                    <td className="text-end" style={{ width: "48px" }}>
-                      <ActionMenu
-                        ariaLabel="Actions"
-                        disabled={actioning}
-                        items={[
-                          { label: "Edit", onClick: () => onEdit(v) },
-                          ...(v.due_date
-                            ? [
-                                {
-                                  label: v.hidden_from_overdue
-                                    ? "Show in Overdue"
-                                    : "Hide from Overdue",
-                                  onClick: () =>
-                                    onToggleHide(v._id, !v.hidden_from_overdue),
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -272,7 +228,7 @@ const VaccinationsTab = ({
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
-              totalItems={vaccinations.length}
+              totalItems={sorted.length}
               perPage={PAGE_SIZE}
             />
           </div>
@@ -284,11 +240,11 @@ const VaccinationsTab = ({
 
 const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(prescriptions.length / PAGE_SIZE);
-  const paginated = prescriptions.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
+  const sorted = [...prescriptions].sort(
+    (a, b) => new Date(b.start_date ?? 0) - new Date(a.start_date ?? 0),
   );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <div className="d-flex justify-content-end mb-3">
@@ -316,7 +272,6 @@ const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
                   <th scope="col">Dosage</th>
                   <th scope="col">Start Date</th>
                   <th scope="col">Status</th>
-                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -333,15 +288,7 @@ const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
                     </td>
                     <td>{p.dosage}</td>
                     <td>{formatDate(p.start_date)}</td>
-                    <td>
-                      <StatusBadge label={p.status} map={PRESCRIPTION_BADGE} />
-                    </td>
-                    <td className="text-end" style={{ width: "48px" }}>
-                      <ActionMenu
-                        ariaLabel="Actions"
-                        items={[{ label: "Edit", onClick: () => onEdit(p) }]}
-                      />
-                    </td>
+                    <td>{capitalize(p.status ?? "")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -352,7 +299,7 @@ const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
-              totalItems={prescriptions.length}
+              totalItems={sorted.length}
               perPage={PAGE_SIZE}
             />
           </div>
@@ -364,8 +311,11 @@ const PrescriptionsTab = ({ prescriptions, onAdd, onEdit }) => {
 
 const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(diagnoses.length / PAGE_SIZE);
-  const paginated = diagnoses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sorted = [...diagnoses].sort(
+    (a, b) => new Date(b.diagnosed_at ?? 0) - new Date(a.diagnosed_at ?? 0),
+  );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <div className="d-flex justify-content-end mb-3">
@@ -389,7 +339,6 @@ const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
                   <th scope="col">Description</th>
                   <th scope="col">Date</th>
                   <th scope="col">Status</th>
-                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -405,15 +354,7 @@ const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
                       </button>
                     </td>
                     <td>{formatDate(d.diagnosed_at)}</td>
-                    <td>
-                      <StatusBadge label={d.status} map={DIAGNOSIS_BADGE} />
-                    </td>
-                    <td className="text-end" style={{ width: "48px" }}>
-                      <ActionMenu
-                        ariaLabel="Actions"
-                        items={[{ label: "Edit", onClick: () => onEdit(d) }]}
-                      />
-                    </td>
+                    <td>{capitalize(d.status ?? "")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -424,7 +365,7 @@ const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
-              totalItems={diagnoses.length}
+              totalItems={sorted.length}
               perPage={PAGE_SIZE}
             />
           </div>
@@ -436,8 +377,13 @@ const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
 
 const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(labResults.length / PAGE_SIZE);
-  const paginated = labResults.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sorted = [...labResults].sort(
+    (a, b) =>
+      new Date(b.collected_at ?? b.createdAt ?? 0) -
+      new Date(a.collected_at ?? a.createdAt ?? 0),
+  );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <div className="d-flex justify-content-end mb-3">
@@ -462,7 +408,6 @@ const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
                   <th scope="col">Result</th>
                   <th scope="col">Date</th>
                   <th scope="col">Status</th>
-                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -483,15 +428,7 @@ const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
                         : "—"}
                     </td>
                     <td>{formatDate(r.collected_at ?? r.createdAt)}</td>
-                    <td>
-                      <StatusBadge label={r.status} map={LAB_BADGE} />
-                    </td>
-                    <td className="text-end" style={{ width: "48px" }}>
-                      <ActionMenu
-                        ariaLabel="Actions"
-                        items={[{ label: "Edit", onClick: () => onEdit(r) }]}
-                      />
-                    </td>
+                    <td>{capitalize(r.status ?? "")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -502,7 +439,7 @@ const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
-              totalItems={labResults.length}
+              totalItems={sorted.length}
               perPage={PAGE_SIZE}
             />
           </div>
@@ -512,78 +449,13 @@ const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
   );
 };
 
-const TimelineTab = ({ timeline }) => {
-  const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(timeline.length / PAGE_SIZE);
-  const paginated = timeline.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  return timeline.length === 0 ? (
-    <p className="text-center py-3">No clinical records found.</p>
-  ) : (
-    <>
-      <ol className="list-unstyled">
-        {paginated.map((entry, idx) => {
-          const icon = TIMELINE_ICON[entry.type] ?? "bi-circle";
-          return (
-            <li
-              key={idx}
-              className="d-flex gap-3 mb-3 pb-3"
-              style={{
-                borderBottom:
-                  idx < paginated.length - 1
-                    ? "1px solid rgba(98,89,202,0.12)"
-                    : "none",
-              }}
-            >
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                style={{
-                  width: 36,
-                  height: 36,
-                  background: "rgba(98,89,202,0.1)",
-                }}
-                aria-hidden="true"
-              >
-                <i className={`bi ${icon} fs-6`} />
-              </div>
-              <div>
-                <div className="fw-semibold text-capitalize">
-                  {entry.type.replace("_", " ")}
-                </div>
-                <small>{formatDate(entry.date)}</small>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-3">
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          totalItems={timeline.length}
-          perPage={PAGE_SIZE}
-        />
-      </div>
-    </>
-  );
-};
-
-const APPOINTMENT_STATUS_BADGE = {
-  scheduled: "primary",
-  confirmed: "info",
-  "in-progress": "warning",
-  completed: "success",
-  cancelled: "secondary",
-  "no-show": "danger",
-};
-
 const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(appointments.length / PAGE_SIZE);
-  const paginated = appointments.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE,
+  const sorted = [...appointments].sort(
+    (a, b) => new Date(b.scheduled_at ?? 0) - new Date(a.scheduled_at ?? 0),
   );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <div className="d-flex justify-content-end mb-3">
@@ -607,7 +479,6 @@ const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
                   <th scope="col">Date &amp; Time</th>
                   <th scope="col">Reason</th>
                   <th scope="col">Status</th>
-                  <th scope="col" />
                 </tr>
               </thead>
               <tbody>
@@ -634,18 +505,7 @@ const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
                       </button>
                     </td>
                     <td>{appt.reason ?? appt.reason_for_visit ?? "—"}</td>
-                    <td>
-                      <StatusBadge
-                        label={appt.status}
-                        map={APPOINTMENT_STATUS_BADGE}
-                      />
-                    </td>
-                    <td className="text-end" style={{ width: "48px" }}>
-                      <ActionMenu
-                        ariaLabel="Appointment actions"
-                        items={[{ label: "Edit", onClick: () => onEdit(appt) }]}
-                      />
-                    </td>
+                    <td>{capitalize(appt.status ?? "")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -656,7 +516,7 @@ const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
-              totalItems={appointments.length}
+              totalItems={sorted.length}
               perPage={PAGE_SIZE}
             />
           </div>
@@ -676,7 +536,6 @@ const TABS = [
   { key: "prescriptions", label: "Prescriptions" },
   { key: "lab-results", label: "Lab Results" },
   { key: "vaccinations", label: "Vaccinations" },
-  { key: "timeline", label: "Timeline" },
 ];
 
 const PatientDetailPage = () => {
@@ -918,7 +777,6 @@ const PatientDetailPage = () => {
   const prescriptions = td.prescriptions ?? [];
   const diagnoses = td.diagnoses ?? [];
   const labResults = td.lab_results ?? [];
-  const timeline = td.timeline ?? [];
 
   // ── tab counts ────────────────────────────────────────────────────────────
   const todayStart = new Date();
@@ -1038,7 +896,6 @@ const PatientDetailPage = () => {
               onEdit={(appt) => setApptModal({ open: true, id: appt._id })}
             />
           )}
-          {activeTab === "timeline" && <TimelineTab timeline={timeline} />}
         </div>
       </div>
 
