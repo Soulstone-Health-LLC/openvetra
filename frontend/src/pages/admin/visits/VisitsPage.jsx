@@ -330,7 +330,9 @@ const VisitsPage = () => {
     : null;
 
   const selectedPatient = selectedAppointment
-    ? (patientMap[selectedAppointment.patient_id] ?? null)
+    ? (selectedAppointment.patient ??
+      patientMap[selectedAppointment.patient_id] ??
+      null)
     : null;
 
   const selectedClient = selectedPatient
@@ -885,7 +887,7 @@ const VisitsPage = () => {
                   key={id}
                   appointment={item}
                   visit={visitMap.get(String(id)) ?? null}
-                  patient={patientMap[item.patient_id] ?? null}
+                  patient={item.patient ?? patientMap[item.patient_id] ?? null}
                   providerName={getProviderName(item.provider_id)}
                   isSelected={selectedAppointmentId === id}
                   onClick={() => handleSelectAppointment(id)}
