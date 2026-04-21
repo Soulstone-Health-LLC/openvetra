@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Charge from "../models/chargeModel.js";
 import PaymentAllocation from "../models/paymentAllocationModel.js";
 import Patient from "../models/patientModel.js";
@@ -105,6 +106,7 @@ export const getChargesByPatient = async (req, res, next) => {
   try {
     const charges = await Charge.find({
       patient_id: req.params.patientId,
+      status: "posted",
     })
       .populate("patient_id", "name")
       .lean();
@@ -157,6 +159,10 @@ export const getUnpostedItems = async (req, res, next) => {
         .select("_id")
         .lean();
       baseMatch.patient_id = { $in: patients.map((p) => p._id) };
+    }
+
+    if (req.query.patient_id) {
+      baseMatch.patient_id = new mongoose.Types.ObjectId(req.query.patient_id);
     }
 
     // Helper: sub-pipeline for $unionWith branches

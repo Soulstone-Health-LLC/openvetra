@@ -144,7 +144,7 @@ const deleteAllocation = asyncHandler(async (req, res) => {
 // @route   POST /api/v1/allocations/auto
 // @access  Admin, Veterinarian, Vet Tech, Office Staff
 const autoAllocate = asyncHandler(async (req, res) => {
-  const { patient_name, date_from, date_to } = req.body;
+  const { patient_name, date_from, date_to, patient_id } = req.body;
 
   // Build charge filter matching the same logic as chargeControllers.getCharges
   const chargeFilter = { status: "posted" };
@@ -153,7 +153,9 @@ const autoAllocate = asyncHandler(async (req, res) => {
     if (date_from) chargeFilter.posted_at.$gte = new Date(date_from);
     if (date_to) chargeFilter.posted_at.$lte = new Date(date_to + "T23:59:59");
   }
-  if (patient_name) {
+  if (patient_id) {
+    chargeFilter.patient_id = patient_id;
+  } else if (patient_name) {
     const patients = await Patient.find({
       name: { $regex: patient_name, $options: "i" },
     })

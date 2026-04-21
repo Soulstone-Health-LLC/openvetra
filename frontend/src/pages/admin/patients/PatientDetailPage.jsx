@@ -5,14 +5,23 @@ import * as patientsApi from "../../../api/patients.js";
 import * as clientsApi from "../../../api/clients.js";
 import * as locationsApi from "../../../api/locations.js";
 import * as appointmentsApi from "../../../api/appointments.js";
+import * as chargesApi from "../../../api/charges.js";
+import * as serviceItemsApi from "../../../api/serviceItems.js";
+import * as prescriptionsApi from "../../../api/prescriptions.js";
+import * as labResultsApi from "../../../api/labResults.js";
+import * as vaccinationsApi from "../../../api/vaccinations.js";
+import * as allocationsApi from "../../../api/allocations.js";
 import PatientCard from "../../../components/common/PatientCard.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
-import * as vaccinationsApi from "../../../api/vaccinations.js";
+import CorrectChargeModal from "../../../components/common/CorrectChargeModal.jsx";
+import AllocateModal from "../../../components/common/AllocateModal.jsx";
+import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
 import LabResultModal from "../../../components/visits/LabResultModal.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
+import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── constants / helpers ──────────────────────────────────────────────────────
@@ -33,6 +42,21 @@ const formatDate = (iso) => {
 const StatusBadge = ({ label, map }) => {
   const color = map[label] ?? "secondary";
   return <span className={`badge bg-${color}`}>{label}</span>;
+};
+
+const fmt$ = (n) =>
+  n == null
+    ? "—"
+    : new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(n);
+
+const CHARGE_SOURCE_LABELS = {
+  service_item: "Service",
+  vaccination: "Vaccination",
+  prescription: "Prescription",
+  lab_result: "Lab Result",
 };
 
 // ─── tab panels ───────────────────────────────────────────────────────────────
@@ -528,6 +552,217 @@ const AppointmentsTab = ({ appointments, onAdd, onEdit }) => {
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
+const ChargesTab = ({
+  posted,
+  unposted,
+  onEditUnposted,
+  onPost,
+  onUnpost,
+  onCorrect,
+  onAllocate,
+  onPostAll,
+  onAutoAllocate,
+  actioning,
+  postingAll,
+  autoAllocating,
+}) => {
+  const [page, setPage] = useState(1);
+  const combined = [
+    ...posted.map((c) => ({
+      _key: c._id,
+      _status: "Posted",
+      _type: CHARGE_SOURCE_LABELS[c.source_type] ?? c.source_type ?? "—",
+      _description: c.description ?? "—",
+      _visitId: c.visit_id,
+      _date: c.posted_at,
+      _amount: c.total_amount,
+      _remaining: c.remaining_balance,
+      _rawItem: null,
+      _postedCharge: c,
+    })),
+    ...unposted.map((u) => ({
+      _key: `${u._type}-${u._id}`,
+      _status: "Unposted",
+      _type: CHARGE_SOURCE_LABELS[u._type] ?? u._type ?? "—",
+      _description: u.description ?? "—",
+      _visitId: u.visit_id,
+      _date: u.createdAt,
+      _amount: u.total_amount ?? u.unit_price,
+      _remaining: null,
+      _rawItem: u,
+      _postedCharge: null,
+    })),
+  ].sort((a, b) => new Date(b._date ?? 0) - new Date(a._date ?? 0));
+
+  const totalPages = Math.ceil(combined.length / PAGE_SIZE);
+  const paginated = combined.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return combined.length === 0 ? (
+    <p className="text-center py-3">No charges found.</p>
+  ) : (
+    <>
+      <div className="table-responsive">
+        <table className="table table-hover mb-0" aria-label="Charges">
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Type</th>
+              <th scope="col">Description</th>
+              <th scope="col">Visit</th>
+              <th scope="col">Date</th>
+              <th scope="col" className="text-end">
+                Amount
+              </th>
+              <th scope="col" className="text-end">
+                Remaining
+              </th>
+              <th scope="col" className="text-end">
+                <ActionMenu
+                  disabled={postingAll || autoAllocating}
+                  ariaLabel="Charges actions"
+                  items={[
+                    {
+                      label: `Post All${unposted.length > 0 ? ` (${unposted.length})` : ""}`,
+                      onClick: () => onPostAll(unposted),
+                    },
+                    {
+                      label: "Auto Allocate",
+                      onClick: onAutoAllocate,
+                    },
+                  ]}
+                />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {paginated.map((row) => (
+              <tr key={row._key}>
+                <td>{row._status}</td>
+                <td>{row._type}</td>
+                <td>
+                  {row._status === "Unposted" && row._rawItem ? (
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-start"
+                      onClick={() => onEditUnposted(row._rawItem)}
+                    >
+                      {row._description}
+                    </button>
+                  ) : (
+                    row._description
+                  )}
+                </td>
+                <td>
+                  {row._visitId ? (
+                    <Link
+                      to={`/admin/visits/${row._visitId}`}
+                      className="btn-link"
+                    >
+                      View Visit
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>{formatDate(row._date)}</td>
+                <td className="text-end">{fmt$(row._amount)}</td>
+                <td className="text-end">
+                  {row._status === "Posted" ? (
+                    <span
+                      className={
+                        (row._remaining ?? 0) > 0
+                          ? "text-danger fw-semibold"
+                          : "text-success"
+                      }
+                    >
+                      {fmt$(row._remaining)}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="text-end" style={{ width: "90px" }}>
+                  {row._status === "Unposted" && row._rawItem ? (
+                    <button
+                      className="btn btn-sm btn-outline-primary"
+                      disabled={actioning === row._rawItem._id}
+                      onClick={() => onPost(row._rawItem)}
+                    >
+                      {actioning === row._rawItem._id ? (
+                        <span
+                          className="spinner-border spinner-border-sm"
+                          role="status"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        "Post"
+                      )}
+                    </button>
+                  ) : row._status === "Posted" && row._postedCharge ? (
+                    <div className="d-flex gap-1 justify-content-end">
+                      {row._postedCharge.total_amount -
+                        row._postedCharge.remaining_balance <
+                        0.01 && (
+                        <>
+                          <button
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Unpost charge"
+                            disabled={actioning === row._postedCharge._id}
+                            onClick={() => onUnpost(row._postedCharge)}
+                          >
+                            {actioning === row._postedCharge._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <i
+                                className="bi bi-arrow-counterclockwise"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            className="btn btn-sm btn-outline-primary"
+                            title="Correct charge"
+                            disabled={actioning === row._postedCharge._id}
+                            onClick={() => onCorrect(row._postedCharge)}
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                      {row._postedCharge.remaining_balance > 0 && (
+                        <button
+                          className="btn btn-sm btn-outline-success"
+                          title="Allocate payment"
+                          disabled={actioning === row._postedCharge._id}
+                          onClick={() => onAllocate(row._postedCharge)}
+                        >
+                          Allocate
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3">
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          totalItems={combined.length}
+          perPage={PAGE_SIZE}
+        />
+      </div>
+    </>
+  );
+};
+
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "appointments", label: "Appointments" },
@@ -536,6 +771,7 @@ const TABS = [
   { key: "prescriptions", label: "Prescriptions" },
   { key: "lab-results", label: "Lab Results" },
   { key: "vaccinations", label: "Vaccinations" },
+  { key: "charges", label: "Charges" },
 ];
 
 const PatientDetailPage = () => {
@@ -558,15 +794,36 @@ const PatientDetailPage = () => {
   const [labResultModal, setLabResultModal] = useState(null); // null | { item: doc | null }
   const [vaccinationModal, setVaccinationModal] = useState(null); // null | { item: doc | null }
   const [apptModal, setApptModal] = useState({ open: false, id: null }); // appointment form modal
+  const [patientCharges, setPatientCharges] = useState({
+    posted: [],
+    unposted: [],
+  });
+  const [chargesEditModal, setChargesEditModal] = useState({
+    type: null,
+    item: null,
+  });
+  const [chargingItem, setChargingItem] = useState(null);
+  const [correctChargeItem, setCorrectChargeItem] = useState(null);
+  const [allocateChargeItem, setAllocateChargeItem] = useState(null);
+  const [postingAll, setPostingAll] = useState(false);
+  const [autoAllocating, setAutoAllocating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const [patientRes, timelineRes, appointmentsRes] = await Promise.all([
+        const [
+          patientRes,
+          timelineRes,
+          appointmentsRes,
+          postedChargesRes,
+          unpostedChargesRes,
+        ] = await Promise.all([
           patientsApi.getById(id),
           patientsApi.getTimeline(id),
           appointmentsApi.getByPatient(id),
+          chargesApi.getChargesByPatient(id),
+          chargesApi.getUnposted({ patient_id: id, limit: 9999 }),
         ]);
         if (cancelled) return;
 
@@ -574,6 +831,10 @@ const PatientDetailPage = () => {
         setPatient(p);
         setTimelineData(timelineRes.data);
         setAppointments(appointmentsRes.data ?? []);
+        setPatientCharges({
+          posted: postedChargesRes.data ?? [],
+          unposted: unpostedChargesRes.data?.data ?? [],
+        });
 
         // Fetch primary client, additional clients, and location in parallel
         const additionalIds = Array.isArray(p.additional_client_ids)
@@ -724,6 +985,155 @@ const PatientDetailPage = () => {
     setVaccinationModal,
   );
 
+  const getPostFn = (type) => {
+    switch (type) {
+      case "service_item":
+        return serviceItemsApi.post;
+      case "vaccination":
+        return vaccinationsApi.post;
+      case "prescription":
+        return prescriptionsApi.post;
+      case "lab_result":
+        return labResultsApi.post;
+      default:
+        return null;
+    }
+  };
+
+  const handlePostCharge = async (item) => {
+    const postFn = getPostFn(item._type);
+    if (!postFn) return;
+    setChargingItem(item._id);
+    try {
+      await postFn(item._id);
+      toast.success(
+        `${CHARGE_SOURCE_LABELS[item._type] ?? item._type} posted to ledger.`,
+      );
+      reloadCharges();
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to post item.");
+    } finally {
+      setChargingItem(null);
+    }
+  };
+
+  const getUnpostFn = (sourceType) => {
+    switch (sourceType) {
+      case "service_item":
+        return serviceItemsApi.unpost;
+      case "vaccination":
+        return vaccinationsApi.unpost;
+      case "prescription":
+        return prescriptionsApi.unpost;
+      case "lab_result":
+        return labResultsApi.unpost;
+      default:
+        return null;
+    }
+  };
+
+  const handleUnpostCharge = async (charge) => {
+    const fn = getUnpostFn(charge.source_type);
+    if (!fn) return;
+    setChargingItem(charge._id);
+    try {
+      await fn(charge.source_id);
+      toast.success("Charge unposted successfully.");
+      reloadCharges();
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to unpost charge.");
+    } finally {
+      setChargingItem(null);
+    }
+  };
+
+  // Optimistic update for unposted item edits — mirrors makeTimelineSaved.
+  // descKey is the source-document field that the aggregation uses for `description`
+  // (e.g. "vaccine_name", "medication_name", "test_name", "service_name").
+  const patchUnposted = (savedDoc, descKey) => {
+    setPatientCharges((prev) => ({
+      ...prev,
+      unposted: prev.unposted.map((u) =>
+        String(u._id) === String(savedDoc._id)
+          ? {
+              ...u,
+              ...savedDoc,
+              description:
+                savedDoc[descKey] ?? savedDoc.description ?? u.description,
+            }
+          : u,
+      ),
+    }));
+  };
+
+  const reloadCharges = async () => {
+    try {
+      const [postedRes, unpostedRes] = await Promise.all([
+        chargesApi.getChargesByPatient(id),
+        chargesApi.getUnposted({ patient_id: id, limit: 9999 }),
+      ]);
+      setPatientCharges({
+        posted: postedRes.data ?? [],
+        unposted: unpostedRes.data?.data ?? [],
+      });
+    } catch {
+      // non-fatal — charges tab will just be stale
+    }
+  };
+
+  const handlePostAll = async (unpostedItems) => {
+    setPostingAll(true);
+    try {
+      const results = await Promise.allSettled(
+        unpostedItems.map((item) => {
+          const fn = getPostFn(item._type);
+          return fn ? fn(item._id) : Promise.reject(new Error("Unknown type"));
+        }),
+      );
+      const succeeded = results.filter((r) => r.status === "fulfilled").length;
+      const failCount = results.filter((r) => r.status === "rejected").length;
+      if (succeeded > 0) {
+        toast.success(
+          `${succeeded} charge${succeeded !== 1 ? "s" : ""} posted to ledger.`,
+        );
+        reloadCharges();
+      }
+      if (failCount > 0) {
+        toast.error(
+          `${failCount} charge${failCount !== 1 ? "s" : ""} failed to post.`,
+        );
+      }
+    } catch {
+      toast.error("Failed to post charges.");
+    } finally {
+      setPostingAll(false);
+    }
+  };
+
+  const handleAutoAllocate = async () => {
+    setAutoAllocating(true);
+    try {
+      const res = await allocationsApi.autoAllocate({ patient_id: id });
+      const { allocations_created, amount_applied } = res.data;
+      if (allocations_created === 0) {
+        toast.info(
+          "No allocations to apply — all charges are fully paid or no payments are available.",
+        );
+      } else {
+        toast.success(
+          `Applied ${fmt$(amount_applied)} across ${allocations_created} allocation${
+            allocations_created !== 1 ? "s" : ""
+          }.`,
+        );
+        reloadCharges();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Auto-allocate failed.");
+    } finally {
+      setAutoAllocating(false);
+    }
+  };
+
   const handleToggleHideVaccination = async (vaccinationId, newValue) => {
     setActioning(true);
     try {
@@ -798,6 +1208,7 @@ const PatientDetailPage = () => {
       if (due < todayStart) return !v.hidden_from_overdue;
       return true;
     }).length,
+    charges: patientCharges.posted.length + patientCharges.unposted.length,
   };
 
   return (
@@ -842,7 +1253,7 @@ const PatientDetailPage = () => {
                   {label}
                   {tabCounts[key] > 0 && (
                     <span className="badge bg-secondary ms-2">
-                      {tabCounts[key]}
+                      {tabCounts[key] > 99 ? "99+" : tabCounts[key]}
                     </span>
                   )}
                 </button>
@@ -896,6 +1307,57 @@ const PatientDetailPage = () => {
               onEdit={(appt) => setApptModal({ open: true, id: appt._id })}
             />
           )}
+          {activeTab === "charges" && (
+            <ChargesTab
+              posted={patientCharges.posted}
+              unposted={patientCharges.unposted}
+              onPost={handlePostCharge}
+              actioning={chargingItem}
+              onEditUnposted={(item) => {
+                const TYPE_MAP = {
+                  service_item: "service",
+                  vaccination: "vacc",
+                  prescription: "rx",
+                  lab_result: "lab",
+                };
+                setChargesEditModal({
+                  type: TYPE_MAP[item._type] ?? null,
+                  item,
+                });
+              }}
+              onUnpost={handleUnpostCharge}
+              onCorrect={(c) => setCorrectChargeItem(c)}
+              onAllocate={(c) => setAllocateChargeItem(c)}
+              postingAll={postingAll}
+              autoAllocating={autoAllocating}
+              onPostAll={(unpostedItems) => {
+                if (unpostedItems.length === 0) return;
+                setConfirm({
+                  title: "Post All Charges",
+                  message: `Post all ${unpostedItems.length} unposted charge${unpostedItems.length !== 1 ? "s" : ""} to the ledger? This cannot be undone.`,
+                  confirmLabel: "Post All",
+                  variant: "primary",
+                  onConfirm: () => {
+                    setConfirm(null);
+                    handlePostAll(unpostedItems);
+                  },
+                });
+              }}
+              onAutoAllocate={() => {
+                setConfirm({
+                  title: "Auto Allocate Payments",
+                  message:
+                    "Automatically apply available payments to all posted charges for this patient using first-in, first-out order. This cannot be undone.",
+                  confirmLabel: "Auto Allocate",
+                  variant: "success",
+                  onConfirm: () => {
+                    setConfirm(null);
+                    handleAutoAllocate();
+                  },
+                });
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -937,6 +1399,88 @@ const PatientDetailPage = () => {
         visitId={undefined}
         patientId={id}
         item={vaccinationModal?.item ?? null}
+      />
+
+      {/* ── charges edit modals ──────────────────────────────── */}
+      <ServiceModal
+        show={chargesEditModal.type === "service"}
+        onClose={() => setChargesEditModal({ type: null, item: null })}
+        onSaved={(doc) => {
+          setChargesEditModal({ type: null, item: null });
+          patchUnposted(doc, "service_name");
+          reloadCharges();
+        }}
+        visitId={chargesEditModal.item?.visit_id}
+        patientId={id}
+        clientId={chargesEditModal.item?.client_id}
+        locationId={chargesEditModal.item?.location_id}
+        item={
+          chargesEditModal.type === "service" ? chargesEditModal.item : null
+        }
+      />
+      <VaccinationModal
+        show={chargesEditModal.type === "vacc"}
+        onClose={() => setChargesEditModal({ type: null, item: null })}
+        onSaved={(doc) => {
+          setChargesEditModal({ type: null, item: null });
+          patchUnposted(doc, "vaccine_name");
+          reloadCharges();
+        }}
+        visitId={chargesEditModal.item?.visit_id}
+        patientId={id}
+        locationId={chargesEditModal.item?.location_id}
+        item={chargesEditModal.type === "vacc" ? chargesEditModal.item : null}
+      />
+      <PrescriptionModal
+        show={chargesEditModal.type === "rx"}
+        onClose={() => setChargesEditModal({ type: null, item: null })}
+        onSaved={(doc) => {
+          setChargesEditModal({ type: null, item: null });
+          patchUnposted(doc, "medication_name");
+          reloadCharges();
+        }}
+        visitId={chargesEditModal.item?.visit_id}
+        patientId={id}
+        locationId={chargesEditModal.item?.location_id}
+        item={chargesEditModal.type === "rx" ? chargesEditModal.item : null}
+      />
+      <LabResultModal
+        show={chargesEditModal.type === "lab"}
+        onClose={() => setChargesEditModal({ type: null, item: null })}
+        onSaved={(doc) => {
+          setChargesEditModal({ type: null, item: null });
+          patchUnposted(doc, "test_name");
+          reloadCharges();
+        }}
+        visitId={chargesEditModal.item?.visit_id}
+        patientId={id}
+        locationId={chargesEditModal.item?.location_id}
+        item={chargesEditModal.type === "lab" ? chargesEditModal.item : null}
+      />
+
+      {/* ── charges correct / allocate modals ─────────────────── */}
+      <CorrectChargeModal
+        show={correctChargeItem != null}
+        charge={correctChargeItem}
+        onClose={() => setCorrectChargeItem(null)}
+        onSaved={(updated) => {
+          setCorrectChargeItem(null);
+          setPatientCharges((prev) => ({
+            ...prev,
+            posted: prev.posted.map((c) =>
+              c._id === updated._id ? updated : c,
+            ),
+          }));
+        }}
+      />
+      <AllocateModal
+        show={allocateChargeItem != null}
+        charge={allocateChargeItem}
+        onClose={() => setAllocateChargeItem(null)}
+        onSuccess={() => {
+          setAllocateChargeItem(null);
+          reloadCharges();
+        }}
       />
 
       {/* ── appointment form modal ───────────────────────────── */}

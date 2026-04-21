@@ -65,7 +65,7 @@ const RecordPaymentModal = ({ show, onClose, onSaved }) => {
       .then(([locRes, userRes, clientRes, perRes]) => {
         setLocations(locRes.data ?? []);
         setUsers(userRes.data ?? []);
-        setClients(clientRes.data ?? []);
+        setClients(clientRes.data?.data ?? []);
         setPersons(perRes.data ?? []);
       })
       .catch(() => {});

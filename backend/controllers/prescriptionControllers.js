@@ -155,6 +155,10 @@ const updatePrescription = asyncHandler(async (req, res) => {
     end_date,
     prescribed_by,
     notes,
+    unit_price,
+    billing_quantity,
+    is_taxable,
+    tax_rate,
   } = req.body;
 
   if (visit_id !== undefined) prescription.visit_id = visit_id || undefined;
@@ -171,6 +175,11 @@ const updatePrescription = asyncHandler(async (req, res) => {
   if (prescribed_by !== undefined)
     prescription.prescribed_by = prescribed_by || undefined;
   if (notes !== undefined) prescription.notes = notes || undefined;
+  if (unit_price !== undefined) prescription.unit_price = unit_price;
+  if (billing_quantity !== undefined)
+    prescription.billing_quantity = billing_quantity;
+  if (is_taxable !== undefined) prescription.is_taxable = is_taxable;
+  if (tax_rate !== undefined) prescription.tax_rate = tax_rate ?? 0;
 
   prescription.updated_by = req.user._id;
   prescription._changedBy = req.user._id;
