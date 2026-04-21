@@ -75,7 +75,13 @@ const createAllocation = asyncHandler(async (req, res) => {
 const getAllocationsByPayment = asyncHandler(async (req, res) => {
   const allocations = await PaymentAllocation.find({
     payment_id: req.params.paymentId,
-  }).sort({ allocated_at: -1 });
+  })
+    .populate({
+      path: "charge_id",
+      select: "description total_amount source_type patient_id posted_at",
+      populate: { path: "patient_id", select: "name" },
+    })
+    .sort({ allocated_at: -1 });
 
   res.json(allocations);
 });

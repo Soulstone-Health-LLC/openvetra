@@ -11,6 +11,7 @@ import LedgerSummaryCards from "../../../components/common/LedgerSummaryCards.js
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import RecordPaymentModal from "../../../components/payments/RecordPaymentModal.jsx";
 import EditPaymentModal from "../../../components/payments/EditPaymentModal.jsx";
+import AppliedAllocationsModal from "../../../components/payments/AppliedAllocationsModal.jsx";
 
 const PAGE_SIZE = 25;
 
@@ -49,6 +50,7 @@ const UnallocatedPaymentsPage = () => {
   const [actioning, setActioning] = useState(null);
 
   // Modals
+  const [viewAllocations, setViewAllocations] = useState(null);
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [editPayment, setEditPayment] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -327,8 +329,22 @@ const UnallocatedPaymentsPage = () => {
                             )}
                           </td>
                           <td className="text-end">{fmt$(p.amount)}</td>
-                          <td className="text-end text-muted">
-                            {fmt$(p.allocated)}
+                          <td className="text-end">
+                            {p.allocated > 0 ? (
+                              <button
+                                className="btn btn-link p-0"
+                                style={{ fontSize: "inherit" }}
+                                onClick={() => setViewAllocations(p)}
+                                disabled={isActioning}
+                                title="View applied allocations"
+                              >
+                                {fmt$(p.allocated)}
+                              </button>
+                            ) : (
+                              <span className="text-muted">
+                                {fmt$(p.allocated)}
+                              </span>
+                            )}
                           </td>
                           <td className="text-end">
                             <span
@@ -467,6 +483,12 @@ const UnallocatedPaymentsPage = () => {
           handleDeletePayment(p);
         }}
         onCancel={() => setConfirmDelete(null)}
+      />
+
+      <AppliedAllocationsModal
+        show={viewAllocations != null}
+        payment={viewAllocations}
+        onClose={() => setViewAllocations(null)}
       />
 
       <ConfirmModal

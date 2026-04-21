@@ -7,3 +7,5 @@ export const remove = (id) => api.delete(`/allocations/${id}`);
 export const autoAllocate = (params) => api.post("/allocations/auto", params);
 export const autoAllocateByPayment = (params) =>
   api.post("/allocations/auto-by-payment", params);
+export const getByPayment = (paymentId) =>
+  api.get(`/allocations/payment/${paymentId}`);
