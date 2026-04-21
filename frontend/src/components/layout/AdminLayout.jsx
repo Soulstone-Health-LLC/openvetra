@@ -218,14 +218,6 @@ const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
             Visits
           </SideNavLink>
           <SideNavLink
-            to="/admin/vaccinations"
-            icon="shield-plus"
-            offcanvasId={offcanvasId}
-            collapsed={collapsed}
-          >
-            Vaccinations
-          </SideNavLink>
-          <SideNavLink
             to="/admin/lab-results"
             icon="flask"
             offcanvasId={offcanvasId}

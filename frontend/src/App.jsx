@@ -34,7 +34,6 @@ import PatientFormPage from "./pages/admin/patients/PatientFormPage.jsx";
 import AppointmentsPage from "./pages/admin/appointments/AppointmentsPage.jsx";
 import VisitsPage from "./pages/admin/visits/VisitsPage.jsx";
 import VisitFormPage from "./pages/admin/visits/VisitFormPage.jsx";
-import VaccinationsPage from "./pages/admin/vaccinations/VaccinationsPage.jsx";
 import LabResultsPage from "./pages/admin/lab-results/LabResultsPage.jsx";
 
 // Admin — billing
@@ -116,7 +115,6 @@ function App() {
             <Route path="visits" element={<VisitsPage />} />
             <Route path="visits/new" element={<VisitFormPage />} />
             <Route path="visits/:id" element={<VisitFormPage />} />
-            <Route path="vaccinations" element={<VaccinationsPage />} />
             <Route path="lab-results" element={<LabResultsPage />} />
 
             {/* Billing */}
