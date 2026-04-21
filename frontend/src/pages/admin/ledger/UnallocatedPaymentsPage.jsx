@@ -301,7 +301,8 @@ const UnallocatedPaymentsPage = () => {
                             {p.client ? (
                               <Link
                                 to={`/admin/clients/${p.client_id}`}
-                                className="fw-semibold text-decoration-none"
+                                className="btn btn-link p-0"
+                                style={{ fontSize: "inherit" }}
                               >
                                 {p.client.first_name} {p.client.last_name}
                               </Link>
