@@ -217,14 +217,6 @@ const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
           >
             Visits
           </SideNavLink>
-          <SideNavLink
-            to="/admin/lab-results"
-            icon="flask"
-            offcanvasId={offcanvasId}
-            collapsed={collapsed}
-          >
-            Lab Results
-          </SideNavLink>
         </NavGroup>
 
         <NavGroup label="Billing" collapsed={collapsed}>
