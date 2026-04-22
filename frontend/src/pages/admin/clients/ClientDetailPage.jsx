@@ -1,13 +1,18 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Modal } from "bootstrap";
 import { useParams, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as clientsApi from "../../../api/clients.js";
 import * as patientsApi from "../../../api/patients.js";
+import * as paymentsApi from "../../../api/payments.js";
+import * as allocationsApi from "../../../api/allocations.js";
 import * as usersApi from "../../../api/users.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import RecordPaymentModal from "../../../components/payments/RecordPaymentModal.jsx";
+import EditPaymentModal from "../../../components/payments/EditPaymentModal.jsx";
+import AppliedAllocationsModal from "../../../components/payments/AppliedAllocationsModal.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -366,9 +371,28 @@ const PortalPasswordModal = ({ show, userId, onClose }) => {
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "patients", label: "Patients" },
+  { key: "payments", label: "Payments" },
 ];
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+const fmt$ = (n) =>
+  n == null
+    ? "—"
+    : new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(n);
+
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
+
+const METHOD_LABELS = {
+  cash: "Cash",
+  check: "Check",
+  "credit card": "Credit Card",
+  "debit card": "Debit Card",
+  other: "Other",
+};
 
 // ─── tab panels ───────────────────────────────────────────────────────────────
 
@@ -525,7 +549,7 @@ const PatientsTab = ({ patients }) => {
                 <td>
                   {p.is_deceased ? (
                     <div>
-                      <span className="badge bg-secondary">Deceased</span>
+                      <span className="text-muted">Deceased</span>
                       {p.deceased_date && (
                         <div className="text-muted small mt-1">
                           {new Date(p.deceased_date).toLocaleDateString()}
@@ -533,9 +557,9 @@ const PatientsTab = ({ patients }) => {
                       )}
                     </div>
                   ) : p.is_active !== false ? (
-                    <span className="badge bg-success">Active</span>
+                    <span>Active</span>
                   ) : (
-                    <span className="badge bg-secondary">Inactive</span>
+                    <span className="text-muted">Inactive</span>
                   )}
                 </td>
               </tr>
@@ -558,6 +582,200 @@ const PatientsTab = ({ patients }) => {
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
+const PaymentsTab = ({
+  payments,
+  loading,
+  error,
+  onAdd,
+  onEdit,
+  onDelete,
+  onAutoApply,
+  onAutoAllocate,
+  onViewAllocations,
+  actioning,
+  autoAllocating,
+}) => {
+  const [page, setPage] = useState(1);
+  const sorted = [...payments].sort(
+    (a, b) => new Date(b.payment_date ?? 0) - new Date(a.payment_date ?? 0),
+  );
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  return (
+    <>
+      <div className="d-flex justify-content-end mb-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          onClick={onAdd}
+        >
+          <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+          Record Payment
+        </button>
+      </div>
+      {loading ? (
+        <div className="text-center py-4">
+          <div className="spinner-border spinner-border-sm" role="status">
+            <span className="visually-hidden">Loading payments</span>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="alert alert-danger py-2" role="alert">
+          {error}
+        </div>
+      ) : payments.length === 0 ? (
+        <p className="text-center py-3">
+          No payments recorded for this client.
+        </p>
+      ) : (
+        <>
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" aria-label="Payments">
+              <thead>
+                <tr>
+                  <th scope="col">Payment Date</th>
+                  <th scope="col">Method</th>
+                  <th scope="col" className="text-end">
+                    Payment Total
+                  </th>
+                  <th scope="col" className="text-end">
+                    Allocated
+                  </th>
+                  <th scope="col" className="text-end">
+                    Remaining
+                  </th>
+                  <th scope="col" className="text-end">
+                    <ActionMenu
+                      disabled={autoAllocating}
+                      ariaLabel="Payments actions"
+                      items={[
+                        { label: "Auto Allocate", onClick: onAutoAllocate },
+                      ]}
+                    />
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((p) => {
+                  const hasNoAllocations = (p.allocated ?? 0) < 0.01;
+                  const isActioning = actioning === p._id;
+                  return (
+                    <tr key={p._id}>
+                      <td>{fmtDate(p.payment_date)}</td>
+                      <td>
+                        {METHOD_LABELS[p.payment_method] ?? p.payment_method}
+                        {p.check_number && (
+                          <span className="text-muted small">
+                            {" "}
+                            #{p.check_number}
+                          </span>
+                        )}
+                        {p.card_last_four && (
+                          <span className="text-muted small">
+                            {" "}
+                            ···{p.card_last_four}
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-end">{fmt$(p.amount)}</td>
+                      <td className="text-end">
+                        {(p.allocated ?? 0) > 0 ? (
+                          <button
+                            className="btn btn-link p-0"
+                            style={{ fontSize: "inherit" }}
+                            onClick={() => onViewAllocations(p)}
+                            disabled={isActioning}
+                            title="View applied allocations"
+                          >
+                            {fmt$(p.allocated)}
+                          </button>
+                        ) : (
+                          <span className="text-muted">
+                            {fmt$(p.allocated ?? 0)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-end">
+                        <span
+                          className={
+                            (p.remaining ?? 0) > 0
+                              ? "fw-semibold text-success"
+                              : "text-muted"
+                          }
+                        >
+                          {fmt$(p.remaining ?? 0)}
+                        </span>
+                      </td>
+                      <td className="text-end" style={{ minWidth: "130px" }}>
+                        <div className="d-flex gap-1 justify-content-end flex-wrap">
+                          {hasNoAllocations && (
+                            <button
+                              className="btn btn-sm btn-outline-primary"
+                              title="Edit payment"
+                              onClick={() => onEdit(p)}
+                              disabled={isActioning}
+                            >
+                              <i className="bi bi-pencil" aria-hidden="true" />
+                            </button>
+                          )}
+                          {hasNoAllocations && (
+                            <button
+                              className="btn btn-sm btn-outline-danger"
+                              title="Delete payment"
+                              onClick={() => onDelete(p)}
+                              disabled={isActioning}
+                            >
+                              {isActioning ? (
+                                <span
+                                  className="spinner-border spinner-border-sm"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <i className="bi bi-trash" aria-hidden="true" />
+                              )}
+                            </button>
+                          )}
+                          {(p.remaining ?? 0) > 0 && (
+                            <button
+                              className="btn btn-sm btn-outline-success"
+                              title="Auto-apply remaining balance to outstanding charges"
+                              onClick={() => onAutoApply(p)}
+                              disabled={isActioning}
+                            >
+                              {isActioning ? (
+                                <span
+                                  className="spinner-border spinner-border-sm"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                "Auto Apply"
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              totalItems={sorted.length}
+              perPage={PAGE_SIZE}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+};
+
 const ClientDetailPage = () => {
   const { id } = useParams();
 
@@ -569,6 +787,18 @@ const ClientDetailPage = () => {
   const [actioning, setActioning] = useState(false);
   const [confirm, setConfirm] = useState(null); // { title, message, onConfirm, variant?, confirmLabel? }
   const [portalModal, setPortalModal] = useState(null); // null | "create" | "resetPw"
+
+  // ── payment state ─────────────────────────────────────────────────────────
+  const [payments, setPayments] = useState([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [paymentsError, setPaymentsError] = useState(null);
+  const [showRecordPaymentModal, setShowRecordPaymentModal] = useState(false);
+  const [editPayment, setEditPayment] = useState(null);
+  const [viewAllocations, setViewAllocations] = useState(null);
+  const [confirmDeletePayment, setConfirmDeletePayment] = useState(null);
+  const [confirmAutoAllocate, setConfirmAutoAllocate] = useState(false);
+  const [paymentActioning, setPaymentActioning] = useState(null);
+  const [autoAllocating, setAutoAllocating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -596,6 +826,26 @@ const ClientDetailPage = () => {
       window.removeEventListener("focus", onFocus);
     };
   }, [id]);
+
+  const loadPayments = useCallback(async () => {
+    setPaymentsLoading(true);
+    setPaymentsError(null);
+    try {
+      const res = await paymentsApi.getUnallocated({
+        client_id: id,
+        limit: 1000,
+      });
+      setPayments(res.data.data ?? []);
+    } catch {
+      setPaymentsError("Failed to load payments.");
+    } finally {
+      setPaymentsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments]);
 
   // ── status toggles ────────────────────────────────────────────────────────
 
@@ -671,6 +921,70 @@ const ClientDetailPage = () => {
         }
       },
     });
+  };
+
+  // ── payment handlers ──────────────────────────────────────────────────────
+
+  const handleDeletePayment = async (payment) => {
+    setPaymentActioning(payment._id);
+    try {
+      await paymentsApi.remove(payment._id);
+      toast.success("Payment deleted.");
+      loadPayments();
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to delete payment.");
+    } finally {
+      setPaymentActioning(null);
+    }
+  };
+
+  const handleAutoApply = async (payment) => {
+    setPaymentActioning(payment._id);
+    try {
+      const res = await allocationsApi.autoAllocateByPayment({
+        payment_id: payment._id,
+      });
+      const { allocations_created, amount_applied } = res.data;
+      if (allocations_created === 0) {
+        toast.info("No outstanding charges found to apply this payment to.");
+      } else {
+        toast.success(
+          `Applied ${fmt$(amount_applied)} across ${allocations_created} charge${allocations_created !== 1 ? "s" : ""}.`,
+        );
+      }
+      loadPayments();
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ?? "Auto-apply failed. Please try again.",
+      );
+    } finally {
+      setPaymentActioning(null);
+    }
+  };
+
+  const handleAutoAllocate = async () => {
+    setAutoAllocating(true);
+    try {
+      const res = await allocationsApi.autoAllocateByPayment({ client_id: id });
+      const { allocations_created, amount_applied } = res.data;
+      if (allocations_created === 0) {
+        toast.info(
+          "No payments with available balance matched any outstanding charges.",
+        );
+      } else {
+        toast.success(
+          `Applied ${fmt$(amount_applied)} across ${allocations_created} charge${allocations_created !== 1 ? "s" : ""}.`,
+        );
+      }
+      loadPayments();
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message ??
+          "Auto allocate failed. Please try again.",
+      );
+    } finally {
+      setAutoAllocating(false);
+    }
   };
 
   // ── render states ──────────────────────────────────────────────────────────
@@ -836,6 +1150,13 @@ const ClientDetailPage = () => {
                       {patients.length}
                     </span>
                   )}
+                  {key === "payments" &&
+                    payments.filter((p) => (p.remaining ?? 0) > 0).length >
+                      0 && (
+                      <span className="badge bg-secondary ms-2">
+                        {payments.filter((p) => (p.remaining ?? 0) > 0).length}
+                      </span>
+                    )}
                 </button>
               </li>
             ))}
@@ -852,6 +1173,21 @@ const ClientDetailPage = () => {
             />
           )}
           {activeTab === "patients" && <PatientsTab patients={patients} />}
+          {activeTab === "payments" && (
+            <PaymentsTab
+              payments={payments}
+              loading={paymentsLoading}
+              error={paymentsError}
+              onAdd={() => setShowRecordPaymentModal(true)}
+              onEdit={setEditPayment}
+              onDelete={(p) => setConfirmDeletePayment(p)}
+              onAutoApply={handleAutoApply}
+              onAutoAllocate={() => setConfirmAutoAllocate(true)}
+              onViewAllocations={setViewAllocations}
+              actioning={paymentActioning}
+              autoAllocating={autoAllocating}
+            />
+          )}
         </div>
       </div>
 
@@ -885,6 +1221,70 @@ const ClientDetailPage = () => {
         show={portalModal === "resetPw"}
         userId={client.portal_user_id}
         onClose={() => setPortalModal(null)}
+      />
+
+      {/* ── record payment modal ──────────────────────────────── */}
+      <RecordPaymentModal
+        show={showRecordPaymentModal}
+        clientId={id}
+        onClose={() => setShowRecordPaymentModal(false)}
+        onSaved={() => {
+          setShowRecordPaymentModal(false);
+          loadPayments();
+        }}
+      />
+
+      {/* ── edit payment modal ────────────────────────────────── */}
+      <EditPaymentModal
+        show={editPayment != null}
+        payment={editPayment}
+        onClose={() => setEditPayment(null)}
+        onSaved={(updated) => {
+          setEditPayment(null);
+          setPayments((prev) =>
+            prev.map((p) =>
+              p._id === updated._id
+                ? { ...p, ...updated, allocated: 0, remaining: updated.amount }
+                : p,
+            ),
+          );
+        }}
+      />
+
+      {/* ── applied allocations modal ─────────────────────────── */}
+      <AppliedAllocationsModal
+        show={viewAllocations != null}
+        payment={viewAllocations}
+        onClose={() => setViewAllocations(null)}
+      />
+
+      {/* ── delete payment confirm ────────────────────────────── */}
+      <ConfirmModal
+        show={confirmDeletePayment != null}
+        title="Delete Payment"
+        message={`Delete the ${fmt$(confirmDeletePayment?.amount)} payment recorded on ${fmtDate(confirmDeletePayment?.payment_date)}? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={() => {
+          const p = confirmDeletePayment;
+          setConfirmDeletePayment(null);
+          handleDeletePayment(p);
+        }}
+        onCancel={() => setConfirmDeletePayment(null)}
+      />
+
+      {/* ── auto allocate confirm ─────────────────────────────── */}
+      <ConfirmModal
+        show={confirmAutoAllocate}
+        title="Auto Allocate Payments"
+        message="Automatically apply available payment balances to all outstanding posted charges for this client using first-in, first-out order (oldest payment first, oldest charge first). This cannot be undone."
+        confirmLabel="Auto Allocate"
+        variant="success"
+        onConfirm={() => {
+          setConfirmAutoAllocate(false);
+          handleAutoAllocate();
+        }}
+        onCancel={() => setConfirmAutoAllocate(false)}
       />
     </div>
   );

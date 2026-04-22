@@ -35,11 +35,12 @@ const METHOD_OPTIONS = [
  * RecordPaymentModal
  *
  * Props:
- *   show     — boolean
- *   onClose  — called when modal is dismissed without saving
- *   onSaved  — called with the created payment document
+ *   show      — boolean
+ *   clientId  — optional; when provided the client field is pre-filled and locked
+ *   onClose   — called when modal is dismissed without saving
+ *   onSaved   — called with the created payment document
  */
-const RecordPaymentModal = ({ show, onClose, onSaved }) => {
+const RecordPaymentModal = ({ show, clientId, onClose, onSaved }) => {
   const modalRef = useRef(null);
   const bsModalRef = useRef(null);
 
@@ -85,14 +86,14 @@ const RecordPaymentModal = ({ show, onClose, onSaved }) => {
   // Show / hide
   useEffect(() => {
     if (show) {
-      setForm(EMPTY);
+      setForm({ ...EMPTY, ...(clientId ? { client_id: clientId } : {}) });
       setErrors({});
       setApiError(null);
       bsModalRef.current?.show();
     } else {
       bsModalRef.current?.hide();
     }
-  }, [show]);
+  }, [show, clientId]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -197,18 +198,46 @@ const RecordPaymentModal = ({ show, onClose, onSaved }) => {
               )}
 
               <div className="row g-3">
-                {/* Client */}
-                <ClientOnlyPicker
-                  clients={clients}
-                  clientId={form.client_id}
-                  onChange={(id) => {
-                    setForm((f) => ({ ...f, client_id: id }));
-                    if (errors.client_id)
-                      setErrors((prev) => ({ ...prev, client_id: undefined }));
-                  }}
-                  errors={errors}
-                  required
-                />
+                {/* Client — locked when clientId is pre-supplied */}
+                {clientId ? (
+                  <div className="col-12">
+                    <div className="card">
+                      <div className="card-header fw-semibold">Client</div>
+                      <div className="card-body py-2">
+                        {(() => {
+                          const c = clients.find((cl) => cl._id === clientId);
+                          return c ? (
+                            <span className="fw-medium">
+                              <i
+                                className="bi bi-person-check me-2 text-primary"
+                                aria-hidden="true"
+                              />
+                              {c.first_name} {c.last_name}
+                            </span>
+                          ) : null;
+                        })()}
+                        <span className="text-muted small ms-2">
+                          (cannot be changed)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <ClientOnlyPicker
+                    clients={clients}
+                    clientId={form.client_id}
+                    onChange={(id) => {
+                      setForm((f) => ({ ...f, client_id: id }));
+                      if (errors.client_id)
+                        setErrors((prev) => ({
+                          ...prev,
+                          client_id: undefined,
+                        }));
+                    }}
+                    errors={errors}
+                    required
+                  />
+                )}
 
                 {/* Location */}
                 <div className="col-sm-6">
