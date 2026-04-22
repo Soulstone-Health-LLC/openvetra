@@ -248,7 +248,7 @@ const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
             Posted Charges
           </SideNavLink>
           <SideNavLink
-            to="/admin/ledger/payments/unallocated"
+            to="/admin/ledger/payments"
             icon="cash-stack"
             offcanvasId={offcanvasId}
             collapsed={collapsed}

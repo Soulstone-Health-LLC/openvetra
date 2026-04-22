@@ -33,7 +33,7 @@ const METHOD_LABELS = {
   other: "Other",
 };
 
-const UnallocatedPaymentsPage = () => {
+const PaymentsPage = () => {
   const [payments, setPayments] = useState([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
@@ -512,4 +512,4 @@ const UnallocatedPaymentsPage = () => {
   );
 };
 
-export default UnallocatedPaymentsPage;
+export default PaymentsPage;

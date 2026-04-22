@@ -131,7 +131,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         secondary={`${summary.unallocated_payments_count ?? 0} payment(s) not fully applied`}
         icon="cash-stack"
         variant="success"
-        linkTo="/admin/ledger/payments/unallocated"
+        linkTo="/admin/ledger/payments"
         loading={loading}
       />
     </div>
