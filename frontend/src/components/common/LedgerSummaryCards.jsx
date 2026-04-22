@@ -17,6 +17,7 @@ const LedgerCard = ({
   icon,
   variant = "primary",
   linkTo,
+  loading,
 }) => (
   <div className="col-sm-6 col-xl-3">
     <div className={`card border-${variant} h-100`}>
@@ -30,8 +31,24 @@ const LedgerCard = ({
             {title}
           </h6>
         </div>
-        <div className="fs-3 fw-bold">{primary}</div>
-        <div className="text-muted small mt-1">{secondary}</div>
+        <div className="fs-3 fw-bold">
+          {loading ? (
+            <div className="placeholder-glow">
+              <span className="placeholder col-6" />
+            </div>
+          ) : (
+            primary
+          )}
+        </div>
+        <div className="text-muted small mt-1">
+          {loading ? (
+            <div className="placeholder-glow">
+              <span className="placeholder col-8" />
+            </div>
+          ) : (
+            secondary
+          )}
+        </div>
       </div>
       {linkTo && (
         <div className="card-footer bg-transparent border-0 pt-0 pb-3 px-3">
@@ -83,49 +100,39 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
     <div className="row g-3 mb-4">
       <LedgerCard
         title="Outstanding Balance"
-        primary={loading ? "…" : fmt$(summary.outstanding_balance)}
-        secondary={
-          loading
-            ? ""
-            : `${summary.clients_with_balances_count ?? 0} client(s) with balance`
-        }
+        primary={fmt$(summary.outstanding_balance)}
+        secondary={`${summary.clients_with_balances_count ?? 0} client(s) with balance`}
         icon="exclamation-circle"
         variant="danger"
         linkTo="/admin/ledger#balances"
+        loading={loading}
       />
       <LedgerCard
         title="Unposted Charges"
-        primary={loading ? "…" : fmt$(summary.unposted_sum)}
-        secondary={
-          loading ? "" : `${summary.unposted_count ?? 0} item(s) pending`
-        }
+        primary={fmt$(summary.unposted_sum)}
+        secondary={`${summary.unposted_count ?? 0} item(s) pending`}
         icon="clock"
         variant="warning"
         linkTo="/admin/ledger/unposted"
+        loading={loading}
       />
       <LedgerCard
         title="Outstanding Charges"
-        primary={loading ? "…" : fmt$(summary.outstanding_charges_sum)}
-        secondary={
-          loading
-            ? ""
-            : `${summary.outstanding_charges_count ?? 0} charge(s) with balance`
-        }
+        primary={fmt$(summary.outstanding_charges_sum)}
+        secondary={`${summary.outstanding_charges_count ?? 0} charge(s) with balance`}
         icon="receipt"
         variant="primary"
         linkTo="/admin/ledger/charges"
+        loading={loading}
       />
       <LedgerCard
         title="Unallocated Payments"
-        primary={loading ? "…" : fmt$(summary.unallocated_payments_sum)}
-        secondary={
-          loading
-            ? ""
-            : `${summary.unallocated_payments_count ?? 0} payment(s) not fully applied`
-        }
+        primary={fmt$(summary.unallocated_payments_sum)}
+        secondary={`${summary.unallocated_payments_count ?? 0} payment(s) not fully applied`}
         icon="cash-stack"
         variant="success"
         linkTo="/admin/ledger/payments/unallocated"
+        loading={loading}
       />
     </div>
   );
