@@ -73,7 +73,7 @@ const UnpostedChargesPage = () => {
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
   const [actioning, setActioning] = useState(null);
-  const [postingAll, setPostingAll] = useState(false);
+  const [postProgress, setPostProgress] = useState(null); // null = idle
   const [confirmPostAll, setConfirmPostAll] = useState(false);
   const [patientFilter, setPatientFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -137,41 +137,94 @@ const UnpostedChargesPage = () => {
   };
 
   const handlePostAll = async () => {
-    setPostingAll(true);
+    const filters = {
+      ...(patientFilter ? { patient_name: patientFilter } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+    };
+
+    // Snapshot the full unposted count before posting begins so we can
+    // report how many items were skipped (filtered out server-side) at the end.
+    const originalTotal = total;
+
+    // Warn the user if they try to navigate away mid-operation
+    const beforeUnloadHandler = (e) => {
+      e.preventDefault();
+      e.returnValue =
+        "Charges are being posted — leaving now may cause incomplete billing records.";
+    };
+    window.addEventListener("beforeunload", beforeUnloadHandler);
+
+    // Initialise with originalTotal so the bar is visible immediately;
+    // postableTotal is calibrated from the first chunk response below.
+    setPostProgress({ processed: 0, total: originalTotal, succeeded: 0, failed: 0 });
+
+    let totalSucceeded = 0;
+    let totalFailed = 0;
+    let remaining = originalTotal;
+    // The server only batches items it can actually post (price present, not
+    // in error, patient exists). postableTotal is the true denominator for the
+    // progress bar — learned from the first chunk.
+    let postableTotal = null;
+
     try {
-      const res = await chargesApi.getUnposted({
-        ...(patientFilter ? { patient_name: patientFilter } : {}),
-        ...(dateFrom ? { date_from: dateFrom } : {}),
-        ...(dateTo ? { date_to: dateTo } : {}),
-        page: 1,
-        limit: 9999,
-      });
-      const allItems = res.data.data;
-      const results = await Promise.allSettled(
-        allItems.map((item) => {
-          const fn = getPostFn(item._type);
-          return fn ? fn(item._id) : Promise.reject(new Error("Unknown type"));
-        }),
-      );
-      const succeeded = results.filter((r) => r.status === "fulfilled").length;
-      const failCount = results.filter((r) => r.status === "rejected").length;
-      if (succeeded > 0) {
+      // Loop until the server reports no remaining postable items
+      while (remaining > 0) {
+        const res = await chargesApi.postAll(filters);
+        const chunk = res.data;
+
+        totalSucceeded += chunk.succeeded;
+        totalFailed += chunk.failed;
+        remaining = chunk.remaining;
+
+        // Calibrate the progress bar denominator on the first chunk.
+        if (postableTotal === null) {
+          postableTotal = chunk.succeeded + chunk.failed + chunk.remaining;
+        }
+
+        setPostProgress({
+          processed: totalSucceeded + totalFailed,
+          total: postableTotal ?? originalTotal,
+          succeeded: totalSucceeded,
+          failed: totalFailed,
+        });
+
+        // Safety valve: if nothing was posted this chunk, remaining will never
+        // decrease. Break to avoid an infinite loop.
+        if (chunk.succeeded === 0) break;
+      }
+
+      if (totalSucceeded > 0) {
         toast.success(
-          `${succeeded} charge${succeeded !== 1 ? "s" : ""} posted to ledger.`,
+          `${totalSucceeded.toLocaleString()} charge${totalSucceeded !== 1 ? "s" : ""} posted to ledger.`,
         );
         setPage(1);
         load();
         bumpCards();
       }
-      if (failCount > 0) {
+
+      // Unexpected per-item failures (e.g. DB validation errors)
+      if (totalFailed > 0) {
         toast.error(
-          `${failCount} charge${failCount !== 1 ? "s" : ""} failed to post.`,
+          `${totalFailed.toLocaleString()} item${totalFailed !== 1 ? "s" : ""} failed unexpectedly. Check the unposted charges list.`,
+        );
+      }
+
+      // Items the server skipped entirely (missing price, in error status,
+      // or missing patient record) — they remain in the unposted list.
+      const skipped = originalTotal - totalSucceeded - totalFailed;
+      if (skipped > 0) {
+        toast.warn(
+          `${skipped.toLocaleString()} item${skipped !== 1 ? "s" : ""} require manual review (missing price, in error, or missing patient) and remain in the unposted charges list.`,
         );
       }
     } catch {
-      toast.error("Failed to load items for bulk posting.");
+      toast.error(
+        "Bulk posting failed. Some charges may not have been posted.",
+      );
     } finally {
-      setPostingAll(false);
+      window.removeEventListener("beforeunload", beforeUnloadHandler);
+      setPostProgress(null);
     }
   };
 
@@ -222,10 +275,10 @@ const UnpostedChargesPage = () => {
             <div className="col-md-2 d-flex align-items-end">
               <button
                 className="btn btn-primary w-100"
-                disabled={total === 0 || postingAll}
+                disabled={total === 0 || postProgress !== null}
                 onClick={() => setConfirmPostAll(true)}
               >
-                {postingAll ? (
+                {postProgress !== null ? (
                   <span
                     className="spinner-border spinner-border-sm me-1"
                     role="status"
@@ -237,6 +290,59 @@ const UnpostedChargesPage = () => {
               </button>
             </div>
           </div>
+
+          {postProgress !== null && (
+            <div
+              className="d-flex flex-column align-items-center justify-content-center"
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(0,0,0,0.55)",
+                zIndex: 1055,
+              }}
+              role="status"
+              aria-live="polite"
+            >
+              <div
+                className="bg-white rounded-3 shadow-lg p-4 d-flex flex-column align-items-center"
+                style={{ minWidth: 320, maxWidth: 480, width: "90%" }}
+              >
+              <span
+                className="spinner-border text-primary mb-3"
+                aria-hidden="true"
+              />
+              <p className="fw-semibold mb-1">Posting charges…</p>
+              <p className="text-muted small mb-3">
+                Do not close or navigate away from this page.
+              </p>
+              <div className="w-100" style={{ minWidth: 240 }}>
+                <div className="progress" style={{ height: 10 }}>
+                  <div
+                    className="progress-bar progress-bar-striped progress-bar-animated"
+                    role="progressbar"
+                    style={{
+                      width: `${
+                        postProgress.total > 0
+                          ? Math.round(
+                              (postProgress.processed / postProgress.total) *
+                                100,
+                            )
+                          : 0
+                      }%`,
+                    }}
+                    aria-valuenow={postProgress.processed}
+                    aria-valuemin={0}
+                    aria-valuemax={postProgress.total}
+                  />
+                </div>
+                <p className="text-muted small text-center mt-1 mb-0">
+                  {postProgress.processed.toLocaleString()} /{" "}
+                  {postProgress.total.toLocaleString()} processed
+                </p>
+              </div>
+              </div>
+            </div>
+          )}
 
           {loading ? (
             <div className="text-center py-5">
@@ -413,9 +519,9 @@ const UnpostedChargesPage = () => {
       <ConfirmModal
         show={confirmPostAll}
         title="Post All Charges"
-        message={`Post all ${total} charge${
+        message={`Post all ${total.toLocaleString()} charge${
           total !== 1 ? "s" : ""
-        } to the ledger? This cannot be undone.`}
+        } to the ledger? This cannot be undone. The page will show a progress bar while posting — do not close or navigate away until it completes.`}
         confirmLabel="Post All"
         variant="primary"
         onConfirm={() => {

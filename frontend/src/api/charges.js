@@ -11,3 +11,5 @@ export const getChargesByVisit = (visitId) =>
 export const correctCharge = (id, data) =>
   api.patch(`/charges/${id}/correct`, data);
 export const getUnposted = (params) => api.get("/charges/unposted", { params });
+export const postAll = (params) =>
+  api.post("/charges/post-all", {}, { params });

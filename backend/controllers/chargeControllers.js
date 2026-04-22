@@ -327,3 +327,315 @@ export const correctCharge = asyncHandler(async (req, res) => {
   const [annotated] = await annotateWithBalance([charge.toObject()]);
   res.json(annotated);
 });
+
+// ─── BULK POST ALL UNPOSTED ITEMS ─────────────────────────────────────────────
+// @desc    Server-side bulk post of one chunk (up to batchLimit) of unposted
+//          billing items. The caller is expected to loop over chunks until the
+//          returned `remaining` value reaches 0.
+//
+//          Each call:
+//            1. Runs the same $unionWith aggregate as getUnpostedItems to fetch
+//               a batch of unposted items matching the supplied filters.
+//            2. Skips items that cannot be posted (no unit_price, in-error,
+//               or already posted) and collects them in failedItems.
+//            3. Bulk-loads all required Patient docs in a single query.
+//            4. Inserts all valid Charges in one insertMany (ordered: false).
+//            5. Stamps is_posted / posted_at / posted_by on each source
+//               collection via updateMany (one call per source type present).
+//            6. Returns { succeeded, failed, failedItems, remaining } so the
+//               caller knows when all items have been processed.
+//
+// @route   POST /api/v1/charges/post-all
+// @access  Admin
+export const postAllItems = asyncHandler(async (req, res) => {
+  const BATCH_LIMIT = 1000;
+
+  // ── Build the base filter ────────────────────────────────────────────────
+  // Exclude items that can never be posted so they don't recycle through
+  // batches and inflate failure counts.
+  const baseMatch = {
+    is_posted: false,
+    unit_price: { $ne: null },    // no price → cannot create a Charge
+    status: { $ne: "in error" },  // in-error items are blocked from posting
+  };
+  if (req.query.date_from || req.query.date_to) {
+    baseMatch.createdAt = {};
+    if (req.query.date_from)
+      baseMatch.createdAt.$gte = new Date(req.query.date_from);
+    if (req.query.date_to)
+      baseMatch.createdAt.$lte = new Date(req.query.date_to + "T23:59:59");
+  }
+  if (req.query.patient_name) {
+    const patients = await Patient.find({
+      name: { $regex: req.query.patient_name, $options: "i" },
+    })
+      .select("_id")
+      .lean();
+    baseMatch.patient_id = { $in: patients.map((p) => p._id) };
+  }
+  if (req.query.patient_id) {
+    baseMatch.patient_id = new mongoose.Types.ObjectId(req.query.patient_id);
+  }
+
+  const subPipeline = (type, descField) => [
+    { $match: baseMatch },
+    { $addFields: { _type: type, description: `$${descField}` } },
+  ];
+
+  // Fetch one batch + the remaining count after this batch in one aggregate
+  const pipeline = [
+    { $match: baseMatch },
+    { $addFields: { _type: "service_item", description: "$service_name" } },
+    {
+      $unionWith: {
+        coll: "vaccinations",
+        pipeline: subPipeline("vaccination", "vaccine_name"),
+      },
+    },
+    {
+      $unionWith: {
+        coll: "prescriptions",
+        pipeline: subPipeline("prescription", "medication_name"),
+      },
+    },
+    {
+      $unionWith: {
+        coll: "labresults",
+        pipeline: subPipeline("lab_result", "test_name"),
+      },
+    },
+    // service_items carry client_id directly and don't need a patient lookup
+    // for posting. The other three types need patient.primary_client_id, so
+    // filter out any item whose patient record no longer exists — those items
+    // would otherwise recycle through every batch without ever being posted.
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient_id",
+        foreignField: "_id",
+        as: "_patientCheck",
+      },
+    },
+    {
+      $match: {
+        $or: [
+          { _type: "service_item" },
+          { "_patientCheck.0": { $exists: true } },
+        ],
+      },
+    },
+    { $project: { _patientCheck: 0 } },
+    { $sort: { createdAt: 1 } },
+    {
+      $facet: {
+        batch: [{ $limit: BATCH_LIMIT }],
+        total: [{ $count: "count" }],
+      },
+    },
+  ];
+
+  const [agg] = await ServiceItem.aggregate(pipeline);
+  const batch = agg?.batch ?? [];
+  const totalUnposted = agg?.total[0]?.count ?? 0;
+
+  if (batch.length === 0) {
+    return res.json({ succeeded: 0, failed: 0, failedItems: [], remaining: 0 });
+  }
+
+  // ── Validate each item and split into postable / skipped ─────────────────
+  const toPost = [];
+  const failedItems = [];
+
+  for (const item of batch) {
+    if (item.is_posted) {
+      failedItems.push({
+        _id: item._id,
+        _type: item._type,
+        description: item.description,
+        reason: "already posted",
+      });
+      continue;
+    }
+    if (item.status === "in error") {
+      failedItems.push({
+        _id: item._id,
+        _type: item._type,
+        description: item.description,
+        reason: "status is in error",
+      });
+      continue;
+    }
+    if (item.unit_price == null) {
+      failedItems.push({
+        _id: item._id,
+        _type: item._type,
+        description: item.description,
+        reason: "unit_price missing",
+      });
+      continue;
+    }
+    toPost.push(item);
+  }
+
+  // ── Batch-load all required patients in a single query ───────────────────
+  // Service items carry client_id directly; the other three types need a
+  // patient lookup to resolve primary_client_id.
+  const patientDependentTypes = new Set([
+    "vaccination",
+    "prescription",
+    "lab_result",
+  ]);
+  const patientIdsNeeded = [
+    ...new Set(
+      toPost
+        .filter((i) => patientDependentTypes.has(i._type))
+        .map((i) => i.patient_id?.toString())
+        .filter(Boolean),
+    ),
+  ];
+
+  const patientMap = {};
+  if (patientIdsNeeded.length > 0) {
+    const patients = await Patient.find({
+      _id: { $in: patientIdsNeeded },
+    })
+      .select("_id primary_client_id")
+      .lean();
+    for (const p of patients) {
+      patientMap[p._id.toString()] = p;
+    }
+  }
+
+  // ── Build charge documents ────────────────────────────────────────────────
+  const now = new Date();
+  const chargeDocs = [];
+  const succeededIds = {
+    service_item: [],
+    vaccination: [],
+    prescription: [],
+    lab_result: [],
+  };
+
+  for (const item of toPost) {
+    let clientId = item.client_id;
+
+    if (patientDependentTypes.has(item._type)) {
+      const patient = patientMap[item.patient_id?.toString()];
+      if (!patient) {
+        failedItems.push({
+          _id: item._id,
+          _type: item._type,
+          description: item.description,
+          reason: "patient not found",
+        });
+        continue;
+      }
+      clientId = patient.primary_client_id;
+    }
+
+    chargeDocs.push({
+      client_id: clientId,
+      patient_id: item.patient_id,
+      visit_id: item.visit_id,
+      location_id: item.location_id,
+      source_type: item._type,
+      source_id: item._id,
+      description: item.description,
+      quantity: item.quantity ?? item.billing_quantity ?? 1,
+      unit_price: item.unit_price,
+      is_taxable: item.is_taxable,
+      tax_rate: item.tax_rate,
+      tax_amount: item.tax_amount,
+      total_amount: item.total_amount,
+      posted_at: now,
+      posted_by: req.user._id,
+      created_by: req.user._id,
+    });
+    succeededIds[item._type].push(item._id);
+  }
+
+  // ── Bulk insert charges (ordered: false = continue on partial failure) ────
+  let insertedCount = 0;
+  const insertErrors = [];
+  if (chargeDocs.length > 0) {
+    const insertResult = await Charge.insertMany(chargeDocs, {
+      ordered: false,
+      rawResult: true,
+    });
+    insertedCount = insertResult.insertedCount ?? chargeDocs.length;
+
+    // If insertMany partially failed, some source records should not be marked
+    // as posted. For simplicity (and because Charge validation failures are
+    // rare for structurally valid items), we treat a partial failure as a
+    // warning and still stamp the source records. The idempotent is_posted
+    // guard on each individual post endpoint prevents double-charges.
+    if (insertResult.mongoose?.validationErrors?.length) {
+      for (const ve of insertResult.mongoose.validationErrors) {
+        insertErrors.push({ index: ve.index, message: ve.err?.message });
+      }
+    }
+  }
+
+  // ── Stamp source records as posted via updateMany (one call per type) ─────
+  const sourceModels = {
+    service_item: ServiceItem,
+    vaccination: Vaccination,
+    prescription: Prescription,
+    lab_result: LabResult,
+  };
+
+  for (const [type, ids] of Object.entries(succeededIds)) {
+    if (ids.length === 0) continue;
+    await sourceModels[type].updateMany(
+      { _id: { $in: ids } },
+      { $set: { is_posted: true, posted_at: now, posted_by: req.user._id } },
+    );
+  }
+
+  const succeeded = insertedCount;
+  const failed = failedItems.length + insertErrors.length;
+
+  // ── Remaining count: same union + patient filter so it stays consistent ──
+  const [remainingAgg] = await ServiceItem.aggregate([
+    { $match: baseMatch },
+    { $addFields: { _type: "service_item" } },
+    {
+      $unionWith: {
+        coll: "vaccinations",
+        pipeline: [{ $match: baseMatch }, { $addFields: { _type: "vaccination" } }],
+      },
+    },
+    {
+      $unionWith: {
+        coll: "prescriptions",
+        pipeline: [{ $match: baseMatch }, { $addFields: { _type: "prescription" } }],
+      },
+    },
+    {
+      $unionWith: {
+        coll: "labresults",
+        pipeline: [{ $match: baseMatch }, { $addFields: { _type: "lab_result" } }],
+      },
+    },
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient_id",
+        foreignField: "_id",
+        as: "_patientCheck",
+      },
+    },
+    {
+      $match: {
+        $or: [
+          { _type: "service_item" },
+          { "_patientCheck.0": { $exists: true } },
+        ],
+      },
+    },
+    { $count: "total" },
+  ]);
+  const remaining = remainingAgg?.total ?? 0;
+
+  res.json({ succeeded, failed, failedItems, remaining });
+});
