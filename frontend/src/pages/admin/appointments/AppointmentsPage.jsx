@@ -80,7 +80,7 @@ const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const WEEK_GRID_START = 0; // first visible hour (12:00 AM)
 const WEEK_GRID_END = 24; // last visible hour  (12:00 AM next day — exclusive)
-const WEEK_HOUR_PX = 64; // px height per hour
+const WEEK_HOUR_PX = 128; // px height per hour
 
 const WEEK_HOURS = Array.from(
   { length: WEEK_GRID_END - WEEK_GRID_START },
@@ -169,7 +169,7 @@ const formatDateTime = (iso) => {
 const formatTime = (iso) => {
   if (!iso) return "—";
   return new Date(iso).toLocaleTimeString(undefined, {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
 };
@@ -185,23 +185,11 @@ const buildMonthGrid = (year, month) => {
   for (let i = 1; i <= last.getDate(); i++) {
     days.push({ date: new Date(year, month, i), current: true });
   }
+  // pad trailing days only to complete the final week row
+  let trailingDay = 1;
   while (days.length % 7 !== 0) {
     days.push({
-      date: new Date(
-        year,
-        month + 1,
-        days.length - last.getDate() - startPad + 1,
-      ),
-      current: false,
-    });
-  }
-  while (days.length < 42) {
-    days.push({
-      date: new Date(
-        year,
-        month + 1,
-        days.length - last.getDate() - startPad + 1,
-      ),
+      date: new Date(year, month + 1, trailingDay++),
       current: false,
     });
   }
@@ -760,6 +748,7 @@ const AppointmentsPage = () => {
             <button
               type="button"
               className={`btn ${calendarMode === "month" ? "btn-secondary" : "btn-outline-secondary"}`}
+              style={{ width: "4rem" }}
               onClick={() => {
                 setCalendarMode("month");
                 const d = new Date();
@@ -771,6 +760,7 @@ const AppointmentsPage = () => {
             <button
               type="button"
               className={`btn ${calendarMode === "week" ? "btn-secondary" : "btn-outline-secondary"}`}
+              style={{ width: "4rem" }}
               onClick={() => {
                 setCalendarMode("week");
                 setCalendarDate(new Date());
@@ -781,6 +771,7 @@ const AppointmentsPage = () => {
             <button
               type="button"
               className={`btn ${calendarMode === "day" ? "btn-secondary" : "btn-outline-secondary"}`}
+              style={{ width: "4rem" }}
               onClick={() => {
                 setCalendarMode("day");
                 setCalendarDate(new Date());
@@ -848,14 +839,8 @@ const AppointmentsPage = () => {
           <button
             key={s}
             type="button"
-            className="btn btn-sm d-flex align-items-center gap-1"
-            style={{
-              backgroundColor: STATUS_COLORS[s],
-              borderColor: STATUS_COLORS[s],
-              color: DARK_TEXT_STATUSES.has(s) ? "#000" : "#fff",
-              paddingTop: "0.15rem",
-              paddingBottom: "0.15rem",
-            }}
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
             onClick={() => toggleStatus(s)}
             aria-label={`Remove ${STATUS_CONFIG[s].label} filter`}
           >
@@ -953,23 +938,8 @@ const AppointmentsPage = () => {
                     onChange={() => toggleStatus(val)}
                   />
                   <label
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-outline-secondary"
                     htmlFor={`status-${val}`}
-                    style={
-                      statusFilter.includes(val)
-                        ? {
-                            backgroundColor: STATUS_COLORS[val],
-                            borderColor: STATUS_COLORS[val],
-                            color: DARK_TEXT_STATUSES.has(val)
-                              ? "#000"
-                              : "#fff",
-                          }
-                        : {
-                            backgroundColor: "transparent",
-                            borderColor: STATUS_COLORS[val],
-                            color: STATUS_COLORS[val],
-                          }
-                    }
                   >
                     {label}
                   </label>
@@ -1209,7 +1179,10 @@ const AppointmentsPage = () => {
                 <tbody style={{ height: "100%" }}>
                   {Array.from({ length: monthGrid.length / 7 }).map(
                     (_, rowIdx) => (
-                      <tr key={rowIdx}>
+                      <tr
+                        key={rowIdx}
+                        style={{ height: `${100 / (monthGrid.length / 7)}%` }}
+                      >
                         {monthGrid
                           .slice(rowIdx * 7, rowIdx * 7 + 7)
                           .map(({ date, current }) => {
@@ -1222,10 +1195,10 @@ const AppointmentsPage = () => {
                                 key={key}
                                 className="cal-month-day"
                                 style={{
-                                  minHeight: 90,
                                   verticalAlign: "top",
                                   padding: "4px",
                                   cursor: "pointer",
+                                  overflow: "hidden",
                                   opacity: current ? 1 : 0.4,
                                   backgroundColor: isPast
                                     ? "rgba(0,0,0,0.08)"
@@ -1252,28 +1225,64 @@ const AppointmentsPage = () => {
                                 {dayAppts.slice(0, 3).map((appt) => (
                                   <div
                                     key={appt._id}
-                                    className="text-white rounded px-1 mb-1"
+                                    className="cal-month-appt-card rounded mb-1 px-1 py-0"
                                     style={{
-                                      backgroundColor:
-                                        STATUS_COLORS[appt.status] ?? "#6c757d",
+                                      backgroundColor: "#ffffff",
+                                      borderLeft: "3px solid #6f42c1",
+                                      border: "1px solid #dee2e6",
+                                      borderLeftWidth: 3,
+                                      borderLeftColor: "#6f42c1",
                                       fontSize: "0.67rem",
-                                      lineHeight: 1.5,
+                                      lineHeight: 1.4,
                                       cursor: "pointer",
-                                      whiteSpace: "nowrap",
                                       overflow: "hidden",
-                                      textOverflow: "ellipsis",
                                     }}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       openApptModal({ id: appt._id });
                                     }}
                                     role="button"
-                                    title={`${appt.patient?.name ?? "?"} · ${formatTime(appt.scheduled_at)}`}
+                                    title={[
+                                      appt.patient?.name ?? "Unknown Patient",
+                                      `${formatDateTime(appt.scheduled_at)}${appt.duration_minutes ? ` (${appt.duration_minutes} min)` : ""}`,
+                                      (() => {
+                                        const p = personByUserId.get(
+                                          String(appt.provider_id),
+                                        );
+                                        const name =
+                                          p?.display_name ??
+                                          p?.full_name ??
+                                          userMap[appt.provider_id]?.email;
+                                        return name
+                                          ? `Provider: ${name}`
+                                          : null;
+                                      })(),
+                                      appt.appointment_type
+                                        ? `Type: ${TYPE_LABELS[appt.appointment_type] ?? appt.appointment_type}`
+                                        : null,
+                                      appt.location_id
+                                        ? `Location: ${locationMap[appt.location_id]?.name ?? appt.location_id}`
+                                        : null,
+                                      `Status: ${STATUS_CONFIG[appt.status]?.label ?? appt.status}`,
+                                    ]
+                                      .filter(Boolean)
+                                      .join("\n")}
                                   >
-                                    <span className="fw-semibold">
+                                    <div
+                                      className="fw-semibold text-truncate"
+                                      style={{ color: "#2a2a45" }}
+                                    >
+                                      {appt.patient?.name ?? "?"}
+                                    </div>
+                                    <div
+                                      className="text-truncate"
+                                      style={{ color: "#6c757d" }}
+                                    >
                                       {formatTime(appt.scheduled_at)}
-                                    </span>{" "}
-                                    {appt.patient?.name ?? "?"}
+                                      {appt.duration_minutes
+                                        ? ` (${appt.duration_minutes} min)`
+                                        : ""}
+                                    </div>
                                   </div>
                                 ))}
                                 {dayAppts.length > 3 && (
@@ -1371,7 +1380,12 @@ const AppointmentsPage = () => {
                     {/* scrollable time body */}
                     <div
                       ref={weekScrollRef}
-                      style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
+                      className="cal-time-scroll"
+                      style={{
+                        flex: 1,
+                        overflowY: "scroll",
+                        minHeight: 0,
+                      }}
                     >
                       <div
                         style={{
@@ -1526,11 +1540,6 @@ const AppointmentsPage = () => {
                                       WEEK_HOUR_PX) /
                                     60;
                                   const height = Math.max(24, rawH);
-                                  const textColor = DARK_TEXT_STATUSES.has(
-                                    appt.status,
-                                  )
-                                    ? "#000"
-                                    : "#fff";
                                   const { col, totalCols } = colLayout.get(
                                     appt._id,
                                   );
@@ -1539,22 +1548,46 @@ const AppointmentsPage = () => {
                                     <div
                                       key={appt._id}
                                       role="button"
-                                      title={`${appt.patient?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
+                                      className="cal-month-appt-card"
+                                      title={[
+                                        appt.patient?.name ?? "Unknown Patient",
+                                        `${formatDateTime(appt.scheduled_at)}${appt.duration_minutes ? ` (${appt.duration_minutes} min)` : ""}`,
+                                        (() => {
+                                          const p = personByUserId.get(
+                                            String(appt.provider_id),
+                                          );
+                                          const name =
+                                            p?.display_name ??
+                                            p?.full_name ??
+                                            userMap[appt.provider_id]?.email;
+                                          return name
+                                            ? `Provider: ${name}`
+                                            : null;
+                                        })(),
+                                        appt.appointment_type
+                                          ? `Type: ${TYPE_LABELS[appt.appointment_type] ?? appt.appointment_type}`
+                                          : null,
+                                        appt.location_id
+                                          ? `Location: ${locationMap[appt.location_id]?.name ?? appt.location_id}`
+                                          : null,
+                                        `Status: ${STATUS_CONFIG[appt.status]?.label ?? appt.status}`,
+                                      ]
+                                        .filter(Boolean)
+                                        .join("\n")}
                                       style={{
                                         position: "absolute",
                                         top,
                                         height,
                                         left: `calc(${col * pct}% + 1px)`,
-                                        width: `calc(${pct}% - 2px)`,
-                                        backgroundColor:
-                                          STATUS_COLORS[appt.status] ??
-                                          "#6c757d",
+                                        width: `calc(${pct}% - ${col + 1 === totalCols ? 20 : 2}px)`,
+                                        backgroundColor: "#ffffff",
+                                        border: "1px solid #dee2e6",
+                                        borderLeft: "3px solid #6f42c1",
                                         borderRadius: 4,
                                         padding: "2px 5px",
                                         overflow: "hidden",
                                         cursor: "pointer",
                                         zIndex: 2,
-                                        color: textColor,
                                         fontSize: "0.72rem",
                                         lineHeight: 1.25,
                                         userSelect: "none",
@@ -1567,19 +1600,60 @@ const AppointmentsPage = () => {
                                       <div
                                         className="fw-semibold"
                                         style={{
+                                          color: "#2a2a45",
                                           whiteSpace: "nowrap",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",
                                         }}
                                       >
-                                        {formatTime(appt.scheduled_at)}{" "}
                                         {appt.patient?.name ?? "?"}
                                       </div>
-                                      {height >= 38 &&
+                                      {height >= 30 && (
+                                        <div
+                                          style={{
+                                            color: "#6c757d",
+                                            whiteSpace: "nowrap",
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                          }}
+                                        >
+                                          {formatTime(appt.scheduled_at)}
+                                          {appt.duration_minutes
+                                            ? ` (${appt.duration_minutes} min)`
+                                            : ""}
+                                        </div>
+                                      )}
+                                      {height >= 45 &&
+                                        (() => {
+                                          const p = personByUserId.get(
+                                            String(appt.provider_id),
+                                          );
+                                          const name =
+                                            p?.display_name ??
+                                            p?.full_name ??
+                                            userMap[appt.provider_id]?.email;
+                                          return name ? (
+                                            <div
+                                              style={{
+                                                color: "#6c757d",
+                                                whiteSpace: "nowrap",
+                                                overflow: "hidden",
+                                                textOverflow: "ellipsis",
+                                                fontSize: "0.67rem",
+                                              }}
+                                            >
+                                              {name}
+                                            </div>
+                                          ) : null;
+                                        })()}
+                                      {height >= 60 &&
                                         appt.appointment_type && (
                                           <div
                                             style={{
-                                              opacity: 0.9,
+                                              color: "#6c757d",
+                                              whiteSpace: "nowrap",
+                                              overflow: "hidden",
+                                              textOverflow: "ellipsis",
                                               fontSize: "0.67rem",
                                             }}
                                           >
@@ -1588,6 +1662,34 @@ const AppointmentsPage = () => {
                                             ] ?? appt.appointment_type}
                                           </div>
                                         )}
+                                      {height >= 75 && appt.location_id && (
+                                        <div
+                                          style={{
+                                            color: "#6c757d",
+                                            whiteSpace: "nowrap",
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                            fontSize: "0.67rem",
+                                          }}
+                                        >
+                                          {locationMap[appt.location_id]
+                                            ?.name ?? appt.location_id}
+                                        </div>
+                                      )}
+                                      {height >= 90 && (
+                                        <div
+                                          style={{
+                                            color: "#6c757d",
+                                            whiteSpace: "nowrap",
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                            fontSize: "0.67rem",
+                                          }}
+                                        >
+                                          {STATUS_CONFIG[appt.status]?.label ??
+                                            appt.status}
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 });
@@ -1639,7 +1741,12 @@ const AppointmentsPage = () => {
                     {/* scrollable time body */}
                     <div
                       ref={weekScrollRef}
-                      style={{ flex: 1, overflowY: "auto", minHeight: 0 }}
+                      className="cal-time-scroll"
+                      style={{
+                        flex: 1,
+                        overflowY: "scroll",
+                        minHeight: 0,
+                      }}
                     >
                       <div
                         style={{
@@ -1784,11 +1891,6 @@ const AppointmentsPage = () => {
                                 ((appt.duration_minutes ?? 30) * WEEK_HOUR_PX) /
                                 60;
                               const height = Math.max(24, rawH);
-                              const textColor = DARK_TEXT_STATUSES.has(
-                                appt.status,
-                              )
-                                ? "#000"
-                                : "#fff";
                               const { col, totalCols } = colLayout.get(
                                 appt._id,
                               );
@@ -1797,21 +1899,44 @@ const AppointmentsPage = () => {
                                 <div
                                   key={appt._id}
                                   role="button"
-                                  title={`${appt.patient?.name ?? "?"} — ${formatTime(appt.scheduled_at)}`}
+                                  className="cal-month-appt-card"
+                                  title={[
+                                    appt.patient?.name ?? "Unknown Patient",
+                                    `${formatDateTime(appt.scheduled_at)}${appt.duration_minutes ? ` (${appt.duration_minutes} min)` : ""}`,
+                                    (() => {
+                                      const p = personByUserId.get(
+                                        String(appt.provider_id),
+                                      );
+                                      const name =
+                                        p?.display_name ??
+                                        p?.full_name ??
+                                        userMap[appt.provider_id]?.email;
+                                      return name ? `Provider: ${name}` : null;
+                                    })(),
+                                    appt.appointment_type
+                                      ? `Type: ${TYPE_LABELS[appt.appointment_type] ?? appt.appointment_type}`
+                                      : null,
+                                    appt.location_id
+                                      ? `Location: ${locationMap[appt.location_id]?.name ?? appt.location_id}`
+                                      : null,
+                                    `Status: ${STATUS_CONFIG[appt.status]?.label ?? appt.status}`,
+                                  ]
+                                    .filter(Boolean)
+                                    .join("\n")}
                                   style={{
                                     position: "absolute",
                                     top,
                                     height,
                                     left: `calc(${col * pct}% + 1px)`,
-                                    width: `calc(${pct}% - 2px)`,
-                                    backgroundColor:
-                                      STATUS_COLORS[appt.status] ?? "#6c757d",
+                                    width: `calc(${pct}% - ${col + 1 === totalCols ? 20 : 2}px)`,
+                                    backgroundColor: "#ffffff",
+                                    border: "1px solid #dee2e6",
+                                    borderLeft: "3px solid #6f42c1",
                                     borderRadius: 4,
                                     padding: "2px 5px",
                                     overflow: "hidden",
                                     cursor: "pointer",
                                     zIndex: 2,
-                                    color: textColor,
                                     fontSize: "0.72rem",
                                     lineHeight: 1.25,
                                     userSelect: "none",
@@ -1824,23 +1949,92 @@ const AppointmentsPage = () => {
                                   <div
                                     className="fw-semibold"
                                     style={{
+                                      color: "#2a2a45",
                                       whiteSpace: "nowrap",
                                       overflow: "hidden",
                                       textOverflow: "ellipsis",
                                     }}
                                   >
-                                    {formatTime(appt.scheduled_at)}{" "}
                                     {appt.patient?.name ?? "?"}
                                   </div>
-                                  {height >= 38 && appt.appointment_type && (
+                                  {height >= 30 && (
                                     <div
                                       style={{
-                                        opacity: 0.9,
+                                        color: "#6c757d",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                      }}
+                                    >
+                                      {formatTime(appt.scheduled_at)}
+                                      {appt.duration_minutes
+                                        ? ` (${appt.duration_minutes} min)`
+                                        : ""}
+                                    </div>
+                                  )}
+                                  {height >= 45 &&
+                                    (() => {
+                                      const p = personByUserId.get(
+                                        String(appt.provider_id),
+                                      );
+                                      const name =
+                                        p?.display_name ??
+                                        p?.full_name ??
+                                        userMap[appt.provider_id]?.email;
+                                      return name ? (
+                                        <div
+                                          style={{
+                                            color: "#6c757d",
+                                            whiteSpace: "nowrap",
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                            fontSize: "0.67rem",
+                                          }}
+                                        >
+                                          {name}
+                                        </div>
+                                      ) : null;
+                                    })()}
+                                  {height >= 60 && appt.appointment_type && (
+                                    <div
+                                      style={{
+                                        color: "#6c757d",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
                                         fontSize: "0.67rem",
                                       }}
                                     >
                                       {TYPE_LABELS[appt.appointment_type] ??
                                         appt.appointment_type}
+                                    </div>
+                                  )}
+                                  {height >= 75 && appt.location_id && (
+                                    <div
+                                      style={{
+                                        color: "#6c757d",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        fontSize: "0.67rem",
+                                      }}
+                                    >
+                                      {locationMap[appt.location_id]?.name ??
+                                        appt.location_id}
+                                    </div>
+                                  )}
+                                  {height >= 90 && (
+                                    <div
+                                      style={{
+                                        color: "#6c757d",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        fontSize: "0.67rem",
+                                      }}
+                                    >
+                                      {STATUS_CONFIG[appt.status]?.label ??
+                                        appt.status}
                                     </div>
                                   )}
                                 </div>
