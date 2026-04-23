@@ -2058,25 +2058,12 @@ const AppointmentsPage = () => {
         appointmentId={apptModal.id}
         defaultDate={apptModal.date}
         defaultTime={apptModal.time}
-        onSaved={(saved) => {
-          // Always invalidate the cache for the current period so a future
-          // navigation away-and-back fetches fresh data.
+        onSaved={() => {
+          // Invalidate cache and re-fetch so the list has fully-populated
+          // patient/provider/location names (the create/update endpoints return
+          // the raw document without the aggregation lookup the list uses).
           cacheRef.current.delete(getCacheKey(calendarMode, calendarDate));
-          const { start, end } = getRangeBounds(calendarMode, calendarDate);
-          const savedAt = new Date(saved.scheduled_at);
-          const inRange = savedAt >= start && savedAt <= end;
-          setAppointments((prev) => {
-            const idx = prev.findIndex((a) => a._id === saved._id);
-            if (idx >= 0) {
-              // Existing appointment: if it moved out of range, remove it;
-              // otherwise update it in place.
-              return inRange
-                ? prev.map((a) => (a._id === saved._id ? saved : a))
-                : prev.filter((a) => a._id !== saved._id);
-            }
-            // New appointment: only add to state if it falls in the current range.
-            return inRange ? [...prev, saved] : prev;
-          });
+          loadRange(calendarMode, calendarDate);
         }}
         onDeleted={(deletedId) => {
           cacheRef.current.delete(getCacheKey(calendarMode, calendarDate));
