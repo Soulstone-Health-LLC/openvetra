@@ -64,7 +64,7 @@ const PatientFormPage = () => {
         if (cancelled) return;
 
         setClients(
-          (results[0].data ?? []).filter((c) => c.is_active !== false),
+          (results[0].data.data ?? []).filter((c) => c.is_active !== false),
         );
         setLocations(
           (results[1].data ?? []).filter((l) => l.is_active !== false),
@@ -332,7 +332,9 @@ const PatientFormPage = () => {
                           setForm((f) => ({
                             ...f,
                             date_of_birth: e.target.value,
-                            approximate_age: e.target.value ? "" : f.approximate_age,
+                            approximate_age: e.target.value
+                              ? ""
+                              : f.approximate_age,
                           }))
                         }
                       />
@@ -352,7 +354,12 @@ const PatientFormPage = () => {
                   </div>
 
                   {/* Approximate Age — only shown when no date of birth */}
-                  <div className="col-sm-4 col-md-3" style={form.date_of_birth ? { visibility: "hidden" } : undefined}>
+                  <div
+                    className="col-sm-4 col-md-3"
+                    style={
+                      form.date_of_birth ? { visibility: "hidden" } : undefined
+                    }
+                  >
                     <label htmlFor="approximate_age" className="form-label">
                       Approximate Age
                     </label>

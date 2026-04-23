@@ -69,12 +69,16 @@ const setupEdit = () =>
   );
 
 const resolvedNewApis = () => {
-  clientsApi.getAll.mockResolvedValue({ data: mockClients });
+  clientsApi.getAll.mockResolvedValue({
+    data: { data: mockClients, total: mockClients.length, pages: 1, page: 1 },
+  });
   locationsApi.getAll.mockResolvedValue({ data: mockLocations });
 };
 
 const resolvedEditApis = () => {
-  clientsApi.getAll.mockResolvedValue({ data: mockClients });
+  clientsApi.getAll.mockResolvedValue({
+    data: { data: mockClients, total: mockClients.length, pages: 1, page: 1 },
+  });
   locationsApi.getAll.mockResolvedValue({ data: mockLocations });
   patientsApi.getById.mockResolvedValue({ data: mockPatient });
 };
