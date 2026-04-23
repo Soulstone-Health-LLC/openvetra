@@ -497,7 +497,14 @@ const AdminLayout = () => {
         </div>
       </header>
 
-      <div className="d-flex" style={{ flex: "1 1 0", minHeight: 0 }}>
+      <div
+        className="d-flex"
+        style={{
+          flex: "1 1 0",
+          minHeight: 0,
+          "--sidebar-width": sidebarCollapsed ? "64px" : "220px",
+        }}
+      >
         {/* ── Desktop sidebar ── */}
         <aside
           className="d-none d-md-flex flex-column border-end p-3"

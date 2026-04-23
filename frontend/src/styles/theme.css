@@ -476,7 +476,8 @@
 }
 @media (min-width: 768px) {
   .visit-save-bar {
-    left: 220px;
+    left: var(--sidebar-width, 220px);
+    transition: left 0.2s ease;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
   }
