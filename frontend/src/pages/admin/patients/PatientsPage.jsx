@@ -241,17 +241,11 @@ const PatientsPage = () => {
                             </td>
                             <td>{location?.name ?? "—"}</td>
                             <td>
-                              {p.is_deceased ? (
-                                <span className="badge bg-secondary">
-                                  Deceased
-                                </span>
-                              ) : p.is_active !== false ? (
-                                <span className="badge bg-success">Active</span>
-                              ) : (
-                                <span className="badge bg-secondary">
-                                  Inactive
-                                </span>
-                              )}
+                              {p.is_deceased
+                                ? "Deceased"
+                                : p.is_active !== false
+                                  ? "Active"
+                                  : "Inactive"}
                             </td>
                           </tr>
                         );

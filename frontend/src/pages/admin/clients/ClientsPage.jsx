@@ -186,13 +186,7 @@ const ClientsPage = () => {
                             )}
                           </td>
                           <td>
-                            {c.is_active !== false ? (
-                              <span className="badge bg-success">Active</span>
-                            ) : (
-                              <span className="badge bg-secondary">
-                                Inactive
-                              </span>
-                            )}
+                            {c.is_active !== false ? "Active" : "Inactive"}
                           </td>
                         </tr>
                       ))
