@@ -150,7 +150,14 @@ const deleteAllocation = asyncHandler(async (req, res) => {
 // @route   POST /api/v1/allocations/auto
 // @access  Admin, Veterinarian, Vet Tech, Office Staff
 const autoAllocate = asyncHandler(async (req, res) => {
-  const { patient_name, date_from, date_to, patient_id } = req.body;
+  const {
+    patient_name,
+    date_from,
+    date_to,
+    patient_id,
+    batch_skip = 0,
+    batch_size = 100,
+  } = req.body;
 
   // Build charge filter matching the same logic as chargeControllers.getCharges
   const chargeFilter = { status: "posted" };
@@ -173,7 +180,13 @@ const autoAllocate = asyncHandler(async (req, res) => {
   // Load ALL matching charges oldest-first (across all pages)
   const charges = await Charge.find(chargeFilter).sort({ posted_at: 1 }).lean();
   if (charges.length === 0) {
-    return res.json({ allocations_created: 0, amount_applied: 0 });
+    return res.json({
+      allocations_created: 0,
+      amount_applied: 0,
+      clients_total: 0,
+      clients_processed: 0,
+      clients_remaining: 0,
+    });
   }
 
   // Compute each charge's current remaining balance
@@ -194,16 +207,51 @@ const autoAllocate = asyncHandler(async (req, res) => {
     .filter((c) => c.remaining_balance > 0.005);
 
   if (chargesNeedingFunds.length === 0) {
-    return res.json({ allocations_created: 0, amount_applied: 0 });
+    return res.json({
+      allocations_created: 0,
+      amount_applied: 0,
+      clients_total: 0,
+      clients_processed: 0,
+      clients_remaining: 0,
+    });
   }
 
-  // Per-client: load payments with remaining balance, oldest first
-  const clientIds = [
+  // Ordered, deduplicated list of clients that have outstanding charges.
+  // The ordering is stable (derived from posted_at ASC sort) so batch_skip
+  // advances correctly across calls.
+  const allClientIds = [
     ...new Set(chargesNeedingFunds.map((c) => c.client_id.toString())),
   ];
+  const clients_total = allClientIds.length;
+
+  // This batch's slice of clients
+  const batchClientIds = allClientIds.slice(batch_skip, batch_skip + batch_size);
+  const clients_processed = batchClientIds.length;
+  const clients_remaining = Math.max(
+    0,
+    clients_total - batch_skip - clients_processed,
+  );
+
+  if (clients_processed === 0) {
+    return res.json({
+      allocations_created: 0,
+      amount_applied: 0,
+      clients_total,
+      clients_processed: 0,
+      clients_remaining,
+    });
+  }
+
+  // Only process charges belonging to this batch's clients
+  const batchClientSet = new Set(batchClientIds);
+  const batchCharges = chargesNeedingFunds.filter((c) =>
+    batchClientSet.has(c.client_id.toString()),
+  );
+
+  // Per-client: load payments with remaining balance, oldest first
   const clientPaymentMap = {};
   await Promise.all(
-    clientIds.map(async (clientId) => {
+    batchClientIds.map(async (clientId) => {
       const payments = await Payment.aggregate([
         {
           $match: {
@@ -239,7 +287,7 @@ const autoAllocate = asyncHandler(async (req, res) => {
   let allocations_created = 0;
   let amount_applied = 0;
 
-  for (const charge of chargesNeedingFunds) {
+  for (const charge of batchCharges) {
     const clientId = charge.client_id.toString();
     const payments = clientPaymentMap[clientId] ?? [];
     let need = charge.remaining_balance;
@@ -274,6 +322,9 @@ const autoAllocate = asyncHandler(async (req, res) => {
   res.json({
     allocations_created,
     amount_applied: Math.round(amount_applied * 100) / 100,
+    clients_total,
+    clients_processed,
+    clients_remaining,
   });
 });
 

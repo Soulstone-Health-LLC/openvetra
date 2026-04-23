@@ -53,7 +53,7 @@ const PostedChargesPage = () => {
   const [allocateCharge, setAllocateCharge] = useState(null);
   const [deleteCharge, setDeleteCharge] = useState(null);
   const [confirmAutoAllocate, setConfirmAutoAllocate] = useState(false);
-  const [autoAllocating, setAutoAllocating] = useState(false);
+  const [allocProgress, setAllocProgress] = useState(null); // null = idle
   const [cardsKey, setCardsKey] = useState(0);
 
   const bumpCards = () => setCardsKey((k) => k + 1);
@@ -85,22 +85,63 @@ const PostedChargesPage = () => {
   }, [load]);
 
   const handleAutoAllocate = async () => {
-    setAutoAllocating(true);
+    const BATCH_SIZE = 100;
+    const filters = {
+      ...(patientFilter ? { patient_name: patientFilter } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+    };
+
+    const beforeUnloadHandler = (e) => {
+      e.preventDefault();
+      e.returnValue =
+        "Payment allocation is in progress — leaving now may result in incomplete allocations.";
+    };
+    window.addEventListener("beforeunload", beforeUnloadHandler);
+
+    setAllocProgress({ processed: 0, total: 0 });
+
+    let totalAllocations = 0;
+    let totalAmount = 0;
+    let clientsTotal = null;
+    let batchSkip = 0;
+
     try {
-      const res = await allocationsApi.autoAllocate({
-        ...(patientFilter ? { patient_name: patientFilter } : {}),
-        ...(dateFrom ? { date_from: dateFrom } : {}),
-        ...(dateTo ? { date_to: dateTo } : {}),
-      });
-      const { allocations_created, amount_applied } = res.data;
-      if (allocations_created === 0) {
+      while (true) {
+        const res = await allocationsApi.autoAllocate({
+          ...filters,
+          batch_skip: batchSkip,
+          batch_size: BATCH_SIZE,
+        });
+        const chunk = res.data;
+
+        // Calibrate the total on the first chunk
+        if (clientsTotal === null) {
+          clientsTotal = chunk.clients_total;
+        }
+
+        totalAllocations += chunk.allocations_created;
+        totalAmount = Math.round((totalAmount + chunk.amount_applied) * 100) / 100;
+        batchSkip += chunk.clients_processed;
+
+        setAllocProgress({
+          processed: batchSkip,
+          total: clientsTotal ?? 0,
+        });
+
+        if (chunk.clients_remaining === 0) break;
+        // Safety valve: no progress made and nothing remaining
+        if (chunk.clients_processed === 0) break;
+      }
+
+      if (totalAllocations === 0) {
         toast.info(
           "No allocations to apply — all matching charges are fully paid or no payments are available.",
         );
       } else {
         toast.success(
-          `Applied ${fmt$(amount_applied)} across ${allocations_created} allocation${
-            allocations_created !== 1 ? "s" : ""
+          `Applied ${fmt$(totalAmount)} across ${totalAllocations} allocation${
+            totalAllocations !== 1 ? "s" : ""
           }.`,
         );
         load();
@@ -109,7 +150,8 @@ const PostedChargesPage = () => {
     } catch (err) {
       toast.error(err?.response?.data?.message ?? "Auto-allocate failed.");
     } finally {
-      setAutoAllocating(false);
+      window.removeEventListener("beforeunload", beforeUnloadHandler);
+      setAllocProgress(null);
     }
   };
 
@@ -207,20 +249,66 @@ const PostedChargesPage = () => {
             <div className="col-md-2 d-flex align-items-end">
               <button
                 className="btn btn-success w-100"
-                disabled={autoAllocating || loading}
+                disabled={allocProgress !== null || loading}
                 onClick={() => setConfirmAutoAllocate(true)}
               >
-                {autoAllocating ? (
-                  <span
-                    className="spinner-border spinner-border-sm me-1"
-                    role="status"
-                    aria-hidden="true"
-                  />
-                ) : null}
                 Auto Allocate
               </button>
             </div>
           </div>
+
+          {allocProgress !== null && (
+            <div
+              className="d-flex flex-column align-items-center justify-content-center"
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(0,0,0,0.55)",
+                zIndex: 1055,
+              }}
+              role="status"
+              aria-live="polite"
+            >
+              <div
+                className="bg-white rounded-3 shadow-lg p-4 d-flex flex-column align-items-center"
+                style={{ minWidth: 320, maxWidth: 480, width: "90%" }}
+              >
+                <span
+                  className="spinner-border text-success mb-3"
+                  aria-hidden="true"
+                />
+                <p className="fw-semibold mb-1">Applying payment allocations…</p>
+                <p className="text-muted small mb-3">
+                  Do not close or navigate away from this page.
+                </p>
+                <div className="w-100" style={{ minWidth: 240 }}>
+                  <div className="progress" style={{ height: 10 }}>
+                    <div
+                      className="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                      role="progressbar"
+                      style={{
+                        width: `${
+                          allocProgress.total > 0
+                            ? Math.round(
+                                (allocProgress.processed / allocProgress.total) *
+                                  100,
+                              )
+                            : 0
+                        }%`,
+                      }}
+                      aria-valuenow={allocProgress.processed}
+                      aria-valuemin={0}
+                      aria-valuemax={allocProgress.total}
+                    />
+                  </div>
+                  <p className="text-muted small text-center mt-1 mb-0">
+                    {allocProgress.processed.toLocaleString()} /{" "}
+                    {allocProgress.total.toLocaleString()} clients processed
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {loading ? (
             <LoadingSpinner />
@@ -412,7 +500,7 @@ const PostedChargesPage = () => {
           patientFilter || dateFrom || dateTo
             ? " Only charges matching your current filters will be affected."
             : ""
-        } This cannot be undone.`}
+        } This cannot be undone. Do not close the page while allocation is in progress.`}
         confirmLabel="Auto Allocate"
         variant="success"
         onConfirm={() => {
