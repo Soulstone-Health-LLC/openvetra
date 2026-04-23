@@ -76,7 +76,10 @@ const ResetPasswordModal = ({ show, user, onClose, onSuccess }) => {
       aria-hidden="true"
     >
       <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content" style={{ backgroundColor: "#fff", color: "#212529" }}>
+        <div
+          className="modal-content"
+          style={{ backgroundColor: "#fff", color: "#212529" }}
+        >
           <div className="modal-header">
             <h5 className="modal-title" id="resetPasswordModalLabel">
               Reset Password — <span className="fw-normal">{user?.email}</span>
@@ -98,7 +101,10 @@ const ResetPasswordModal = ({ show, user, onClose, onSuccess }) => {
               )}
               <div className="mb-3">
                 <label htmlFor="rp-new-pw" className="form-label">
-                  New password <span className="text-danger" aria-hidden="true">*</span>
+                  New password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="rp-new-pw"
@@ -111,7 +117,10 @@ const ResetPasswordModal = ({ show, user, onClose, onSuccess }) => {
               </div>
               <div className="mb-0">
                 <label htmlFor="rp-confirm-pw" className="form-label">
-                  Confirm password <span className="text-danger" aria-hidden="true">*</span>
+                  Confirm password{" "}
+                  <span className="text-danger" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
                   id="rp-confirm-pw"
@@ -132,7 +141,11 @@ const ResetPasswordModal = ({ show, user, onClose, onSuccess }) => {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={saving}
+              >
                 {saving ? (
                   <>
                     <span
@@ -243,7 +256,9 @@ const UsersPage = () => {
         } catch (err) {
           toast.error(
             err?.response?.data?.message ??
-              (activating ? "Failed to activate user." : "Failed to deactivate user."),
+              (activating
+                ? "Failed to activate user."
+                : "Failed to deactivate user."),
           );
         } finally {
           setActioning(false);
@@ -331,7 +346,10 @@ const UsersPage = () => {
       {/* ── error ─────────────────────────────────────────────── */}
       {error && (
         <div className="alert alert-danger" role="alert">
-          <i className="bi bi-exclamation-triangle-fill me-2" aria-hidden="true" />
+          <i
+            className="bi bi-exclamation-triangle-fill me-2"
+            aria-hidden="true"
+          />
           {error}
         </div>
       )}
@@ -401,7 +419,9 @@ const UsersPage = () => {
                                 className="btn-link fw-semibold"
                               >
                                 {person?.display_name ?? (
-                                  <span className="text-muted fst-italic fw-normal">{u.email}</span>
+                                  <span className="text-muted fst-italic fw-normal">
+                                    {u.email}
+                                  </span>
                                 )}
                               </Link>
                             </td>
@@ -409,19 +429,18 @@ const UsersPage = () => {
                             <td>{APP_ROLE_LABEL[u.app_role] ?? u.app_role}</td>
                             <td className="text-muted">
                               {person?.staff_role
-                                ? (STAFF_ROLE_LABEL[person.staff_role] ?? person.staff_role)
+                                ? (STAFF_ROLE_LABEL[person.staff_role] ??
+                                  person.staff_role)
                                 : "—"}
                             </td>
                             <td>
-                              {u.is_active !== false ? (
-                                <span className="badge bg-success">Active</span>
-                              ) : (
-                                <span className="badge bg-secondary">Inactive</span>
-                              )}
+                              {u.is_active !== false ? "Active" : "Inactive"}
                             </td>
                             <td className="text-muted small">
                               {u.password_changed_at
-                                ? new Date(u.password_changed_at).toLocaleDateString()
+                                ? new Date(
+                                    u.password_changed_at,
+                                  ).toLocaleDateString()
                                 : "—"}
                             </td>
                             <td className="text-end">
@@ -471,7 +490,9 @@ const UsersPage = () => {
         onSuccess={(userId) => {
           setUsers((prev) =>
             prev.map((u) =>
-              u._id === userId ? { ...u, password_changed_at: new Date().toISOString() } : u,
+              u._id === userId
+                ? { ...u, password_changed_at: new Date().toISOString() }
+                : u,
             ),
           );
           setResetTarget(null);

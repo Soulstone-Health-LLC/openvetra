@@ -219,13 +219,7 @@ const LocationsPage = () => {
                           <td>{l.phone ?? "—"}</td>
                           <td>{l.email ?? "—"}</td>
                           <td>
-                            {l.is_active !== false ? (
-                              <span className="badge bg-success">Active</span>
-                            ) : (
-                              <span className="badge bg-secondary">
-                                Inactive
-                              </span>
-                            )}
+                            {l.is_active !== false ? "Active" : "Inactive"}
                           </td>
                           <td className="text-end" style={{ width: "48px" }}>
                             <ActionMenu
@@ -233,8 +227,16 @@ const LocationsPage = () => {
                               disabled={actioning}
                               items={[
                                 l.is_active !== false
-                                  ? { label: "Deactivate", onClick: () => handleToggleActive(l), variant: "danger" }
-                                  : { label: "Activate", onClick: () => handleToggleActive(l), variant: "success" },
+                                  ? {
+                                      label: "Deactivate",
+                                      onClick: () => handleToggleActive(l),
+                                      variant: "danger",
+                                    }
+                                  : {
+                                      label: "Activate",
+                                      onClick: () => handleToggleActive(l),
+                                      variant: "success",
+                                    },
                               ]}
                             />
                           </td>

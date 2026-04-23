@@ -288,13 +288,7 @@ const CodeCatalogPage = () => {
                               : "—"}
                           </td>
                           <td>
-                            {e.is_active !== false ? (
-                              <span className="badge bg-success">Active</span>
-                            ) : (
-                              <span className="badge bg-secondary">
-                                Inactive
-                              </span>
-                            )}
+                            {e.is_active !== false ? "Active" : "Inactive"}
                           </td>
                           <td className="text-end" style={{ width: "48px" }}>
                             <ActionMenu
