@@ -51,6 +51,21 @@ const createAllocation = asyncHandler(async (req, res) => {
     );
   }
 
+  // Guard: amount must not exceed the payment's remaining balance
+  const existingForPayment = await PaymentAllocation.aggregate([
+    { $match: { payment_id: payment._id } },
+    { $group: { _id: null, total: { $sum: "$amount" } } },
+  ]);
+  const alreadyAllocated = existingForPayment[0]?.total ?? 0;
+  const paymentRemaining =
+    Math.round((payment.amount - alreadyAllocated) * 100) / 100;
+  if (amount > paymentRemaining + 0.001) {
+    res.status(400);
+    throw new Error(
+      `Amount exceeds the available balance for this payment. Available: $${paymentRemaining.toFixed(2)}`,
+    );
+  }
+
   const allocation = new PaymentAllocation({
     payment_id,
     charge_id,
@@ -225,7 +240,10 @@ const autoAllocate = asyncHandler(async (req, res) => {
   const clients_total = allClientIds.length;
 
   // This batch's slice of clients
-  const batchClientIds = allClientIds.slice(batch_skip, batch_skip + batch_size);
+  const batchClientIds = allClientIds.slice(
+    batch_skip,
+    batch_skip + batch_size,
+  );
   const clients_processed = batchClientIds.length;
   const clients_remaining = Math.max(
     0,

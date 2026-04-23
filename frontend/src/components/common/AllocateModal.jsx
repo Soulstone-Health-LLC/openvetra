@@ -29,6 +29,8 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
   const [payments, setPayments] = useState([]);
   const [loadingPayments, setLoadingPayments] = useState(false);
   const [form, setForm] = useState({ payment_id: "", amount: "", notes: "" });
+  const selectedPayment =
+    payments.find((p) => p._id === form.payment_id) ?? null;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -73,6 +75,18 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === "payment_id") {
+      const chosen = payments.find((p) => p._id === value) ?? null;
+      const chargeBalance = charge?.remaining_balance ?? 0;
+      const available = chosen?.remaining ?? chargeBalance;
+      const capped = Math.min(chargeBalance, available);
+      setForm((f) => ({
+        ...f,
+        payment_id: value,
+        amount: chosen ? String(capped.toFixed(2)) : f.amount,
+      }));
+      return;
+    }
     setForm((f) => ({ ...f, [name]: value }));
   };
 
@@ -85,6 +99,12 @@ const AllocateModal = ({ show, charge, onClose, onSuccess }) => {
     const amount = parseFloat(form.amount);
     if (!amount || amount <= 0) {
       setError("Amount must be a positive number.");
+      return;
+    }
+    if (selectedPayment && amount > selectedPayment.remaining + 0.001) {
+      setError(
+        `Amount exceeds the available balance for this payment. Available: ${formatCurrency(selectedPayment.remaining)}`,
+      );
       return;
     }
     setSaving(true);
