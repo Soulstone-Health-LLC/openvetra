@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { formatPhone } from "../../utils/formatters.js";
 
 /**
  * ClientOnlyPicker — single-client search card.
@@ -88,7 +89,7 @@ const ClientOnlyPicker = ({
                 {selectedClient.phone && (
                   <div className="text-muted small">
                     <i className="bi bi-telephone me-1" aria-hidden="true" />
-                    {selectedClient.phone}
+                    {formatPhone(selectedClient.phone)}
                   </div>
                 )}
               </div>
@@ -173,7 +174,7 @@ const ClientOnlyPicker = ({
                         )}
                         {c.phone && (
                           <span className="text-muted small ms-2">
-                            · {c.phone}
+                            · {formatPhone(c.phone)}
                           </span>
                         )}
                       </li>

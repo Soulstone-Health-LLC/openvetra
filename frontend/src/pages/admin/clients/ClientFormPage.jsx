@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as clientsApi from "../../../api/clients.js";
+import PhoneInput from "../../../components/common/PhoneInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -43,7 +44,7 @@ const ClientFormPage = () => {
           first_name: c.first_name ?? "",
           last_name: c.last_name ?? "",
           email: c.email ?? "",
-          phone: c.phone ?? "",
+          phone: (c.phone ?? "").replace(/\D/g, "").slice(0, 10),
           address_line1: c.address_line1 ?? "",
           address_line2: c.address_line2 ?? "",
           city: c.city ?? "",
@@ -70,7 +71,8 @@ const ClientFormPage = () => {
     if (!form.first_name.trim()) errs.first_name = "First name is required.";
     if (!form.last_name.trim()) errs.last_name = "Last name is required.";
     if (!form.email.trim()) errs.email = "Email is required.";
-    if (!form.phone.trim()) errs.phone = "Phone is required.";
+    if (!form.phone || form.phone.length < 10)
+      errs.phone = "A valid 10-digit phone number is required.";
     return errs;
   };
 
@@ -223,18 +225,16 @@ const ClientFormPage = () => {
                     <label htmlFor="phone" className="form-label">
                       Phone <span className="text-danger">*</span>
                     </label>
-                    <input
+                    <PhoneInput
                       id="phone"
                       name="phone"
-                      type="tel"
-                      className={`form-control${errors.phone ? " is-invalid" : ""}`}
                       value={form.phone}
                       onChange={handleChange}
+                      required
+                      isInvalid={!!errors.phone}
+                      errorMessage={errors.phone}
                       autoComplete="tel"
                     />
-                    {errors.phone && (
-                      <div className="invalid-feedback">{errors.phone}</div>
-                    )}
                   </div>
                 </div>
               </div>

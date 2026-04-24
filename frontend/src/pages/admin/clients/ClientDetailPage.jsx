@@ -13,6 +13,7 @@ import Pagination from "../../../components/common/Pagination.jsx";
 import RecordPaymentModal from "../../../components/payments/RecordPaymentModal.jsx";
 import EditPaymentModal from "../../../components/payments/EditPaymentModal.jsx";
 import AppliedAllocationsModal from "../../../components/payments/AppliedAllocationsModal.jsx";
+import { formatPhone } from "../../../utils/formatters.js";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -435,7 +436,7 @@ const OverviewTab = ({
           <div>
             {client.phone ? (
               <a href={`tel:${client.phone}`} className="btn-link">
-                {client.phone}
+                {formatPhone(client.phone)}
               </a>
             ) : (
               "—"
@@ -1054,7 +1055,7 @@ const ClientDetailPage = () => {
                   <span>
                     <i className="bi bi-telephone me-1" aria-hidden="true" />
                     <a href={`tel:${client.phone}`} className="btn-link">
-                      {client.phone}
+                      {formatPhone(client.phone)}
                     </a>
                   </span>
                 )}

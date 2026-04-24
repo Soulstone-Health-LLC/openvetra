@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import * as clientsApi from "../../../api/clients.js";
 import Pagination from "../../../components/common/Pagination.jsx";
+import { formatPhone } from "../../../utils/formatters.js";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -163,7 +164,7 @@ const ClientsPage = () => {
                             </Link>
                           </td>
                           <td>{c.email ?? "—"}</td>
-                          <td>{c.phone ?? "—"}</td>
+                          <td>{formatPhone(c.phone)}</td>
                           <td>{c.city ?? "—"}</td>
                           <td>{c.patient_count ?? 0}</td>
                           <td>

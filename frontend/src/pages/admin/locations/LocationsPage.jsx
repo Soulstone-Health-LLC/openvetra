@@ -5,6 +5,7 @@ import * as locationsApi from "../../../api/locations.js";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import Pagination from "../../../components/common/Pagination.jsx";
+import { formatPhone } from "../../../utils/formatters.js";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -216,7 +217,7 @@ const LocationsPage = () => {
                             {[l.city, l.state].filter(Boolean).join(", ") ||
                               "—"}
                           </td>
-                          <td>{l.phone ?? "—"}</td>
+                          <td>{formatPhone(l.phone)}</td>
                           <td>{l.email ?? "—"}</td>
                           <td>
                             {l.is_active !== false ? "Active" : "Inactive"}

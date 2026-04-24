@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import * as practiceSettingsApi from "../../../api/practiceSettings.js";
+import PhoneInput from "../../../components/common/PhoneInput.jsx";
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
@@ -34,7 +35,7 @@ const PracticeSettingsPage = () => {
         setCity(res.data.city ?? "");
         setState(res.data.state ?? "");
         setZipcode(res.data.zipcode ?? "");
-        setPhone(res.data.phone ?? "");
+        setPhone((res.data.phone ?? "").replace(/\D/g, "").slice(0, 10));
         setEmail(res.data.email ?? "");
         setWebsite(res.data.website ?? "");
       } catch {
@@ -98,7 +99,7 @@ const PracticeSettingsPage = () => {
         city: city.trim() || null,
         state: state.trim() || null,
         zipcode: zipcode.trim() || null,
-        phone: phone.trim() || null,
+        phone: phone || null,
         email: email.trim() || null,
         website: website.trim() || null,
       });
@@ -235,14 +236,12 @@ const PracticeSettingsPage = () => {
                     <label htmlFor="phone" className="form-label">
                       Phone Number
                     </label>
-                    <input
+                    <PhoneInput
                       id="phone"
                       name="phone"
-                      type="tel"
-                      className="form-control"
                       value={phone}
-                      maxLength={30}
                       onChange={(e) => setPhone(e.target.value)}
+                      autoComplete="tel"
                     />
                   </div>
                   <div className="col-sm-4">
@@ -277,8 +276,8 @@ const PracticeSettingsPage = () => {
               </div>
             </div>
           </div>
-
-          {/* ── Practice Logo ─────────────────────────────────── */}          <div className="col-12">
+          {/* ── Practice Logo ─────────────────────────────────── */}{" "}
+          <div className="col-12">
             <div className="card">
               <div className="card-header fw-semibold">Practice Logo</div>
               <div className="card-body">
@@ -364,7 +363,6 @@ const PracticeSettingsPage = () => {
               </div>
             </div>
           </div>
-
           {/* ── Submit ────────────────────────────────────────── */}
           <div className="col-12 d-flex justify-content-end">
             <button type="submit" className="btn btn-primary" disabled={saving}>

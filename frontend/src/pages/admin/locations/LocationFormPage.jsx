@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as locationsApi from "../../../api/locations.js";
+import PhoneInput from "../../../components/common/PhoneInput.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -44,7 +45,7 @@ const LocationFormPage = () => {
           city: l.city ?? "",
           state: l.state ?? "",
           zip_code: l.zip_code ?? "",
-          phone: l.phone ?? "",
+          phone: (l.phone ?? "").replace(/\D/g, "").slice(0, 10),
           email: l.email ?? "",
         });
       } catch {
@@ -296,13 +297,12 @@ const LocationFormPage = () => {
                     <label htmlFor="phone" className="form-label">
                       Phone
                     </label>
-                    <input
+                    <PhoneInput
                       id="phone"
                       name="phone"
-                      type="tel"
-                      className="form-control"
                       value={form.phone}
                       onChange={handleChange}
+                      autoComplete="tel"
                     />
                   </div>
                   <div className="col-sm-6">

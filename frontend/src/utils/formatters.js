@@ -41,3 +41,17 @@ export const formatSpecies = (species) =>
 
 /** Return "Active" or "Inactive" badge text from a boolean */
 export const formatActiveStatus = (active) => (active ? "Active" : "Inactive");
+
+/**
+ * Format a US phone number as (XXX) XXX-XXXX.
+ * Accepts raw digit strings (e.g. "5551234567") or already-formatted strings.
+ * Returns "—" for empty/null values; returns partial digits as-is for legacy data.
+ */
+export const formatPhone = (raw) => {
+  if (!raw) return "—";
+  const digits = String(raw).replace(/\D/g, "").slice(0, 10);
+  if (digits.length === 0) return "—";
+  if (digits.length === 10)
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return digits;
+};
