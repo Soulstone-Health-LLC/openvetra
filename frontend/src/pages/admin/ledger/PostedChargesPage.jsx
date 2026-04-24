@@ -55,6 +55,7 @@ const PostedChargesPage = () => {
   const [confirmAutoAllocate, setConfirmAutoAllocate] = useState(false);
   const [allocProgress, setAllocProgress] = useState(null); // null = idle
   const [cardsKey, setCardsKey] = useState(0);
+  const [hideFullyPaid, setHideFullyPaid] = useState(true);
 
   const bumpCards = () => setCardsKey((k) => k + 1);
 
@@ -69,6 +70,7 @@ const PostedChargesPage = () => {
         ...(patientFilter ? { patient_name: patientFilter } : {}),
         ...(dateFrom ? { date_from: dateFrom } : {}),
         ...(dateTo ? { date_to: dateTo } : {}),
+        ...(hideFullyPaid ? { hide_fully_paid: true } : {}),
       });
       setCharges(res.data.data);
       setTotal(res.data.total);
@@ -78,7 +80,7 @@ const PostedChargesPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, patientFilter, dateFrom, dateTo]);
+  }, [page, patientFilter, dateFrom, dateTo, hideFullyPaid]);
 
   useEffect(() => {
     load();
@@ -246,14 +248,26 @@ const PostedChargesPage = () => {
                 }}
               />
             </div>
-            <div className="col-md-2 d-flex align-items-end">
-              <button
-                className="btn btn-success w-100"
-                disabled={allocProgress !== null || loading}
-                onClick={() => setConfirmAutoAllocate(true)}
-              >
-                Auto Allocate
-              </button>
+            <div className="col-md-2 d-flex align-items-end pb-1">
+              <div className="form-check form-switch mb-0">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  id="charges-hide-paid"
+                  checked={hideFullyPaid}
+                  onChange={(e) => {
+                    setHideFullyPaid(e.target.checked);
+                    setPage(1);
+                  }}
+                />
+                <label
+                  className="form-check-label"
+                  htmlFor="charges-hide-paid"
+                >
+                  Hide fully paid
+                </label>
+              </div>
             </div>
           </div>
 
@@ -338,7 +352,15 @@ const PostedChargesPage = () => {
                       <th scope="col" className="text-end">
                         Remaining
                       </th>
-                      <th scope="col" />
+                      <th scope="col" className="text-end">
+                        <button
+                          className="btn btn-sm btn-success"
+                          disabled={allocProgress !== null || loading}
+                          onClick={() => setConfirmAutoAllocate(true)}
+                        >
+                          Auto Allocate
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>

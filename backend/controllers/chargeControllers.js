@@ -58,6 +58,57 @@ export const getCharges = async (req, res, next) => {
       filter.patient_id = { $in: patients.map((p) => p._id) };
     }
 
+    if (req.query.hide_fully_paid === "true") {
+      const basePipeline = [
+        { $match: filter },
+        {
+          $lookup: {
+            from: "paymentallocations",
+            localField: "_id",
+            foreignField: "charge_id",
+            as: "allocs",
+          },
+        },
+        {
+          $addFields: {
+            remaining_balance: {
+              $subtract: ["$total_amount", { $sum: "$allocs.amount" }],
+            },
+          },
+        },
+        { $match: { remaining_balance: { $gt: 0 } } },
+        {
+          $lookup: {
+            from: "patients",
+            localField: "patient_id",
+            foreignField: "_id",
+            pipeline: [{ $project: { name: 1 } }],
+            as: "_patient",
+          },
+        },
+        {
+          $addFields: {
+            patient_id: { $arrayElemAt: ["$_patient", 0] },
+          },
+        },
+        { $project: { allocs: 0, _patient: 0 } },
+        { $sort: { posted_at: -1 } },
+      ];
+
+      const [countResult, charges] = await Promise.all([
+        Charge.aggregate([...basePipeline, { $count: "total" }]),
+        Charge.aggregate([
+          ...basePipeline,
+          { $skip: skip },
+          { $limit: limit },
+        ]),
+      ]);
+
+      const total = countResult[0]?.total ?? 0;
+      res.json({ data: charges, total, page, pages: Math.ceil(total / limit) });
+      return;
+    }
+
     const [charges, total] = await Promise.all([
       Charge.find(filter)
         .sort({ posted_at: -1 })
