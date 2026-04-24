@@ -75,7 +75,7 @@ const EMPTY_SUMMARY = {
   clients_with_balances_count: null,
 };
 
-const LedgerSummaryCards = ({ refreshKey = 0 }) => {
+const LedgerSummaryCards = ({ refreshKey = 0, showLinks = true }) => {
   const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
 
@@ -104,7 +104,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         secondary={`${summary.clients_with_balances_count ?? 0} client(s) with balance`}
         icon="exclamation-circle"
         variant="primary"
-        linkTo="/admin/ledger#balances"
+        linkTo={showLinks ? "/admin/ledger#balances" : undefined}
         loading={loading}
       />
       <LedgerCard
@@ -113,7 +113,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         secondary={`${summary.unposted_count ?? 0} item(s) pending`}
         icon="clock"
         variant="primary"
-        linkTo="/admin/ledger/unposted"
+        linkTo={showLinks ? "/admin/ledger/unposted" : undefined}
         loading={loading}
       />
       <LedgerCard
@@ -122,7 +122,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         secondary={`${summary.outstanding_charges_count ?? 0} charge(s) with balance`}
         icon="receipt"
         variant="primary"
-        linkTo="/admin/ledger/charges"
+        linkTo={showLinks ? "/admin/ledger/charges" : undefined}
         loading={loading}
       />
       <LedgerCard
@@ -131,7 +131,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         secondary={`${summary.unallocated_payments_count ?? 0} payment(s) not fully applied`}
         icon="cash-stack"
         variant="primary"
-        linkTo="/admin/ledger/payments"
+        linkTo={showLinks ? "/admin/ledger/payments" : undefined}
         loading={loading}
       />
     </div>
