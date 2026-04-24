@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as clientsApi from "../../../api/clients.js";
 import PhoneInput from "../../../components/common/PhoneInput.jsx";
+import StateSelect from "../../../components/common/StateSelect.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -295,16 +296,11 @@ const ClientFormPage = () => {
                     <label htmlFor="state" className="form-label">
                       State
                     </label>
-                    <input
+                    <StateSelect
                       id="state"
                       name="state"
-                      type="text"
-                      className="form-control"
                       value={form.state}
                       onChange={handleChange}
-                      maxLength={2}
-                      placeholder="e.g. TX"
-                      autoComplete="address-level1"
                     />
                   </div>
                   <div className="col-sm-4">

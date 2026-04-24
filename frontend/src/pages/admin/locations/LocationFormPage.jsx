@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import * as locationsApi from "../../../api/locations.js";
 import PhoneInput from "../../../components/common/PhoneInput.jsx";
+import StateSelect from "../../../components/common/StateSelect.jsx";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -249,19 +250,15 @@ const LocationFormPage = () => {
                         *
                       </span>
                     </label>
-                    <input
+                    <StateSelect
                       id="state"
                       name="state"
-                      type="text"
-                      className={`form-control${errors.state ? " is-invalid" : ""}`}
                       value={form.state}
                       onChange={handleChange}
-                      maxLength={2}
-                      placeholder="e.g. TX"
+                      required
+                      isInvalid={!!errors.state}
+                      errorMessage={errors.state}
                     />
-                    {errors.state && (
-                      <div className="invalid-feedback">{errors.state}</div>
-                    )}
                   </div>
                   <div className="col-sm-4">
                     <label htmlFor="zip_code" className="form-label">

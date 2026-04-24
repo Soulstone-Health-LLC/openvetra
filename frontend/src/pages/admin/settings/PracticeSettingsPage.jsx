@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import * as practiceSettingsApi from "../../../api/practiceSettings.js";
 import PhoneInput from "../../../components/common/PhoneInput.jsx";
+import StateSelect from "../../../components/common/StateSelect.jsx";
 
 // ─── main page ────────────────────────────────────────────────────────────────
 
@@ -208,13 +209,10 @@ const PracticeSettingsPage = () => {
                     <label htmlFor="state" className="form-label">
                       State
                     </label>
-                    <input
+                    <StateSelect
                       id="state"
                       name="state"
-                      type="text"
-                      className="form-control"
                       value={state}
-                      maxLength={100}
                       onChange={(e) => setState(e.target.value)}
                     />
                   </div>
