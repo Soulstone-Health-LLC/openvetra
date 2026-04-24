@@ -20,11 +20,21 @@ const getPracticeSettings = asyncHandler(async (_req, res) => {
 });
 
 // ─── UPDATE PRACTICE SETTINGS ─────────────────────────────────────────────────
-// @desc    Update practice name
+// @desc    Update practice name and headquarters contact information
 // @route   PUT /api/v1/practice-settings
 // @access  Admin
 const updatePracticeSettings = asyncHandler(async (req, res) => {
-  const { practice_name } = req.body;
+  const {
+    practice_name,
+    address1,
+    address2,
+    city,
+    state,
+    zipcode,
+    phone,
+    email,
+    website,
+  } = req.body;
 
   if (practice_name === undefined) {
     res.status(400);
@@ -33,6 +43,14 @@ const updatePracticeSettings = asyncHandler(async (req, res) => {
 
   const settings = await getOrCreate();
   settings.practice_name = practice_name;
+  if (address1 !== undefined) settings.address1 = address1 || null;
+  if (address2 !== undefined) settings.address2 = address2 || null;
+  if (city !== undefined) settings.city = city || null;
+  if (state !== undefined) settings.state = state || null;
+  if (zipcode !== undefined) settings.zipcode = zipcode || null;
+  if (phone !== undefined) settings.phone = phone || null;
+  if (email !== undefined) settings.email = email || null;
+  if (website !== undefined) settings.website = website || null;
   settings.updated_by = req.user._id;
   await settings.save();
   res.json(settings);

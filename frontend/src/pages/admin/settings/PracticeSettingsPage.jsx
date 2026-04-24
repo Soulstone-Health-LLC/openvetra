@@ -10,6 +10,14 @@ const PracticeSettingsPage = () => {
   const [saving, setSaving] = useState(false);
   const [removingLogo, setRemovingLogo] = useState(false);
   const [practiceName, setPracticeName] = useState("");
+  const [address1, setAddress1] = useState("");
+  const [address2, setAddress2] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [zipcode, setZipcode] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState(null);
   const [nameError, setNameError] = useState(null);
@@ -21,6 +29,14 @@ const PracticeSettingsPage = () => {
         const res = await practiceSettingsApi.get();
         setSettings(res.data);
         setPracticeName(res.data.practice_name ?? "");
+        setAddress1(res.data.address1 ?? "");
+        setAddress2(res.data.address2 ?? "");
+        setCity(res.data.city ?? "");
+        setState(res.data.state ?? "");
+        setZipcode(res.data.zipcode ?? "");
+        setPhone(res.data.phone ?? "");
+        setEmail(res.data.email ?? "");
+        setWebsite(res.data.website ?? "");
       } catch {
         toast.error("Failed to load practice settings.");
       } finally {
@@ -77,6 +93,14 @@ const PracticeSettingsPage = () => {
       }
       const nameRes = await practiceSettingsApi.update({
         practice_name: practiceName.trim(),
+        address1: address1.trim() || null,
+        address2: address2.trim() || null,
+        city: city.trim() || null,
+        state: state.trim() || null,
+        zipcode: zipcode.trim() || null,
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        website: website.trim() || null,
       });
       setSettings(nameRes.data);
       toast.success("Practice settings saved.");
@@ -136,13 +160,125 @@ const PracticeSettingsPage = () => {
                       <div className="invalid-feedback">{nameError}</div>
                     )}
                   </div>
+                  <div className="col-12" />
+                  <div className="col-sm-6">
+                    <label htmlFor="address1" className="form-label">
+                      Address Line 1
+                    </label>
+                    <input
+                      id="address1"
+                      name="address1"
+                      type="text"
+                      className="form-control"
+                      value={address1}
+                      maxLength={200}
+                      onChange={(e) => setAddress1(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-6">
+                    <label htmlFor="address2" className="form-label">
+                      Address Line 2
+                    </label>
+                    <input
+                      id="address2"
+                      name="address2"
+                      type="text"
+                      className="form-control"
+                      value={address2}
+                      maxLength={200}
+                      onChange={(e) => setAddress2(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="city" className="form-label">
+                      City
+                    </label>
+                    <input
+                      id="city"
+                      name="city"
+                      type="text"
+                      className="form-control"
+                      value={city}
+                      maxLength={100}
+                      onChange={(e) => setCity(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="state" className="form-label">
+                      State
+                    </label>
+                    <input
+                      id="state"
+                      name="state"
+                      type="text"
+                      className="form-control"
+                      value={state}
+                      maxLength={100}
+                      onChange={(e) => setState(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="zipcode" className="form-label">
+                      Zip Code
+                    </label>
+                    <input
+                      id="zipcode"
+                      name="zipcode"
+                      type="text"
+                      className="form-control"
+                      value={zipcode}
+                      maxLength={20}
+                      onChange={(e) => setZipcode(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="phone" className="form-label">
+                      Phone Number
+                    </label>
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      className="form-control"
+                      value={phone}
+                      maxLength={30}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="email" className="form-label">
+                      Email
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      className="form-control"
+                      value={email}
+                      maxLength={200}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-sm-4">
+                    <label htmlFor="website" className="form-label">
+                      Website
+                    </label>
+                    <input
+                      id="website"
+                      name="website"
+                      type="url"
+                      className="form-control"
+                      value={website}
+                      maxLength={200}
+                      onChange={(e) => setWebsite(e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* ── Practice Logo ─────────────────────────────────── */}
-          <div className="col-12">
+          {/* ── Practice Logo ─────────────────────────────────── */}          <div className="col-12">
             <div className="card">
               <div className="card-header fw-semibold">Practice Logo</div>
               <div className="card-body">

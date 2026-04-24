@@ -126,6 +126,14 @@ try {
   if (!existingSettings) {
     await PracticeSettings.create({
       practice_name: "Greenfield Veterinary Clinic",
+      address1: "1200 Oak Street",
+      address2: "Suite 100",
+      city: "Greenfield",
+      state: "IL",
+      zipcode: "62701",
+      phone: "(217) 555-0198",
+      email: "info@greenfieldvet.example.com",
+      website: "https://greenfieldvet.example.com",
     });
     console.log("  ✓ practice settings created");
   } else {

@@ -13,6 +13,15 @@ const practiceSettingsSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    // ── Headquarters contact information ─────────────────────────────────────
+    address1: { type: String, trim: true, default: null },
+    address2: { type: String, trim: true, default: null },
+    city: { type: String, trim: true, default: null },
+    state: { type: String, trim: true, default: null },
+    zipcode: { type: String, trim: true, default: null },
+    phone: { type: String, trim: true, default: null },
+    email: { type: String, trim: true, default: null },
+    website: { type: String, trim: true, default: null },
     updated_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

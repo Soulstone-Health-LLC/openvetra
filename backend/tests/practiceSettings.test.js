@@ -44,6 +44,14 @@ describe("GET /api/v1/practice-settings", () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("practice_name");
     expect(res.body).toHaveProperty("logo_url");
+    expect(res.body).toHaveProperty("address1");
+    expect(res.body).toHaveProperty("address2");
+    expect(res.body).toHaveProperty("city");
+    expect(res.body).toHaveProperty("state");
+    expect(res.body).toHaveProperty("zipcode");
+    expect(res.body).toHaveProperty("phone");
+    expect(res.body).toHaveProperty("email");
+    expect(res.body).toHaveProperty("website");
   });
 
   test("veterinarian can retrieve practice settings", async () => {
@@ -96,6 +104,65 @@ describe("PUT /api/v1/practice-settings", () => {
       .send({ practice_name: "Paws & Claws Veterinary" });
     expect(res.status).toBe(200);
     expect(res.body.practice_name).toBe("Paws & Claws Veterinary");
+  });
+
+  test("admin can update headquarters contact fields", async () => {
+    const payload = {
+      practice_name: "Paws & Claws Veterinary",
+      address1: "100 Main St",
+      address2: "Suite 5",
+      city: "Springfield",
+      state: "IL",
+      zipcode: "62701",
+      phone: "(217) 555-0100",
+      email: "contact@pawsandclaws.example.com",
+      website: "https://pawsandclaws.example.com",
+    };
+    const res = await request(app)
+      .put(BASE)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send(payload);
+    expect(res.status).toBe(200);
+    expect(res.body.address1).toBe("100 Main St");
+    expect(res.body.address2).toBe("Suite 5");
+    expect(res.body.city).toBe("Springfield");
+    expect(res.body.state).toBe("IL");
+    expect(res.body.zipcode).toBe("62701");
+    expect(res.body.phone).toBe("(217) 555-0100");
+    expect(res.body.email).toBe("contact@pawsandclaws.example.com");
+    expect(res.body.website).toBe("https://pawsandclaws.example.com");
+  });
+
+  test("headquarters fields are persisted — subsequent GET reflects them", async () => {
+    await request(app)
+      .put(BASE)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        practice_name: "Paws & Claws Veterinary",
+        city: "Springfield",
+        state: "IL",
+      });
+
+    const res = await request(app)
+      .get(BASE)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(res.body.city).toBe("Springfield");
+    expect(res.body.state).toBe("IL");
+  });
+
+  test("sending empty string for optional field stores null", async () => {
+    // First set a value
+    await request(app)
+      .put(BASE)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ practice_name: "Test Clinic", city: "Springfield" });
+    // Then clear it by sending empty string
+    const res = await request(app)
+      .put(BASE)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ practice_name: "Test Clinic", city: "" });
+    expect(res.status).toBe(200);
+    expect(res.body.city == null || res.body.city === "").toBe(true);
   });
 
   test("update is persisted — subsequent GET reflects new name", async () => {

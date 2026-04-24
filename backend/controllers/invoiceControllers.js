@@ -9,7 +9,6 @@ import Vaccination from "../models/vaccinationModel.js";
 import LabResult from "../models/labResultModel.js";
 import Prescription from "../models/prescriptionModel.js";
 import PracticeSettings from "../models/practiceSettingsModel.js";
-import Location from "../models/locationModel.js";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -115,7 +114,6 @@ const buildStatementPDF = (
   doc,
   {
     practice,
-    location,
     entity,
     entityType,
     charges,
@@ -235,16 +233,17 @@ const buildStatementPDF = (
 
   // ── left column: practice return address (left window zone) ───────────────
   let ly = 64;
-  if (location) {
-    const parts = [
-      location.address_line1,
-      location.address_line2,
-      [location.city, location.state].filter(Boolean).join(", ") +
-        (location.zip_code ? ` ${location.zip_code}` : ""),
-      location.phone,
-    ].filter(Boolean);
+  const _pCityState = [practice?.city, practice?.state].filter(Boolean).join(", ");
+  const _pCsz = [_pCityState, practice?.zipcode].filter(Boolean).join(" ") || null;
+  const returnAddressParts = [
+    practice?.address1,
+    practice?.address2,
+    _pCsz,
+    practice?.phone,
+  ].filter(Boolean);
+  if (returnAddressParts.length > 0) {
     doc.font("Helvetica").fontSize(8.5).fillColor(DGRAY);
-    parts.forEach((line) => {
+    returnAddressParts.forEach((line) => {
       doc.text(line, ML + 2, ly, { width: CW * 0.44 });
       ly += 12;
     });
@@ -555,20 +554,12 @@ const buildStatementPDF = (
     .fillColor(NAVY)
     .text(practiceName, ML, STUB_Y);
   let ay = STUB_Y + 15;
-  if (location) {
+  if (returnAddressParts.length > 0) {
     doc.font("Helvetica").fontSize(8.5).fillColor(DGRAY);
-    [
-      location.address_line1,
-      location.address_line2,
-      [location.city, location.state].filter(Boolean).join(", ") +
-        (location.zip_code ? ` ${location.zip_code}` : ""),
-      location.phone,
-    ]
-      .filter(Boolean)
-      .forEach((l) => {
-        doc.text(l, ML, ay, { width: CW * 0.44 });
-        ay += 12;
-      });
+    returnAddressParts.forEach((l) => {
+      doc.text(l, ML, ay, { width: CW * 0.44 });
+      ay += 12;
+    });
   }
 
   // right: remittance / payment box
@@ -653,10 +644,9 @@ const getClientStatement = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/invoices/client/:clientId/pdf
 // @access  Admin, Super User, Veterinarian, Receptionist
 const getClientStatementPDF = asyncHandler(async (req, res) => {
-  const [client, practice, location] = await Promise.all([
+  const [client, practice] = await Promise.all([
     Client.findById(req.params.clientId),
     PracticeSettings.findOne(),
-    Location.findOne({ is_active: true }).sort({ createdAt: 1 }),
   ]);
   if (!client) {
     res.status(404);
@@ -708,7 +698,6 @@ const getClientStatementPDF = asyncHandler(async (req, res) => {
   doc.pipe(res);
   buildStatementPDF(doc, {
     practice,
-    location,
     entity: client,
     entityType: "client",
     charges,
@@ -745,10 +734,9 @@ const getPatientStatement = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/invoices/patient/:patientId/pdf
 // @access  Admin, Super User, Veterinarian, Receptionist
 const getPatientStatementPDF = asyncHandler(async (req, res) => {
-  const [patient, practice, location] = await Promise.all([
+  const [patient, practice] = await Promise.all([
     Patient.findById(req.params.patientId),
     PracticeSettings.findOne(),
-    Location.findOne({ is_active: true }).sort({ createdAt: 1 }),
   ]);
   if (!patient) {
     res.status(404);
@@ -800,7 +788,6 @@ const getPatientStatementPDF = asyncHandler(async (req, res) => {
   doc.pipe(res);
   buildStatementPDF(doc, {
     practice,
-    location,
     entity: patient,
     entityType: "patient",
     charges,
