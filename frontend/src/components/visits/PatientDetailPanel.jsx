@@ -800,7 +800,7 @@ const PatientDetailPanel = ({
                 <i className="bi bi-shield-plus me-2" aria-hidden="true" />
                 Vaccinations
                 <span className="badge bg-secondary ms-2">
-                  {vaccinations.length}
+                  {vaccinations.filter((v) => v.status !== "in error").length}
                 </span>
               </span>
             </div>
@@ -813,7 +813,14 @@ const PatientDetailPanel = ({
                 <ul className="list-unstyled mb-0">
                   {vaccinations.map((v) => (
                     <li key={v._id} className="py-1 border-bottom">
-                      <div className="small fw-semibold">{v.vaccine_name}</div>
+                      <div
+                        className={`small fw-semibold${v.status === "in error" ? " text-decoration-line-through opacity-50" : ""}`}
+                      >
+                        {v.vaccine_name}
+                        {v.status === "in error" && (
+                          <span className="badge bg-danger ms-1">In Error</span>
+                        )}
+                      </div>
                       <div className="small text-secondary">
                         Given {formatDate(v.administered_at)}
                         {v.due_date && ` · Due ${formatDate(v.due_date)}`}

@@ -227,8 +227,15 @@ const VaccinationsTab = ({
                         className="btn btn-link p-0 text-start"
                         onClick={() => onEdit(v)}
                       >
-                        <span className="btn-link">{v.vaccine_name}</span>
+                        <span
+                          className={`btn-link${v.status === "in error" ? " text-decoration-line-through opacity-50" : ""}`}
+                        >
+                          {v.vaccine_name}
+                        </span>
                       </button>
+                      {v.status === "in error" && (
+                        <span className="badge bg-danger ms-2">In Error</span>
+                      )}
                     </td>
                     <td>{formatDate(v.administered_at)}</td>
                     <td>
@@ -1203,6 +1210,7 @@ const PatientDetailPage = () => {
     prescriptions: prescriptions.filter((p) => p.status === "active").length,
     "lab-orders": labOrders.filter((r) => r.status === "final").length,
     vaccinations: vaccinations.filter((v) => {
+      if (v.status === "in error") return false;
       if (!v.due_date) return false;
       const due = new Date(v.due_date);
       if (due < todayStart) return !v.hidden_from_overdue;

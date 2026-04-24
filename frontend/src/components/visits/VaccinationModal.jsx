@@ -28,6 +28,7 @@ const EMPTY = {
   unit_price: "",
   is_taxable: false,
   tax_rate: 0,
+  entered_in_error: false,
 };
 
 const fmt = (iso) =>
@@ -154,6 +155,7 @@ const VaccinationModal = ({
               unit_price: item.unit_price ?? "",
               is_taxable: item.is_taxable ?? false,
               tax_rate: item.tax_rate ?? 0,
+              entered_in_error: item.status === "in error",
             }
           : EMPTY,
       );
@@ -270,6 +272,9 @@ const VaccinationModal = ({
           form.unit_price !== "" ? Number(form.unit_price) : undefined,
         is_taxable: form.is_taxable,
         tax_rate: form.is_taxable ? Number(form.tax_rate) || 0 : 0,
+        ...(item
+          ? { status: form.entered_in_error ? "in error" : "recorded" }
+          : {}),
       };
       const res = item
         ? await vaccinationsApi.update(item._id, payload)
@@ -700,6 +705,33 @@ const VaccinationModal = ({
                     </div>
                   )}
                 </div>
+
+                {/* ── Entered in Error (edit mode only) ──────────── */}
+                {item && (
+                  <div className="mt-3">
+                    <hr className="mb-2" />
+                    <div className="form-check">
+                      <input
+                        type="checkbox"
+                        id="vax-entered_in_error"
+                        name="entered_in_error"
+                        className="form-check-input"
+                        checked={form.entered_in_error}
+                        onChange={handleChange}
+                      />
+                      <label
+                        className="form-check-label text-danger fw-semibold"
+                        htmlFor="vax-entered_in_error"
+                      >
+                        This record was entered in error
+                      </label>
+                      <div className="form-text">
+                        Marks this vaccine as erroneous — excludes it from the
+                        health record and reverses any billing.
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="modal-footer">
