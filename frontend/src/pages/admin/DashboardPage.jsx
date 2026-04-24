@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import * as dashboardApi from "../../api/dashboard.js";
+import AppointmentFormModal from "../../components/appointments/AppointmentFormModal.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -35,41 +36,31 @@ const StatCard = ({
   loading,
 }) => (
   <div className="col-sm-6 col-xl-3">
-    <div className="card h-100">
-      <div className="card-body d-flex align-items-center gap-3 py-3">
-        <div
-          className={`rounded-circle d-flex align-items-center justify-content-center flex-shrink-0`}
-          style={{
-            width: 48,
-            height: 48,
-            background: `rgba(var(--bs-${color}-rgb), 0.15)`,
-          }}
-          aria-hidden="true"
-        >
+    <div className={`card border-${color} h-100`}>
+      <div className="card-body">
+        <div className="d-flex align-items-center gap-2 mb-2">
           <i
-            className={`bi ${icon} fs-5`}
-            style={{ color: `var(--bs-${color})` }}
+            className={`bi bi-${icon} fs-5 text-${color}`}
+            aria-hidden="true"
           />
+          <h6 className="mb-0 text-muted small text-uppercase fw-semibold">
+            {label}
+          </h6>
         </div>
-        <div className="min-w-0">
-          <div className="small text-white-50">{label}</div>
+        <div className="fs-3 fw-bold">
           {loading ? (
             <div className="placeholder-glow">
-              <span className="placeholder col-4" />
+              <span className="placeholder col-6" />
             </div>
           ) : (
-            <div className="fs-4 fw-semibold lh-1">{value ?? "—"}</div>
+            (value ?? "—")
           )}
         </div>
       </div>
       {linkTo && (
-        <div className="card-footer border-top-0 pt-0 pb-2 px-3">
-          <Link
-            to={linkTo}
-            className="small text-decoration-none"
-            style={{ color: `var(--bs-${color})` }}
-          >
-            View all <i className="bi bi-arrow-right" aria-hidden="true" />
+        <div className="card-footer bg-transparent border-0 pt-0 pb-3 px-3">
+          <Link to={linkTo} className={`btn btn-sm btn-outline-${color} w-100`}>
+            View all <i className="bi bi-arrow-right ms-1" aria-hidden="true" />
           </Link>
         </div>
       )}
@@ -89,6 +80,7 @@ const DashboardPage = () => {
   const [todayAppts, setTodayAppts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [editApptId, setEditApptId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,34 +118,30 @@ const DashboardPage = () => {
       {/* ── summary cards ─────────────────────────────────────── */}
       <div className="row g-3 mb-4">
         <StatCard
-          icon="bi-heart-pulse-fill"
+          icon="heart-pulse-fill"
           label="Active Patients"
           value={stats.activePatients}
-          linkTo="/admin/patients"
           loading={loading}
         />
         <StatCard
-          icon="bi-calendar-check-fill"
+          icon="calendar-check-fill"
           label="Today's Appointments"
           value={stats.todayAppointments}
-          linkTo="/admin/appointments"
-          color="info"
+          color="primary"
           loading={loading}
         />
         <StatCard
-          icon="bi-shield-plus"
+          icon="shield-plus"
           label="Vaccinations Due (30 days)"
           value={stats.vaccinationsDue}
-          linkTo="/admin/vaccinations"
-          color="warning"
+          color="primary"
           loading={loading}
         />
         <StatCard
-          icon="bi-clipboard2-pulse-fill"
+          icon="clipboard2-pulse-fill"
           label="Open Visits"
           value={stats.openVisits}
-          linkTo="/admin/visits"
-          color="danger"
+          color="primary"
           loading={loading}
         />
       </div>
@@ -217,13 +205,19 @@ const DashboardPage = () => {
                     return (
                       <tr key={appt._id}>
                         <td className="text-nowrap">
-                          {formatTime(appt.scheduled_at)}
+                          <button
+                            type="button"
+                            className="btn btn-link p-0 text-decoration-none"
+                            onClick={() => setEditApptId(appt._id)}
+                          >
+                            {formatTime(appt.scheduled_at)}
+                          </button>
                         </td>
                         <td>
                           {patient ? (
                             <Link
                               to={`/admin/patients/${patient._id}`}
-                              className="text-decoration-none fw-medium"
+                              className="btn-link fw-medium"
                             >
                               {patient.name}
                             </Link>
@@ -235,13 +229,7 @@ const DashboardPage = () => {
                         <td className="text-truncate" style={{ maxWidth: 200 }}>
                           {appt.reason || "—"}
                         </td>
-                        <td>
-                          <span
-                            className={`badge bg-${STATUS_BADGE[appt.status] ?? "secondary"}`}
-                          >
-                            {appt.status}
-                          </span>
-                        </td>
+                        <td>{capitalize(appt.status)}</td>
                       </tr>
                     );
                   })}
@@ -251,6 +239,13 @@ const DashboardPage = () => {
           )}
         </div>
       </div>
+      <AppointmentFormModal
+        show={!!editApptId}
+        appointmentId={editApptId}
+        onClose={() => setEditApptId(null)}
+        onSaved={() => setEditApptId(null)}
+        onDeleted={() => setEditApptId(null)}
+      />
     </div>
   );
 };
