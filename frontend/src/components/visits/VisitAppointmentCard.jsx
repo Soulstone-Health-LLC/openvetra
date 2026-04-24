@@ -84,6 +84,24 @@ const VisitAppointmentCard = ({
 
   // ── render ────────────────────────────────────────────────────────────────
 
+  const isCancelled = status === "cancelled";
+  const isNoShow = status === "no-show";
+  const isDimmed = isCancelled || isNoShow;
+
+  const dimmedStyle = isCancelled
+    ? {
+        backgroundColor: "#f8f9fa",
+        borderLeftColor: STATUS_COLORS["cancelled"],
+        opacity: 0.75,
+      }
+    : isNoShow
+      ? {
+          backgroundColor: "#fff5f5",
+          borderLeftColor: STATUS_COLORS["no-show"],
+          opacity: 0.8,
+        }
+      : {};
+
   return (
     <div
       className={`card mb-2 visit-appt-card${isSelected ? " selected" : ""}`}
@@ -92,6 +110,7 @@ const VisitAppointmentCard = ({
         borderLeft: "4px solid #6f42c1",
         transition: "background-color 0.15s",
         backgroundColor: isSelected ? "rgba(13,110,253,0.06)" : undefined,
+        ...dimmedStyle,
       }}
       onClick={onClick}
       role="button"
@@ -130,7 +149,10 @@ const VisitAppointmentCard = ({
             </div>
             <div
               className="fw-semibold text-truncate"
-              style={{ maxWidth: "75%" }}
+              style={{
+                maxWidth: "75%",
+                textDecoration: isDimmed ? "line-through" : "none",
+              }}
             >
               {patient?.name ?? "Unknown Patient"}
             </div>

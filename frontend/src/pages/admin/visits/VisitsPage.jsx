@@ -125,6 +125,10 @@ const VisitsPage = () => {
   const [visitStatusFilter, setVisitStatusFilter] = useState(() =>
     Array.isArray(prefs.visitStatuses) ? prefs.visitStatuses : [],
   );
+  const [showCancelled, setShowCancelled] = useState(
+    () => prefs.showCancelled ?? false,
+  );
+  const [showNoShow, setShowNoShow] = useState(() => prefs.showNoShow ?? false);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // ── data ───────────────────────────────────────────────────────────────────
@@ -155,6 +159,8 @@ const VisitsPage = () => {
           locations: locationFilter,
           appointmentStatuses: appointmentStatusFilter,
           visitStatuses: visitStatusFilter,
+          showCancelled,
+          showNoShow,
         }),
       );
     } catch {
@@ -165,6 +171,8 @@ const VisitsPage = () => {
     locationFilter,
     appointmentStatusFilter,
     visitStatusFilter,
+    showCancelled,
+    showNoShow,
   ]);
 
   // ── load lookup data (once on mount) ───────────────────────────────────────
@@ -282,6 +290,8 @@ const VisitsPage = () => {
     };
     return [...appointments]
       .filter((a) => {
+        if (a.status === "cancelled" && !showCancelled) return false;
+        if (a.status === "no-show" && !showNoShow) return false;
         if (
           appointmentStatusFilter.length > 0 &&
           !appointmentStatusFilter.includes(a.status)
@@ -300,7 +310,14 @@ const VisitsPage = () => {
         item: a,
       }))
       .sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
-  }, [appointments, appointmentStatusFilter, visitStatusFilter, visitMap]);
+  }, [
+    appointments,
+    appointmentStatusFilter,
+    visitStatusFilter,
+    visitMap,
+    showCancelled,
+    showNoShow,
+  ]);
 
   // ── stats (derived) ────────────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -398,13 +415,17 @@ const VisitsPage = () => {
     setLocationFilter([]);
     setAppointmentStatusFilter([]);
     setVisitStatusFilter([]);
+    setShowCancelled(false);
+    setShowNoShow(false);
   };
 
   const activeFilterCount =
     providerFilter.length +
     locationFilter.length +
     appointmentStatusFilter.length +
-    visitStatusFilter.length;
+    visitStatusFilter.length +
+    (showCancelled ? 1 : 0) +
+    (showNoShow ? 1 : 0);
 
   // ── card callbacks ─────────────────────────────────────────────────────────
   const handleStatusChange = (updatedAppt) => {
@@ -598,6 +619,30 @@ const VisitsPage = () => {
           </button>
         ))}
 
+        {showCancelled && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => setShowCancelled(false)}
+            aria-label="Hide cancelled appointments"
+          >
+            Show Cancelled
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        )}
+        {showNoShow && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => setShowNoShow(false)}
+            aria-label="Hide no-show appointments"
+          >
+            Show No-Show
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        )}
         {activeFilterCount > 0 && (
           <button
             type="button"
@@ -773,6 +818,46 @@ const VisitsPage = () => {
                   </label>
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <span className="form-label d-block fw-semibold mb-2">
+              Visibility
+            </span>
+            <div className="d-flex flex-wrap gap-1">
+              <div>
+                <input
+                  type="checkbox"
+                  className="btn-check"
+                  id="vvis-cancelled"
+                  autoComplete="off"
+                  checked={showCancelled}
+                  onChange={() => setShowCancelled((v) => !v)}
+                />
+                <label
+                  className="btn btn-sm btn-outline-secondary"
+                  htmlFor="vvis-cancelled"
+                >
+                  Show Cancelled
+                </label>
+              </div>
+              <div>
+                <input
+                  type="checkbox"
+                  className="btn-check"
+                  id="vvis-noshow"
+                  autoComplete="off"
+                  checked={showNoShow}
+                  onChange={() => setShowNoShow((v) => !v)}
+                />
+                <label
+                  className="btn btn-sm btn-outline-secondary"
+                  htmlFor="vvis-noshow"
+                >
+                  Show No-Show
+                </label>
+              </div>
             </div>
           </div>
 
