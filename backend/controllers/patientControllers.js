@@ -1,5 +1,11 @@
 import asyncHandler from "express-async-handler";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
 import Patient from "../models/patientModel.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import Visit from "../models/visitModel.js";
 import Vaccination from "../models/vaccinationModel.js";
 import Prescription from "../models/prescriptionModel.js";
@@ -324,6 +330,67 @@ const getPatientsByClient = asyncHandler(async (req, res) => {
   res.json(patients);
 });
 
+// ─── UPLOAD PATIENT PHOTO ──────────────────────────────────────────────────────
+// @desc    Upload or replace a patient photo
+// @route   POST /api/v1/patients/:id/photo
+// @access  Admin, Staff
+const uploadPatientPhoto = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    res.status(400);
+    throw new Error("No file uploaded");
+  }
+
+  const patient = await Patient.findById(req.params.id);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found");
+  }
+
+  // Delete old photo from disk if one exists
+  if (patient.photo_url) {
+    const oldPath = path.join(
+      __dirname,
+      "..",
+      patient.photo_url.replace(/^\//, ""),
+    );
+    fs.unlink(oldPath, () => {}); // fire-and-forget
+  }
+
+  patient.photo_url = `/uploads/patients/${req.file.filename}`;
+  patient.updated_by = req.user._id;
+  patient._changedBy = req.user._id;
+  await patient.save();
+
+  res.json({ photo_url: patient.photo_url });
+});
+
+// ─── CLEAR PATIENT PHOTO ───────────────────────────────────────────────────────
+// @desc    Remove a patient’s photo
+// @route   DELETE /api/v1/patients/:id/photo
+// @access  Admin, Staff
+const clearPatientPhoto = asyncHandler(async (req, res) => {
+  const patient = await Patient.findById(req.params.id);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found");
+  }
+
+  if (patient.photo_url) {
+    const oldPath = path.join(
+      __dirname,
+      "..",
+      patient.photo_url.replace(/^\//, ""),
+    );
+    fs.unlink(oldPath, () => {}); // fire-and-forget
+    patient.photo_url = null;
+    patient.updated_by = req.user._id;
+    patient._changedBy = req.user._id;
+    await patient.save();
+  }
+
+  res.json({ message: "Photo removed" });
+});
+
 export {
   createPatient,
   getPatients,
@@ -332,4 +399,6 @@ export {
   markDeceased,
   getTimeline,
   getPatientsByClient,
+  uploadPatientPhoto,
+  clearPatientPhoto,
 };

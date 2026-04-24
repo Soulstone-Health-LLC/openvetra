@@ -118,7 +118,11 @@ const PatientClientPicker = ({
       : null;
     return (
       <div className="col-12">
-        <PatientCard patient={selectedPatient ?? { name: "Unknown patient" }} primaryClient={primaryClient} className="mb-0" />
+        <PatientCard
+          patient={selectedPatient ?? { name: "Unknown patient" }}
+          primaryClient={primaryClient}
+          className="mb-0"
+        />
       </div>
     );
   }
@@ -131,29 +135,56 @@ const PatientClientPicker = ({
           {patientId ? (
             /* ── Selected display ──────────────────────────────── */
             <div className="d-flex align-items-start justify-content-between gap-3">
-              <div>
-                <div className="fw-semibold">
-                  {selectedPatient?.name ?? "Unknown patient"}
-                  {selectedPatient?.species && (
-                    <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                      {selectedPatient.species}
-                    </span>
-                  )}
-                  {selectedPatient?.breed && (
-                    <span className="text-muted small ms-2">
-                      · {selectedPatient.breed}
-                    </span>
+              <div className="d-flex align-items-center gap-2">
+                {/* Patient photo circle */}
+                <div
+                  className="rounded-circle flex-shrink-0 overflow-hidden d-flex align-items-center justify-content-center"
+                  style={{
+                    width: 40,
+                    height: 40,
+                    background: selectedPatient?.photo_url
+                      ? "transparent"
+                      : "rgba(98,89,202,0.45)",
+                  }}
+                  aria-hidden="true"
+                >
+                  {selectedPatient?.photo_url ? (
+                    <img
+                      src={selectedPatient.photo_url}
+                      alt=""
+                      style={{ width: 40, height: 40, objectFit: "cover" }}
+                    />
+                  ) : (
+                    <i
+                      className="bi bi-paw-fill text-white"
+                      style={{ fontSize: "1rem" }}
+                    />
                   )}
                 </div>
-                {selectedClient && (
-                  <div className="text-muted small mt-1">
-                    <i className="bi bi-person me-1" aria-hidden="true" />
-                    {selectedClient.first_name} {selectedClient.last_name}
-                    {selectedClient.email && (
-                      <span className="ms-1">· {selectedClient.email}</span>
+                <div>
+                  <div className="fw-semibold">
+                    {selectedPatient?.name ?? "Unknown patient"}
+                    {selectedPatient?.species && (
+                      <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
+                        {selectedPatient.species}
+                      </span>
+                    )}
+                    {selectedPatient?.breed && (
+                      <span className="text-muted small ms-2">
+                        · {selectedPatient.breed}
+                      </span>
                     )}
                   </div>
-                )}
+                  {selectedClient && (
+                    <div className="text-muted small mt-1">
+                      <i className="bi bi-person me-1" aria-hidden="true" />
+                      {selectedClient.first_name} {selectedClient.last_name}
+                      {selectedClient.email && (
+                        <span className="ms-1">· {selectedClient.email}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
@@ -263,28 +294,63 @@ const PatientClientPicker = ({
                               }}
                               onMouseDown={() => handleSelectPatient(p)}
                             >
-                              <div>
-                                <span className="fw-semibold">{p.name}</span>
-                                {p.species && (
-                                  <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                                    {p.species}
-                                  </span>
-                                )}
-                                {p.breed && (
-                                  <span className="text-muted small ms-2">
-                                    · {p.breed}
-                                  </span>
-                                )}
-                              </div>
-                              {owner && (
-                                <div className="text-muted small">
-                                  <i
-                                    className="bi bi-person me-1"
-                                    aria-hidden="true"
-                                  />
-                                  {owner.first_name} {owner.last_name}
+                              <div className="d-flex align-items-center gap-2">
+                                {/* Patient photo circle */}
+                                <div
+                                  className="rounded-circle flex-shrink-0 overflow-hidden d-flex align-items-center justify-content-center"
+                                  style={{
+                                    width: 36,
+                                    height: 36,
+                                    background: p.photo_url
+                                      ? "transparent"
+                                      : "rgba(98,89,202,0.45)",
+                                  }}
+                                  aria-hidden="true"
+                                >
+                                  {p.photo_url ? (
+                                    <img
+                                      src={p.photo_url}
+                                      alt=""
+                                      style={{
+                                        width: 36,
+                                        height: 36,
+                                        objectFit: "cover",
+                                      }}
+                                    />
+                                  ) : (
+                                    <i
+                                      className="bi bi-paw-fill text-white"
+                                      style={{ fontSize: "0.85rem" }}
+                                    />
+                                  )}
                                 </div>
-                              )}
+                                <div>
+                                  <div>
+                                    <span className="fw-semibold">
+                                      {p.name}
+                                    </span>
+                                    {p.species && (
+                                      <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
+                                        {p.species}
+                                      </span>
+                                    )}
+                                    {p.breed && (
+                                      <span className="text-muted small ms-2">
+                                        · {p.breed}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {owner && (
+                                    <div className="text-muted small">
+                                      <i
+                                        className="bi bi-person me-1"
+                                        aria-hidden="true"
+                                      />
+                                      {owner.first_name} {owner.last_name}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </li>
                           );
                         })}

@@ -86,14 +86,29 @@ const getAppointments = asyncHandler(async (req, res) => {
 
   const pipeline = [{ $match: filter }];
 
-  // Embed patient name so the frontend doesn't need a separate patients fetch
+  // Embed patient data so the frontend doesn't need a separate patients fetch
   pipeline.push(
     {
       $lookup: {
         from: "patients",
         localField: "patient_id",
         foreignField: "_id",
-        pipeline: [{ $project: { name: 1 } }],
+        pipeline: [
+          {
+            $project: {
+              name: 1,
+              species: 1,
+              breed: 1,
+              sex: 1,
+              is_altered: 1,
+              is_deceased: 1,
+              date_of_birth: 1,
+              approximate_age: 1,
+              microchip_number: 1,
+              photo_url: 1,
+            },
+          },
+        ],
         as: "patientArr",
       },
     },

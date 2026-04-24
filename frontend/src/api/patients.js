@@ -9,3 +9,8 @@ export const update = (id, data) => api.put(`/patients/${id}`, data);
 export const markDeceased = (id, data) =>
   api.put(`/patients/${id}/deceased`, data);
 export const getTimeline = (id) => api.get(`/patients/${id}/timeline`);
+export const uploadPhoto = (id, formData) =>
+  api.post(`/patients/${id}/photo`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+export const clearPhoto = (id) => api.delete(`/patients/${id}/photo`);

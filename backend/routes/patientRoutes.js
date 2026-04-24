@@ -7,9 +7,15 @@ import {
   markDeceased,
   getTimeline,
   getPatientsByClient,
+  uploadPatientPhoto,
+  clearPatientPhoto,
 } from "../controllers/patientControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
+import {
+  uploadAvatar,
+  resizePatientPhoto,
+} from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -23,7 +29,21 @@ router.get(
   requireRole(...allStaff),
   getPatientsByClient,
 );
+router.post(
+  "/:id/photo",
+  protect,
+  requireRole(...allStaff),
+  uploadAvatar,
+  resizePatientPhoto,
+  uploadPatientPhoto,
+);
 
+router.delete(
+  "/:id/photo",
+  protect,
+  requireRole(...allStaff),
+  clearPatientPhoto,
+);
 router.put(
   "/:id/deceased",
   protect,

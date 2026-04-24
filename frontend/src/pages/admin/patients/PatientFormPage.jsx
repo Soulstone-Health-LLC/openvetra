@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import ClientPicker from "../../../components/common/ClientPicker.jsx";
@@ -53,6 +53,13 @@ const PatientFormPage = () => {
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState(null);
 
+  // Photo state
+  const [pendingPhoto, setPendingPhoto] = useState(null); // File — only used on create
+  const [pendingPhotoPreview, setPendingPhotoPreview] = useState(null); // object URL
+  const [existingPhotoUrl, setExistingPhotoUrl] = useState(null); // from DB on edit
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const photoInputRef = useRef(null);
+
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -72,6 +79,7 @@ const PatientFormPage = () => {
 
         if (!isNew) {
           const p = results[2].data;
+          setExistingPhotoUrl(p.photo_url ?? null);
           setForm({
             name: p.name ?? "",
             species: p.species ?? "",
@@ -103,6 +111,65 @@ const PatientFormPage = () => {
       cancelled = true;
     };
   }, [id, isNew]);
+
+  // ── photo helpers ──────────────────────────────────────────────────────
+
+  const handlePhotoFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (!file) return;
+
+    // Client-side validation
+    if (!file.type.match(/^image\/(jpeg|png)$/)) {
+      toast.error("Only JPEG and PNG files are allowed.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Photo must be smaller than 5 MB.");
+      return;
+    }
+
+    if (isNew) {
+      // On create: stage locally — will upload after patient is saved
+      if (pendingPhotoPreview) URL.revokeObjectURL(pendingPhotoPreview);
+      setPendingPhoto(file);
+      setPendingPhotoPreview(URL.createObjectURL(file));
+    } else {
+      // On edit: upload immediately
+      setPhotoUploading(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await patientsApi.uploadPhoto(id, fd);
+        setExistingPhotoUrl(res.data.photo_url);
+        toast.success("Photo updated.");
+      } catch (err) {
+        toast.error(err?.response?.data?.message ?? "Failed to upload photo.");
+      } finally {
+        setPhotoUploading(false);
+      }
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (isNew) {
+      if (pendingPhotoPreview) URL.revokeObjectURL(pendingPhotoPreview);
+      setPendingPhoto(null);
+      setPendingPhotoPreview(null);
+      return;
+    }
+    // Edit mode: remove from server
+    setPhotoUploading(true);
+    try {
+      await patientsApi.clearPhoto(id);
+      setExistingPhotoUrl(null);
+      toast.success("Photo removed.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to remove photo.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
 
   // ── form logic ────────────────────────────────────────────────────────────
 
@@ -162,6 +229,19 @@ const PatientFormPage = () => {
       const result = isNew
         ? await patientsApi.create(payload)
         : await patientsApi.update(id, payload);
+
+      // On create: upload photo if one was staged
+      if (isNew && pendingPhoto) {
+        try {
+          const fd = new FormData();
+          fd.append("file", pendingPhoto);
+          const photoRes = await patientsApi.uploadPhoto(result.data._id, fd);
+          setExistingPhotoUrl(photoRes.data.photo_url);
+        } catch {
+          // Non-fatal — patient was created; show a soft warning
+          toast.warn("Patient created, but photo upload failed.");
+        }
+      }
 
       toast.success(isNew ? "Patient created." : "Patient saved.");
       navigate(`/admin/patients/${result.data._id}`);
@@ -518,6 +598,96 @@ const PatientFormPage = () => {
                   value={form.notes}
                   onChange={handleChange}
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* ── Photo ────────────────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Patient Photo</div>
+              <div className="card-body">
+                <div className="d-flex align-items-center gap-4 flex-wrap">
+                  {/* Circle preview */}
+                  <div
+                    className="rounded-circle overflow-hidden d-flex align-items-center justify-content-center flex-shrink-0"
+                    style={{
+                      width: 80,
+                      height: 80,
+                      background:
+                        pendingPhotoPreview || existingPhotoUrl
+                          ? "transparent"
+                          : "rgba(98,89,202,0.45)",
+                    }}
+                    aria-hidden="true"
+                  >
+                    {pendingPhotoPreview || existingPhotoUrl ? (
+                      <img
+                        src={pendingPhotoPreview ?? existingPhotoUrl}
+                        alt=""
+                        style={{ width: 80, height: 80, objectFit: "cover" }}
+                      />
+                    ) : (
+                      <i
+                        className="bi bi-paw-fill text-white"
+                        style={{ fontSize: "2rem" }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="d-flex gap-2 flex-wrap align-items-center">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary"
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={photoUploading}
+                    >
+                      {photoUploading ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-1"
+                            aria-hidden="true"
+                          />
+                          Uploading…
+                        </>
+                      ) : pendingPhotoPreview || existingPhotoUrl ? (
+                        <>
+                          <i
+                            className="bi bi-arrow-repeat me-1"
+                            aria-hidden="true"
+                          />
+                          Change Photo
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-camera me-1" aria-hidden="true" />
+                          Upload Photo
+                        </>
+                      )}
+                    </button>
+                    {(pendingPhotoPreview || existingPhotoUrl) && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger"
+                        onClick={handleRemovePhoto}
+                        disabled={photoUploading}
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      className="d-none"
+                      onChange={handlePhotoFileChange}
+                    />
+                    <span className="text-muted small">
+                      JPEG or PNG, max 5 MB
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

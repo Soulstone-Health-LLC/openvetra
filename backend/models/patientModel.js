@@ -79,6 +79,10 @@ const patientSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    photo_url: {
+      type: String,
+      default: null,
+    },
     created_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

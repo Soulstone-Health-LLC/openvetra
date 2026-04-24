@@ -139,3 +139,27 @@ export const resizeAvatar = async (req, res, next) => {
     next(err);
   }
 };
+
+// ─── PATIENT PHOTO UPLOAD ─────────────────────────────────────────────────────
+// Storage directory for patient photos: backend/uploads/patients/
+const PATIENT_PHOTO_DIR = path.join(__dirname, "..", "uploads", "patients");
+fs.mkdirSync(PATIENT_PHOTO_DIR, { recursive: true });
+
+// Reuses the same memory-storage multer instance as avatars (same fileFilter + 5 MB limit).
+// Resize to 400×400 cover JPEG at 80% quality for better display quality in cards.
+export const resizePatientPhoto = async (req, res, next) => {
+  if (!req.file) return next();
+  try {
+    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+    const filepath = path.join(PATIENT_PHOTO_DIR, filename);
+    await sharp(req.file.buffer)
+      .resize(400, 400, { fit: "cover", position: "centre" })
+      .jpeg({ quality: 80 })
+      .toFile(filepath);
+    req.file.filename = filename;
+    req.file.path = filepath;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};

@@ -303,70 +303,97 @@ const PatientDetailPanel = ({
       {/* ── patient header ─────────────────────────────────────── */}
       <div className="card-body border-bottom pb-3">
         <div className="d-flex align-items-start justify-content-between gap-2">
-          <div className="min-w-0 flex-grow-1">
-            <h2 className="h5 mb-1 fw-bold">
-              <Link
-                to={`/admin/patients/${patient._id}`}
-                className="btn btn-link p-0 h5 fw-bold text-start text-decoration-none"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {patient.name}
-              </Link>
-              {patient.is_deceased && (
-                <span
-                  className="badge text-bg-dark ms-2 fw-normal"
-                  style={{ fontSize: "0.7rem" }}
-                >
-                  Deceased
-                </span>
+          <div className="d-flex align-items-start gap-3 min-w-0 flex-grow-1">
+            {/* Patient photo circle */}
+            <div
+              className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+              style={{
+                width: 52,
+                height: 52,
+                background: patient.photo_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
+              aria-hidden="true"
+            >
+              {patient.photo_url ? (
+                <img
+                  src={patient.photo_url}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-paw-fill text-white"
+                  style={{ fontSize: "1.3rem" }}
+                />
               )}
-            </h2>
-            <div className="small mb-2" style={{ color: "#212529" }}>
-              <i className="bi bi-heart-pulse me-1" aria-hidden="true" />
-              {[
-                SPECIES_LABELS[patient.species] ?? patient.species,
-                patient.breed,
-                patient.sex && patient.sex !== "unknown"
-                  ? patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1)
-                  : null,
-                patient.is_altered ? "Altered" : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
             </div>
-            <div className="small" style={{ color: "#212529" }}>
-              {client && (
-                <span className="me-3">
-                  <i className="bi bi-person me-1" aria-hidden="true" />
-                  {client.first_name} {client.last_name}
-                </span>
-              )}
-              {age && (
-                <span className="me-3">
-                  <i className="bi bi-cake me-1" aria-hidden="true" />
-                  {age}
-                  {patient.date_of_birth && (
-                    <span
-                      className="ms-1 text-secondary"
-                      style={{ fontSize: "0.78em" }}
-                    >
-                      ({formatDate(patient.date_of_birth)})
-                    </span>
-                  )}
-                </span>
-              )}
-              {!age && patient.approximate_age && (
-                <span className="me-3">
-                  <i className="bi bi-cake me-1" aria-hidden="true" />~
-                  {patient.approximate_age}
-                </span>
-              )}
-              {patient.microchip_number && (
-                <span>
-                  <i className="bi bi-cpu me-1" aria-hidden="true" />
-                  {patient.microchip_number}
-                </span>
-              )}
+            <div className="min-w-0 flex-grow-1">
+              <h2 className="h5 mb-1 fw-bold">
+                <Link
+                  to={`/admin/patients/${patient._id}`}
+                  className="btn btn-link p-0 h5 fw-bold text-start text-decoration-none"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {patient.name}
+                </Link>
+                {patient.is_deceased && (
+                  <span
+                    className="badge text-bg-dark ms-2 fw-normal"
+                    style={{ fontSize: "0.7rem" }}
+                  >
+                    Deceased
+                  </span>
+                )}
+              </h2>
+              <div className="small mb-2" style={{ color: "#212529" }}>
+                <i className="bi bi-heart-pulse me-1" aria-hidden="true" />
+                {[
+                  SPECIES_LABELS[patient.species] ?? patient.species,
+                  patient.breed,
+                  patient.sex && patient.sex !== "unknown"
+                    ? patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1)
+                    : null,
+                  patient.is_altered ? "Altered" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+              <div className="small" style={{ color: "#212529" }}>
+                {client && (
+                  <span className="me-3">
+                    <i className="bi bi-person me-1" aria-hidden="true" />
+                    {client.first_name} {client.last_name}
+                  </span>
+                )}
+                {age && (
+                  <span className="me-3">
+                    <i className="bi bi-cake me-1" aria-hidden="true" />
+                    {age}
+                    {patient.date_of_birth && (
+                      <span
+                        className="ms-1 text-secondary"
+                        style={{ fontSize: "0.78em" }}
+                      >
+                        ({formatDate(patient.date_of_birth)})
+                      </span>
+                    )}
+                  </span>
+                )}
+                {!age && patient.approximate_age && (
+                  <span className="me-3">
+                    <i className="bi bi-cake me-1" aria-hidden="true" />~
+                    {patient.approximate_age}
+                  </span>
+                )}
+                {patient.microchip_number && (
+                  <span>
+                    <i className="bi bi-cpu me-1" aria-hidden="true" />
+                    {patient.microchip_number}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <div className="d-flex align-items-center gap-2 flex-shrink-0 align-self-start">

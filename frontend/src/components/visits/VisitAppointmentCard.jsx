@@ -101,12 +101,39 @@ const VisitAppointmentCard = ({
     >
       <div className="card-body py-2 px-3">
         {/* ── header row ── */}
-        <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
-          <div
-            className="fw-semibold text-truncate"
-            style={{ maxWidth: "75%" }}
-          >
-            {patient?.name ?? "Unknown Patient"}
+        <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <div className="d-flex align-items-center gap-2 min-w-0">
+            {/* Patient photo circle */}
+            <div
+              className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+              style={{
+                width: 36,
+                height: 36,
+                background: patient?.photo_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
+              aria-hidden="true"
+            >
+              {patient?.photo_url ? (
+                <img
+                  src={patient.photo_url}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-paw-fill text-white"
+                  style={{ fontSize: "0.85rem" }}
+                />
+              )}
+            </div>
+            <div
+              className="fw-semibold text-truncate"
+              style={{ maxWidth: "75%" }}
+            >
+              {patient?.name ?? "Unknown Patient"}
+            </div>
           </div>
         </div>
 

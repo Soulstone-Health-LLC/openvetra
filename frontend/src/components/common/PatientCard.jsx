@@ -72,54 +72,84 @@ const PatientCard = ({
     <div className={`card ${className}`}>
       <div className="card-body">
         <div className="d-flex align-items-start justify-content-between gap-3 flex-wrap">
-          <div>
-            <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-              <h1 className="h3 mb-0">
-                <Link to={`/admin/patients/${patientId}`} className="btn-link">
-                  {patient.name}
-                </Link>
-              </h1>
-              {patient.is_deceased && (
-                <span className="badge bg-secondary">
-                  Deceased
-                  {patient.deceased_date && (
-                    <span className="fw-normal ms-1">
-                      &middot;{" "}
-                      {new Date(patient.deceased_date).toLocaleDateString()}
-                    </span>
-                  )}
-                </span>
-              )}
-              {patient.is_active === false && !patient.is_deceased && (
-                <span className="badge bg-secondary">Inactive</span>
+          <div className="d-flex align-items-start gap-3">
+            {/* Patient photo circle */}
+            <div
+              className="rounded-circle flex-shrink-0 overflow-hidden d-flex align-items-center justify-content-center"
+              style={{
+                width: 64,
+                height: 64,
+                background: patient.photo_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
+              aria-hidden="true"
+            >
+              {patient.photo_url ? (
+                <img
+                  src={patient.photo_url}
+                  alt=""
+                  style={{ width: 64, height: 64, objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-paw-fill text-white"
+                  style={{ fontSize: "1.6rem" }}
+                />
               )}
             </div>
-            {subtitle && <div className="mb-2">{subtitle}</div>}
-            <div className="d-flex gap-4 flex-wrap small">
-              <span>
-                <i className="bi bi-person me-1" aria-hidden="true" />
-                {primaryClient ? (
-                  <>
-                    <Link
-                      to={`/admin/clients/${primaryClient._id}`}
-                      className="btn-link"
-                    >
-                      {primaryClient.name}
-                    </Link>
-                    {additionalCount > 0 && (
-                      <span className="text-muted ms-1">
-                        +{additionalCount} more
+            <div>
+              <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
+                <h1 className="h3 mb-0">
+                  <Link
+                    to={`/admin/patients/${patientId}`}
+                    className="btn-link"
+                  >
+                    {patient.name}
+                  </Link>
+                </h1>
+                {patient.is_deceased && (
+                  <span className="badge bg-secondary">
+                    Deceased
+                    {patient.deceased_date && (
+                      <span className="fw-normal ms-1">
+                        &middot;{" "}
+                        {new Date(patient.deceased_date).toLocaleDateString()}
                       </span>
                     )}
-                  </>
-                ) : (
-                  "No client linked"
+                  </span>
                 )}
-              </span>
-              <span>
-                <i className="bi bi-geo-alt me-1" aria-hidden="true" />
-                {locationName ?? "No location"}
-              </span>
+                {patient.is_active === false && !patient.is_deceased && (
+                  <span className="badge bg-secondary">Inactive</span>
+                )}
+              </div>
+              {subtitle && <div className="mb-2">{subtitle}</div>}
+              <div className="d-flex gap-4 flex-wrap small">
+                <span>
+                  <i className="bi bi-person me-1" aria-hidden="true" />
+                  {primaryClient ? (
+                    <>
+                      <Link
+                        to={`/admin/clients/${primaryClient._id}`}
+                        className="btn-link"
+                      >
+                        {primaryClient.name}
+                      </Link>
+                      {additionalCount > 0 && (
+                        <span className="text-muted ms-1">
+                          +{additionalCount} more
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    "No client linked"
+                  )}
+                </span>
+                <span>
+                  <i className="bi bi-geo-alt me-1" aria-hidden="true" />
+                  {locationName ?? "No location"}
+                </span>
+              </div>
             </div>
           </div>
 
