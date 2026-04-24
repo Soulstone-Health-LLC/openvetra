@@ -861,19 +861,27 @@ const AppointmentsPage = () => {
             <i className="bi bi-x" aria-hidden="true" />
           </button>
         ))}
-        {providerFilter.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
-            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
-            onClick={() => toggleProvider(id)}
-            aria-label={`Remove ${userMap[id]?.name ?? userMap[id]?.email ?? id} filter`}
-          >
-            {userMap[id]?.name ?? userMap[id]?.email ?? id}
-            <i className="bi bi-x" aria-hidden="true" />
-          </button>
-        ))}
+        {providerFilter.map((id) => {
+          const providerPerson = personByUserId.get(String(id));
+          const providerLabel =
+            providerPerson?.display_name ??
+            providerPerson?.full_name ??
+            userMap[id]?.email ??
+            id;
+          return (
+            <button
+              key={id}
+              type="button"
+              className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+              style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+              onClick={() => toggleProvider(id)}
+              aria-label={`Remove ${providerLabel} filter`}
+            >
+              {providerLabel}
+              <i className="bi bi-x" aria-hidden="true" />
+            </button>
+          );
+        })}
         {activeFilterCount > 0 && (
           <button
             type="button"
