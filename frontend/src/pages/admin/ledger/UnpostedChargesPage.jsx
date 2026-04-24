@@ -5,7 +5,7 @@ import * as chargesApi from "../../../api/charges.js";
 import * as serviceItemsApi from "../../../api/serviceItems.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
-import * as labResultsApi from "../../../api/labResults.js";
+import * as labOrdersApi from "../../../api/labOrders.js";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
 import DateInput from "../../../components/common/DateInput.jsx";
 import PatientSearchInput from "../../../components/common/PatientSearchInput.jsx";
@@ -15,7 +15,7 @@ import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import LedgerSummaryCards from "../../../components/common/LedgerSummaryCards.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
-import LabResultModal from "../../../components/visits/LabResultModal.jsx";
+import LabOrderModal from "../../../components/visits/LabOrderModal.jsx";
 
 const PAGE_SIZE = 25;
 
@@ -33,7 +33,7 @@ const SOURCE_LABELS = {
   service_item: "Service",
   vaccination: "Vaccination",
   prescription: "Prescription",
-  lab_result: "Lab Result",
+  lab_order: "Lab Order",
 };
 
 const getDescription = (item) => {
@@ -44,7 +44,7 @@ const getDescription = (item) => {
       return item.vaccine_name;
     case "prescription":
       return item.medication_name;
-    case "lab_result":
+    case "lab_order":
       return item.test_name;
     default:
       return "—";
@@ -59,8 +59,8 @@ const getPostFn = (type) => {
       return vaccinationsApi.post;
     case "prescription":
       return prescriptionsApi.post;
-    case "lab_result":
-      return labResultsApi.post;
+    case "lab_order":
+      return labOrdersApi.post;
     default:
       return null;
   }
@@ -89,7 +89,7 @@ const UnpostedChargesPage = () => {
       service_item: "service",
       vaccination: "vacc",
       prescription: "rx",
-      lab_result: "lab",
+      lab_order: "lab",
     };
     setModal({ type: TYPE_MAP[item._type] ?? null, item });
   };
@@ -502,7 +502,7 @@ const UnpostedChargesPage = () => {
         locationId={modal.item?.location_id}
         item={modal.type === "rx" ? modal.item : null}
       />
-      <LabResultModal
+      <LabOrderModal
         show={modal.type === "lab"}
         onClose={closeItemModal}
         onSaved={() => {

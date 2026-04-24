@@ -47,7 +47,7 @@ This PRD covers:
 OpenVetra is designed for single-instance self-hosting. Each deployment serves one
 veterinary practice, which may operate across multiple locations. The application
 manages patient (animal) records, clinical encounters, vaccination tracking,
-prescriptions, lab results, appointment scheduling, and client engagement — all
+prescriptions, lab orders, appointment scheduling, and client engagement — all
 under one unified platform.
 
 ---
@@ -57,13 +57,13 @@ under one unified platform.
 ### Goals
 
 - Provide a full veterinary EHR for managing patients (animals), clients (pet owners),
-  appointments, clinical visits, vaccinations, prescriptions, lab results, and documents
+  appointments, clinical visits, vaccinations, prescriptions, lab orders, and documents
 - Support multi-location veterinary practices with location-scoped staff access
 - Provide role-based access control (RBAC) aligned with real veterinary staff roles
 - Provide an authenticated pet owner portal for clients to view their pets' health
   records, upcoming appointments, vaccination status, and visit summaries
 - Track services rendered per visit for operational reporting
-- Post charges to the ledger from services, vaccinations, lab results, and prescriptions; generate statements from posted charges; record payments and track outstanding balances
+- Post charges to the ledger from services, vaccinations, lab orders, and prescriptions; generate statements from posted charges; record payments and track outstanding balances
 - Be self-hostable via Docker Compose with a single command
 - Meet WCAG 2.1 AA accessibility standards throughout
 - Maintain a clean, auditable open-source codebase under AGPL-3.0
@@ -76,7 +76,7 @@ under one unified platform.
 - Native mobile applications (the portal and admin interface must be mobile-responsive
   but are web-based)
 - DICOM medical imaging or built-in radiology viewers
-- Direct integration with third-party laboratory systems (lab results are entered
+- Direct integration with third-party laboratory systems (lab orders are entered
   manually or via document upload)
 - Multi-tenant or SaaS-hosted architecture (each deployment is one practice instance)
 - Prescription e-prescribing or controlled substance DEA reporting
@@ -91,7 +91,7 @@ under one unified platform.
 The licensed clinician who sees patients, records clinical encounters, and signs off
 on diagnoses and prescriptions.
 
-- Full CRUD on patients, visits, diagnoses, prescriptions, vaccinations, lab results
+- Full CRUD on patients, visits, diagnoses, prescriptions, vaccinations, lab orders
 - Create, view, and update appointments
 - View client records and documents
 - Access to all reports
@@ -103,7 +103,7 @@ Clinical support staff who perform intake, record vitals, administer vaccines, a
 assist the veterinarian.
 
 - Create and edit visit records (vitals, SOAP notes)
-- Record vaccinations and lab results
+- Record vaccinations and lab orders
 - View and update patient records
 - View appointments
 - Post and unpost charges to the ledger; correct posted charges (billing fields only, when no allocation exists); record payments and create payment allocations
@@ -118,7 +118,7 @@ Front-desk staff who manage scheduling and client communication.
 - Create and update client records
 - View patient records (read-only on clinical data)
 - Upload documents
-- Post and unpost charges to the ledger; correct posted charges (billing fields only, when no allocation exists); update billing fields on vaccinations, lab results, and prescriptions; record payments and create payment allocations
+- Post and unpost charges to the ledger; correct posted charges (billing fields only, when no allocation exists); update billing fields on vaccinations, lab orders, and prescriptions; record payments and create payment allocations
 - Cannot access clinical notes, prescriptions, diagnoses, or reports
 
 ### Admin (Authenticated)
@@ -151,7 +151,7 @@ A client of the veterinary practice who has registered for the pet owner portal.
 | Create/edit visit records       | ✓     | ✓            | ✓        | ✗            | ✗            |
 | Create/sign prescriptions       | ✓     | ✓            | ✗        | ✗            | ✗            |
 | Record vaccinations             | ✓     | ✓            | ✓        | ✗            | ✗            |
-| Record lab results              | ✓     | ✓            | ✓        | ✗            | ✗            |
+| Record lab orders              | ✓     | ✓            | ✓        | ✗            | ✗            |
 | Create/edit appointments        | ✓     | ✓            | ✗        | ✓            | ✗            |
 | Manage clients                  | ✓     | ✓            | ✗        | ✓            | ✗            |
 | Upload documents                | ✓     | ✓            | ✓        | ✓            | ✗            |
@@ -194,7 +194,7 @@ A client of the veterinary practice who has registered for the pet owner portal.
 │  /api/v1/patients     /api/v1/appointments                   │
 │  /api/v1/visits       /api/v1/vaccinations                   │
 │  /api/v1/prescriptions /api/v1/diagnoses                     │
-│  /api/v1/lab-results  /api/v1/services                       │
+│  /api/v1/lab-orders  /api/v1/services                       │
 │  /api/v1/invoices     /api/v1/payments                       │
 │  /api/v1/allocations  /api/v1/codes                          │
 │  /api/v1/documents    /api/v1/reports                        │
@@ -522,10 +522,10 @@ Represents a clinical diagnosis recorded during a visit.
 
 ---
 
-### LabResult
+### LabOrder
 
 Represents a single laboratory test result associated with a patient, optionally
-linked to a visit. Lab results may be posted to the charge ledger to generate a
+linked to a visit. Lab orders may be posted to the charge ledger to generate a
 billable charge for the client.
 
 | Field           | Type     | Notes                                                                          |
@@ -602,7 +602,7 @@ billing entity; patient and visit are for clinical context.
 ### Charge
 
 A ledger entry created when a source record (ServiceItem, VaccinationRecord,
-LabResult, or Prescription) is posted to the billing ledger. Charges are never created
+LabOrder, or Prescription) is posted to the billing ledger. Charges are never created
 directly — they are minted by the `PUT /:id/post` endpoint of each source type.
 
 A charge may be voided two ways:
@@ -625,7 +625,7 @@ allocation guard. No direct POST or DELETE endpoint exists on the Charge resourc
 | patient_id   | ObjectId | Ref: Patient, required                                                            |
 | visit_id     | ObjectId | Ref: Visit, optional                                                              |
 | location_id  | ObjectId | Ref: Location, required                                                           |
-| source_type  | String   | Enum: `service_item` \| `vaccination` \| `lab_result` \| `prescription`, required |
+| source_type  | String   | Enum: `service_item` \| `vaccination` \| `lab_order` \| `prescription`, required |
 | source_id    | ObjectId | Required — polymorphic reference to the source document                           |
 | description  | String   | Required — denormalized item name at time of posting                              |
 | quantity     | Number   | Default 1                                                                         |
@@ -669,7 +669,7 @@ copied as a snapshot at the time of entry. Codes may follow standard systems
 | code           | String   | Required, max 50 — the code value, e.g., "ICD-10:Z00.00", "CPT:82947", "VeNom:29332"                                  |
 | system         | String   | Optional, max 50 — e.g., "ICD-10", "VeNom", "CPT", "AVMA", "internal"                                                 |
 | description    | String   | Required, max 500 — human-readable name or description                                                                |
-| amount         | Number   | Optional — default unit price for this code when posting a ServiceItem, VaccinationRecord, Prescription, or LabResult |
+| amount         | Number   | Optional — default unit price for this code when posting a ServiceItem, VaccinationRecord, Prescription, or LabOrder |
 | tax_rate       | Number   | Default 0 — default tax rate percentage (e.g., 8.5) copied to ServiceItem on posting; 0 means no tax                  |
 | effective_from | Date     | Optional — date the code becomes valid; if unset, the code is valid from creation                                     |
 | effective_to   | Date     | Optional — date the code is retired; if unset, the code has no expiry                                                 |
@@ -727,7 +727,7 @@ entered manually.
 
 Links a specific `Payment` to a posted charge, recording how much of a payment was
 applied to a given charge. Charges may come from any of the four billable source
-types: `ServiceItem`, `VaccinationRecord`, `LabResult`, or `Prescription`. Enables
+types: `ServiceItem`, `VaccinationRecord`, `LabOrder`, or `Prescription`. Enables
 per-charge allocation tracking for scenarios such as insurance payments, split
 payments, or partial charge coverage. A single payment may be split across multiple
 charges; a single charge may receive allocations from multiple payments.
@@ -844,7 +844,7 @@ The plugin is applied to the following schemas:
 - `VaccinationRecord`
 - `Prescription`
 - `Diagnosis`
-- `LabResult`
+- `LabOrder.
 - `ServiceItem`
 - `CodeCatalog`
 - `Payment`
@@ -1027,17 +1027,17 @@ All routes are prefixed `/api/v1/`. Protected routes require a valid JWT in the
 
 ---
 
-### Lab Results — `/api/v1/lab-results`
+### Lab Orders — `/api/v1/lab-orders`
 
 | Method | Path                | Auth                                        | Description                                                                        |
 | ------ | ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| POST   | /                   | Admin, Veterinarian, Vet Tech               | Record a lab result                                                                |
-| GET    | /                   | Admin, Veterinarian, Vet Tech               | List all lab results                                                               |
-| GET    | /:id                | Admin, Veterinarian, Vet Tech               | Get lab result by ID                                                               |
-| PUT    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Update a lab result; Office Staff limited to billing fields only                   |
-| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the lab result to the charge ledger; requires `unit_price` to be set          |
-| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the lab result from the charge ledger; blocked if payment allocations exist |
-| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech               | List lab results by patient                                                        |
+| POST   | /                   | Admin, Veterinarian, Vet Tech               | Record a lab order                                                                |
+| GET    | /                   | Admin, Veterinarian, Vet Tech               | List all lab orders                                                               |
+| GET    | /:id                | Admin, Veterinarian, Vet Tech               | Get lab order by ID                                                               |
+| PUT    | /:id                | Admin, Veterinarian, Vet Tech, Office Staff | Update a lab order; Office Staff limited to billing fields only                   |
+| PUT    | /:id/post           | Admin, Veterinarian, Vet Tech, Office Staff | Post the lab order to the charge ledger; requires `unit_price` to be set          |
+| PUT    | /:id/unpost         | Admin, Veterinarian, Vet Tech, Office Staff | Remove the lab order from the charge ledger; blocked if payment allocations exist |
+| GET    | /patient/:patientId | Admin, Veterinarian, Vet Tech               | List lab orders by patient                                                        |
 
 ---
 
@@ -1298,7 +1298,7 @@ to pages and actions is gated by the authenticated user's role.
 - List view filterable by date range, location, provider, and patient
 - Create / edit form with vitals fields and SOAP note sections (subjective, objective,
   assessment, plan) and additional notes
-- Add vaccinations, prescriptions, diagnoses, lab results, and service items from
+- Add vaccinations, prescriptions, diagnoses, lab orders, and service items from
   within the visit record form
 - Sign Off action (rendering provider or admin only): requires confirmation; saves all
   current notes and locks the encounter (`signed-off`)
@@ -1330,7 +1330,7 @@ to pages and actions is gated by the authenticated user's role.
 - Create / edit form with description, optional code, status, and notes
 - Status workflow: working → confirmed → resolved; `in error` available at any stage to mark an erroneously recorded diagnosis
 
-#### Lab Results
+#### Lab Orders
 
 - List view filterable by patient, test name, status, and date range
 - Create / edit form with test name, result value, units, reference range, status,
@@ -1361,7 +1361,7 @@ The billing ledger is split across four dedicated pages accessible from a landin
 
 **Unposted Charges page (`/admin/ledger/unposted`):**
 
-- Combined list of unposted records across all four source types (service items, vaccinations, prescriptions, lab results); merged client-side from four parallel API calls
+- Combined list of unposted records across all four source types (service items, vaccinations, prescriptions, lab orders); merged client-side from four parallel API calls
 - Filterable by patient name, date from/to; paginated at 25 per page
 - Each row shows patient, source type, description, linked visit, date, and amount
 - Post action available per row; description is a clickable link to the source record edit modal
@@ -1384,7 +1384,7 @@ The billing ledger is split across four dedicated pages accessible from a landin
 
 - No stored invoice records — statements are generated on-demand from the live ledger
 - "Generate Statement" action available from the client record, patient record, and individual visit record
-- Statement view shows all posted charges (`is_posted=true`) across service items, vaccinations, lab results, and prescriptions; all recorded payments; computed subtotal, tax total, total charges, total payments, and current balance
+- Statement view shows all posted charges (`is_posted=true`) across service items, vaccinations, lab orders, and prescriptions; all recorded payments; computed subtotal, tax total, total charges, total payments, and current balance
 - Statements can be filtered by date range or scoped to a specific visit
 - PDF export streams the statement directly; no file is saved to the server
 - Scoping: full client statement (all patients), single-patient statement, or single-visit statement
@@ -1707,7 +1707,7 @@ backend/tests/
   vaccinations.test.js
   prescriptions.test.js
   diagnoses.test.js
-  lab-results.test.js
+  lab-orders.test.js
   services.test.js
   documents.test.js
   reports.test.js

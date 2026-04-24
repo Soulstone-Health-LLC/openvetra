@@ -26,7 +26,7 @@ import Visit from "../models/visitModel.js";
 import Vaccination from "../models/vaccinationModel.js";
 import Prescription from "../models/prescriptionModel.js";
 import Diagnosis from "../models/diagnosisModel.js";
-import LabResult from "../models/labResultModel.js";
+import LabOrder from "../models/labOrderModel.js";
 import ServiceItem from "../models/serviceItemModel.js";
 import Charge from "../models/chargeModel.js";
 import Payment from "../models/paymentModel.js";
@@ -1847,7 +1847,7 @@ try {
     diagnosed_by: vet1._id,
   });
 
-  // ── helper: post a vaccination / prescription / lab result to the ledger ──────
+  // ── helper: post a vaccination / prescription / lab order to the ledger ──────
   async function postItemCharge({
     model,
     doc,
@@ -1890,11 +1890,11 @@ try {
     );
   }
 
-  // ── 13. LAB RESULTS ──────────────────────────────────────────────────────────
-  console.log("\n── Lab Results ──");
+  // ── 13. LAB ORDERS ──────────────────────────────────────────────────────────
+  console.log("\n── Lab Orders ──");
 
-  async function createLabResult(data) {
-    const existing = await LabResult.findOne({
+  async function createLabOrder(data) {
+    const existing = await LabOrder.findOne({
       patient_id: data.patient_id,
       test_name: data.test_name,
       visit_id: data.visit_id ?? null,
@@ -1902,12 +1902,12 @@ try {
     if (existing) {
       return existing;
     }
-    const lr = await LabResult.create({ ...data, created_by: admin._id });
-    console.log(`  ✓ lab result  ${data.test_name}`);
+    const lr = await LabOrder.create({ ...data, created_by: admin._id });
+    console.log(`  ✓ lab order  ${data.test_name}`);
     return lr;
   }
 
-  await createLabResult({
+  await createLabOrder({
     patient_id: patient3._id,
     visit_id: visit2._id,
     location_id: location._id,
@@ -1924,7 +1924,7 @@ try {
     is_taxable: false,
     tax_rate: 0,
   });
-  await createLabResult({
+  await createLabOrder({
     patient_id: patient1._id,
     visit_id: visit1._id,
     location_id: location._id,
@@ -1940,7 +1940,7 @@ try {
     is_taxable: false,
     tax_rate: 0,
   });
-  await createLabResult({
+  await createLabOrder({
     patient_id: patient1._id,
     visit_id: visit1._id,
     location_id: location._id,
@@ -1956,7 +1956,7 @@ try {
     is_taxable: false,
     tax_rate: 0,
   });
-  await createLabResult({
+  await createLabOrder({
     patient_id: patient4._id,
     visit_id: visit4._id,
     location_id: location._id,
@@ -1972,7 +1972,7 @@ try {
     is_taxable: false,
     tax_rate: 0,
   });
-  await createLabResult({
+  await createLabOrder({
     patient_id: patient9._id,
     visit_id: visit6._id,
     location_id: location._id,
@@ -1988,7 +1988,7 @@ try {
     is_taxable: false,
     tax_rate: 0,
   });
-  const labMistyGlucose = await createLabResult({
+  const labMistyGlucose = await createLabOrder({
     patient_id: patient8._id,
     location_id: location._id,
     test_name: "Blood glucose",
@@ -2005,16 +2005,16 @@ try {
     tax_rate: 0,
   });
   await postItemCharge({
-    model: LabResult,
+    model: LabOrder,
     doc: labMistyGlucose,
-    sourceType: "lab_result",
+    sourceType: "lab_order",
     description: "Blood glucose",
     clientId: client5._id,
     patientId: patient8._id,
     locationId: location._id,
     postedAt: daysAgo(30),
   });
-  const labBearCBC = await createLabResult({
+  const labBearCBC = await createLabOrder({
     patient_id: patient6._id,
     visit_id: visit3._id,
     location_id: location._id,
@@ -2031,9 +2031,9 @@ try {
     tax_rate: 0,
   });
   await postItemCharge({
-    model: LabResult,
+    model: LabOrder,
     doc: labBearCBC,
-    sourceType: "lab_result",
+    sourceType: "lab_order",
     description: "Complete blood count (CBC)",
     clientId: client4._id,
     patientId: patient6._id,

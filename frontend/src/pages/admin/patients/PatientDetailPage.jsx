@@ -8,7 +8,7 @@ import * as appointmentsApi from "../../../api/appointments.js";
 import * as chargesApi from "../../../api/charges.js";
 import * as serviceItemsApi from "../../../api/serviceItems.js";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
-import * as labResultsApi from "../../../api/labResults.js";
+import * as labOrdersApi from "../../../api/labOrders.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import * as allocationsApi from "../../../api/allocations.js";
 import PatientCard from "../../../components/common/PatientCard.jsx";
@@ -19,7 +19,7 @@ import AllocateModal from "../../../components/common/AllocateModal.jsx";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
 import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
-import LabResultModal from "../../../components/visits/LabResultModal.jsx";
+import LabOrderModal from "../../../components/visits/LabOrderModal.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
 import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
@@ -56,7 +56,7 @@ const CHARGE_SOURCE_LABELS = {
   service_item: "Service",
   vaccination: "Vaccination",
   prescription: "Prescription",
-  lab_result: "Lab Result",
+  lab_order: "Lab Order",
 };
 
 // ─── tab panels ───────────────────────────────────────────────────────────────
@@ -399,9 +399,9 @@ const DiagnosesTab = ({ diagnoses, onAdd, onEdit }) => {
   );
 };
 
-const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
+const LabOrdersTab = ({ labOrders, onAdd, onEdit }) => {
   const [page, setPage] = useState(1);
-  const sorted = [...labResults].sort(
+  const sorted = [...labOrders].sort(
     (a, b) =>
       new Date(b.collected_at ?? b.createdAt ?? 0) -
       new Date(a.collected_at ?? a.createdAt ?? 0),
@@ -417,15 +417,15 @@ const LabResultsTab = ({ labResults, onAdd, onEdit }) => {
           onClick={onAdd}
         >
           <i className="bi bi-plus-lg me-1" aria-hidden="true" />
-          Add Lab Result
+          Add Lab Order
         </button>
       </div>
-      {labResults.length === 0 ? (
-        <p className="text-center py-3">No lab results found.</p>
+      {labOrders.length === 0 ? (
+        <p className="text-center py-3">No lab orders found.</p>
       ) : (
         <>
           <div className="table-responsive">
-            <table className="table table-hover mb-0" aria-label="Lab Results">
+            <table className="table table-hover mb-0" aria-label="Lab Orders">
               <thead>
                 <tr>
                   <th scope="col">Test</th>
@@ -769,7 +769,7 @@ const TABS = [
   { key: "visits", label: "Visits" },
   { key: "diagnoses", label: "Diagnoses" },
   { key: "prescriptions", label: "Prescriptions" },
-  { key: "lab-results", label: "Lab Results" },
+  { key: "lab-orders", label: "Lab Orders" },
   { key: "vaccinations", label: "Vaccinations" },
   { key: "charges", label: "Charges" },
 ];
@@ -791,7 +791,7 @@ const PatientDetailPage = () => {
   const [deceasedDate, setDeceasedDate] = useState("");
   const [diagnosisModal, setDiagnosisModal] = useState(null); // null | { item: doc | null }
   const [prescriptionModal, setPrescriptionModal] = useState(null); // null | { item: doc | null }
-  const [labResultModal, setLabResultModal] = useState(null); // null | { item: doc | null }
+  const [labOrderModal, setLabOrderModal] = useState(null); // null | { item: doc | null }
   const [vaccinationModal, setVaccinationModal] = useState(null); // null | { item: doc | null }
   const [apptModal, setApptModal] = useState({ open: false, id: null }); // appointment form modal
   const [patientCharges, setPatientCharges] = useState({
@@ -976,9 +976,9 @@ const PatientDetailPage = () => {
     "prescriptions",
     setPrescriptionModal,
   );
-  const handleLabResultSaved = makeTimelineSaved(
-    "lab_results",
-    setLabResultModal,
+  const handleLabOrderSaved = makeTimelineSaved(
+    "lab_orders",
+    setLabOrderModal,
   );
   const handleVaccinationSaved = makeTimelineSaved(
     "vaccinations",
@@ -993,8 +993,8 @@ const PatientDetailPage = () => {
         return vaccinationsApi.post;
       case "prescription":
         return prescriptionsApi.post;
-      case "lab_result":
-        return labResultsApi.post;
+      case "lab_order":
+        return labOrdersApi.post;
       default:
         return null;
     }
@@ -1025,8 +1025,8 @@ const PatientDetailPage = () => {
         return vaccinationsApi.unpost;
       case "prescription":
         return prescriptionsApi.unpost;
-      case "lab_result":
-        return labResultsApi.unpost;
+      case "lab_order":
+        return labOrdersApi.unpost;
       default:
         return null;
     }
@@ -1186,7 +1186,7 @@ const PatientDetailPage = () => {
   const vaccinations = td.vaccinations ?? [];
   const prescriptions = td.prescriptions ?? [];
   const diagnoses = td.diagnoses ?? [];
-  const labResults = td.lab_results ?? [];
+  const labOrders = td.lab_orders ?? [];
 
   // ── tab counts ────────────────────────────────────────────────────────────
   const todayStart = new Date();
@@ -1201,7 +1201,7 @@ const PatientDetailPage = () => {
       (d) => d.status === "working" || d.status === "confirmed",
     ).length,
     prescriptions: prescriptions.filter((p) => p.status === "active").length,
-    "lab-results": labResults.filter((r) => r.status === "final").length,
+    "lab-orders": labOrders.filter((r) => r.status === "final").length,
     vaccinations: vaccinations.filter((v) => {
       if (!v.due_date) return false;
       const due = new Date(v.due_date);
@@ -1293,11 +1293,11 @@ const PatientDetailPage = () => {
               onEdit={(d) => setDiagnosisModal({ item: d })}
             />
           )}
-          {activeTab === "lab-results" && (
-            <LabResultsTab
-              labResults={labResults}
-              onAdd={() => setLabResultModal({ item: null })}
-              onEdit={(r) => setLabResultModal({ item: r })}
+          {activeTab === "lab-orders" && (
+            <LabOrdersTab
+              labOrders={labOrders}
+              onAdd={() => setLabOrderModal({ item: null })}
+              onEdit={(r) => setLabOrderModal({ item: r })}
             />
           )}
           {activeTab === "appointments" && (
@@ -1318,7 +1318,7 @@ const PatientDetailPage = () => {
                   service_item: "service",
                   vaccination: "vacc",
                   prescription: "rx",
-                  lab_result: "lab",
+                  lab_order: "lab",
                 };
                 setChargesEditModal({
                   type: TYPE_MAP[item._type] ?? null,
@@ -1381,14 +1381,14 @@ const PatientDetailPage = () => {
         item={prescriptionModal?.item ?? null}
       />
 
-      {/* ── lab result modal ─────────────────────────────────── */}
-      <LabResultModal
-        show={!!labResultModal}
-        onClose={() => setLabResultModal(null)}
-        onSaved={handleLabResultSaved}
+      {/* ── lab order modal ─────────────────────────────────── */}
+      <LabOrderModal
+        show={!!labOrderModal}
+        onClose={() => setLabOrderModal(null)}
+        onSaved={handleLabOrderSaved}
         visitId={undefined}
         patientId={id}
-        item={labResultModal?.item ?? null}
+        item={labOrderModal?.item ?? null}
       />
 
       {/* ── vaccination modal ────────────────────────────────── */}
@@ -1444,7 +1444,7 @@ const PatientDetailPage = () => {
         locationId={chargesEditModal.item?.location_id}
         item={chargesEditModal.type === "rx" ? chargesEditModal.item : null}
       />
-      <LabResultModal
+      <LabOrderModal
         show={chargesEditModal.type === "lab"}
         onClose={() => setChargesEditModal({ type: null, item: null })}
         onSaved={(doc) => {

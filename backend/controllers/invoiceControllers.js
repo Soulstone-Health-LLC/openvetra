@@ -6,7 +6,7 @@ import Client from "../models/clientModel.js";
 import Patient from "../models/patientModel.js";
 import ServiceItem from "../models/serviceItemModel.js";
 import Vaccination from "../models/vaccinationModel.js";
-import LabResult from "../models/labResultModel.js";
+import LabOrder from "../models/labOrderModel.js";
 import Prescription from "../models/prescriptionModel.js";
 import PracticeSettings from "../models/practiceSettingsModel.js";
 
@@ -171,7 +171,7 @@ const buildStatementPDF = (
     service_item: "Service",
     vaccination: "Vaccine",
     prescription: "Rx",
-    lab_result: "Lab",
+    lab_order: "Lab",
   };
 
   // ── drawing helpers ────────────────────────────────────────────────────────
@@ -825,7 +825,7 @@ const getLedgerSummary = asyncHandler(async (_req, res) => {
   ] = await Promise.all([
     unpostedAgg(ServiceItem),
     unpostedAgg(Vaccination),
-    unpostedAgg(LabResult),
+    unpostedAgg(LabOrder),
     unpostedAgg(Prescription),
     // Outstanding charges: group posted charges by client to count distinct clients,
     // then roll up into a single summary row

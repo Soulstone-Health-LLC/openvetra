@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { auditLogPlugin } from "../utils/auditLogPlugin.js";
 
-const labResultSchema = new mongoose.Schema(
+const labOrderSchema = new mongoose.Schema(
   {
     patient_id: {
       type: mongoose.Schema.Types.ObjectId,
@@ -99,10 +99,10 @@ const labResultSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-labResultSchema.plugin(auditLogPlugin);
+labOrderSchema.plugin(auditLogPlugin);
 
 // ─── COMPUTED FIELDS ─────────────────────────────────────────────────────────
-labResultSchema.pre("save", async function () {
+labOrderSchema.pre("save", async function () {
   if (this.unit_price != null) {
     const qty = this.billing_quantity ?? 1;
     const price = this.unit_price;
@@ -116,10 +116,10 @@ labResultSchema.pre("save", async function () {
 });
 
 // ── Performance indexes ───────────────────────────────────────────────────────
-labResultSchema.index({ resulted_at: -1 });
-labResultSchema.index({ patient_id: 1 });
-labResultSchema.index({ status: 1 });
+labOrderSchema.index({ resulted_at: -1 });
+labOrderSchema.index({ patient_id: 1 });
+labOrderSchema.index({ status: 1 });
 
-const LabResult = mongoose.model("LabResult", labResultSchema);
+const LabOrder = mongoose.model("LabOrder", labOrderSchema);
 
-export default LabResult;
+export default LabOrder;

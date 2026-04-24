@@ -10,7 +10,7 @@ const VISITS = "/api/v1/visits";
 const VACCINATIONS = "/api/v1/vaccinations";
 const PRESCRIPTIONS = "/api/v1/prescriptions";
 const DIAGNOSES = "/api/v1/diagnoses";
-const LAB_RESULTS = "/api/v1/lab-results";
+const LAB_ORDERS = "/api/v1/lab-orders";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -567,7 +567,7 @@ describe("GET /api/v1/patients/:id/timeline", () => {
     expect(Array.isArray(res.body.vaccinations)).toBe(true);
     expect(Array.isArray(res.body.prescriptions)).toBe(true);
     expect(Array.isArray(res.body.diagnoses)).toBe(true);
-    expect(Array.isArray(res.body.lab_results)).toBe(true);
+    expect(Array.isArray(res.body.lab_orders)).toBe(true);
     expect(Array.isArray(res.body.timeline)).toBe(true);
   });
 
@@ -682,9 +682,9 @@ describe("GET /api/v1/patients/:id/timeline", () => {
     );
   });
 
-  it("populates lab_results when clinical records exist", async () => {
+  it("populates lab_orders when clinical records exist", async () => {
     await request(app)
-      .post(LAB_RESULTS)
+      .post(LAB_ORDERS)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({
         patient_id: patientId,
@@ -698,8 +698,8 @@ describe("GET /api/v1/patients/:id/timeline", () => {
       .get(`${BASE}/${patientId}/timeline`)
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.body.lab_results.length).toBe(1);
-    expect(res.body.lab_results[0].test_name).toBe("CBC");
+    expect(res.body.lab_orders.length).toBe(1);
+    expect(res.body.lab_orders[0].test_name).toBe("CBC");
   });
 
   it("merged timeline includes all record types and is sorted newest-first", async () => {

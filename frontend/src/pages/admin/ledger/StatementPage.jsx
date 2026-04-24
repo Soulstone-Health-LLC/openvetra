@@ -22,7 +22,7 @@ const SOURCE_LABELS = {
   service_item: "Service",
   vaccination: "Vaccination",
   prescription: "Prescription",
-  lab_result: "Lab Result",
+  lab_order: "Lab Order",
 };
 
 const PAYMENT_METHOD_LABELS = {

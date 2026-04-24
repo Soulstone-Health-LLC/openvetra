@@ -5,7 +5,7 @@ import * as chargesApi from "../../../api/charges.js";
 import * as serviceItemsApi from "../../../api/serviceItems.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
-import * as labResultsApi from "../../../api/labResults.js";
+import * as labOrdersApi from "../../../api/labOrders.js";
 import * as allocationsApi from "../../../api/allocations.js";
 import LoadingSpinner from "../../../components/common/LoadingSpinner.jsx";
 import ErrorAlert from "../../../components/common/ErrorAlert.jsx";
@@ -33,7 +33,7 @@ const SOURCE_TYPE_LABELS = {
   service_item: "Service",
   vaccination: "Vaccination",
   prescription: "Prescription",
-  lab_result: "Lab",
+  lab_order: "Lab",
 };
 
 // ─── PostedChargesPage ────────────────────────────────────────────────────────
@@ -162,7 +162,7 @@ const PostedChargesPage = () => {
       service_item: serviceItemsApi.unpost,
       vaccination: vaccinationsApi.unpost,
       prescription: prescriptionsApi.unpost,
-      lab_result: labResultsApi.unpost,
+      lab_order: labOrdersApi.unpost,
     };
     const fn = fns[charge.source_type];
     if (!fn) return;
@@ -184,7 +184,7 @@ const PostedChargesPage = () => {
       service_item: serviceItemsApi.remove,
       vaccination: vaccinationsApi.remove,
       prescription: prescriptionsApi.remove,
-      lab_result: labResultsApi.remove,
+      lab_order: labOrdersApi.remove,
     };
     const fn = fns[charge.source_type];
     if (!fn) return;

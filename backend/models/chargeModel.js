@@ -25,7 +25,7 @@ const chargeSchema = new mongoose.Schema(
     source_type: {
       type: String,
       enum: {
-        values: ["service_item", "vaccination", "lab_result", "prescription"],
+        values: ["service_item", "vaccination", "lab_order", "prescription"],
         message: "Invalid source_type",
       },
       required: [true, "source_type is required"],

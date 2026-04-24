@@ -10,7 +10,7 @@ import Visit from "../models/visitModel.js";
 import Vaccination from "../models/vaccinationModel.js";
 import Prescription from "../models/prescriptionModel.js";
 import Diagnosis from "../models/diagnosisModel.js";
-import LabResult from "../models/labResultModel.js";
+import LabOrder from "../models/labOrderModel.js";
 
 // ─── CREATE PATIENT ───────────────────────────────────────────────────────────
 // @desc    Create a new patient record
@@ -269,13 +269,13 @@ const getTimeline = asyncHandler(async (req, res) => {
 
   const filter = { patient_id: patient._id };
 
-  const [visits, vaccinations, prescriptions, diagnoses, lab_results] =
+  const [visits, vaccinations, prescriptions, diagnoses, lab_orders] =
     await Promise.all([
       Visit.find(filter).sort({ visit_date: -1 }).lean(),
       Vaccination.find(filter).sort({ administered_at: -1 }).lean(),
       Prescription.find(filter).sort({ start_date: -1 }).lean(),
       Diagnosis.find(filter).sort({ diagnosed_at: -1 }).lean(),
-      LabResult.find(filter).sort({ collected_at: -1, createdAt: -1 }).lean(),
+      LabOrder.find(filter).sort({ collected_at: -1, createdAt: -1 }).lean(),
     ]);
 
   // Merge into a single reverse-chronological timeline
@@ -296,8 +296,8 @@ const getTimeline = asyncHandler(async (req, res) => {
       date: r.diagnosed_at,
       record: r,
     })),
-    ...lab_results.map((r) => ({
-      type: "lab_result",
+    ...lab_orders.map((r) => ({
+      type: "lab_order",
       date: r.collected_at ?? r.createdAt,
       record: r,
     })),
@@ -309,7 +309,7 @@ const getTimeline = asyncHandler(async (req, res) => {
     vaccinations,
     prescriptions,
     diagnoses,
-    lab_results,
+    lab_orders,
     timeline: entries,
   });
 });

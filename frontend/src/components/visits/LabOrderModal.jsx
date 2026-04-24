@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "bootstrap";
 import { toast } from "react-toastify";
-import * as labResultsApi from "../../api/labResults.js";
+import * as labOrdersApi from "../../api/labOrders.js";
 import * as locationsApi from "../../api/locations.js";
 import * as patientsApi from "../../api/patients.js";
 import * as clientsApi from "../../api/clients.js";
@@ -45,18 +45,18 @@ const fmt = (iso) =>
     : "—";
 
 /**
- * LabResultModal
+ * LabOrderModal
  *
  * Props:
  *   show         — boolean
  *   onClose      — called when modal is dismissed without saving
- *   onSaved      — called with the created/updated lab result document
+ *   onSaved      — called with the created/updated lab order document
  *   visitId      — string
  *   patientId    — string
  *   locationId   — string
- *   item         — existing lab result document for edit mode (optional)
+ *   item         — existing lab order document for edit mode (optional)
  */
-const LabResultModal = ({
+const LabOrderModal = ({
   show,
   onClose,
   onSaved,
@@ -71,14 +71,14 @@ const LabResultModal = ({
   // tabs: "new" | "existing"
   const [activeTab, setActiveTab] = useState("new");
 
-  // ── new lab result form state ──
+  // ── new lab order form state ──
   const [form, setForm] = useState(EMPTY);
   const [testNameMode, setTestNameMode] = useState("catalog");
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState(null);
 
-  // ── existing lab results state ──
+  // ── existing lab orders state ──
   const [existing, setExisting] = useState([]);
   const [existingLoading, setExistingLoading] = useState(false);
   const [associating, setAssociating] = useState(null); // lr._id being linked
@@ -115,7 +115,7 @@ const LabResultModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Show/hide + populate form; load existing lab results when opening
+  // Show/hide + populate form; load existing lab orders when opening
   useEffect(() => {
     if (show) {
       setApiError(null);
@@ -152,7 +152,7 @@ const LabResultModal = ({
 
       if (patientId) {
         setExistingLoading(true);
-        labResultsApi
+        labOrdersApi
           .getByPatient(patientId)
           .then((res) => setExisting(res.data ?? []))
           .catch(() => setExisting([]))
@@ -165,7 +165,7 @@ const LabResultModal = ({
     }
   }, [show, item, patientId]);
 
-  // ── new lab result handlers ────────────────────────────────────────────────
+  // ── new lab order handlers ────────────────────────────────────────────────
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -232,27 +232,27 @@ const LabResultModal = ({
         tax_rate: form.is_taxable ? Number(form.tax_rate) || 0 : 0,
       };
       const res = item
-        ? await labResultsApi.update(item._id, payload)
-        : await labResultsApi.create(payload);
+        ? await labOrdersApi.update(item._id, payload)
+        : await labOrdersApi.create(payload);
       toast.success(item ? "Lab result updated." : "Lab result added.");
       onSaved(res.data);
     } catch {
-      setApiError("Failed to save lab result. Please try again.");
+      setApiError("Failed to save lab order. Please try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  // ── existing lab result handler ───────────────────────────────────────────
+  // ── existing lab order handler ───────────────────────────────────────────
 
   const handleAssociate = async (lr) => {
     setAssociating(lr._id);
     try {
-      const res = await labResultsApi.update(lr._id, { visit_id: visitId });
+      const res = await labOrdersApi.update(lr._id, { visit_id: visitId });
       toast.success("Lab result associated with this visit.");
       onSaved(res.data);
     } catch {
-      toast.error("Failed to associate lab result.");
+      toast.error("Failed to associate lab order.");
     } finally {
       setAssociating(null);
     }
@@ -267,7 +267,7 @@ const LabResultModal = ({
       className="modal fade"
       ref={modalRef}
       tabIndex="-1"
-      aria-labelledby="labResultModalLabel"
+      aria-labelledby="labOrderModalLabel"
       aria-hidden="true"
     >
       <div className="modal-dialog modal-lg modal-dialog-scrollable">
@@ -277,8 +277,8 @@ const LabResultModal = ({
         >
           {/* ── Modal header ── */}
           <div className="modal-header">
-            <h5 className="modal-title" id="labResultModalLabel">
-              {item ? "Edit Lab Result" : "Lab Result"}
+            <h5 className="modal-title" id="labOrderModalLabel">
+              {item ? "Edit Lab Order" : "Lab Order"}
             </h5>
             <button
               type="button"
@@ -300,7 +300,7 @@ const LabResultModal = ({
                     onClick={() => setActiveTab("new")}
                   >
                     <i className="bi bi-plus-circle me-1" aria-hidden="true" />
-                    New Lab Result
+                    New Lab Order
                   </button>
                 </li>
                 <li className="nav-item" role="presentation">
@@ -323,7 +323,7 @@ const LabResultModal = ({
             </div>
           )}
 
-          {/* ── New Lab Result tab ── */}
+          {/* ── New Lab Order tab ── */}
           {(activeTab === "new" || item) && (
             <form
               onSubmit={handleSubmit}
@@ -673,7 +673,7 @@ const LabResultModal = ({
                   ) : item ? (
                     "Save Changes"
                   ) : (
-                    "Add Lab Result"
+                    "Add Lab Order"
                   )}
                 </button>
               </div>
@@ -695,7 +695,7 @@ const LabResultModal = ({
                   </div>
                 ) : unlinked.length === 0 ? (
                   <p className="text-secondary small fst-italic mb-0 text-center py-3">
-                    No unlinked lab results found for this patient.
+                    No unlinked lab orders found for this patient.
                   </p>
                 ) : (
                   <ul
@@ -773,4 +773,4 @@ const LabResultModal = ({
   );
 };
 
-export default LabResultModal;
+export default LabOrderModal;

@@ -2,7 +2,7 @@ import request from "supertest";
 import app from "../app.js";
 import { createUserInDB } from "./setup.js";
 
-const BASE = "/api/v1/lab-results";
+const BASE = "/api/v1/lab-orders";
 const USERS = "/api/v1/users";
 const CLIENTS = "/api/v1/clients";
 const PATIENTS = "/api/v1/patients";
@@ -56,19 +56,19 @@ const seedFixtures = async (adminToken) => {
   };
 };
 
-const validLabResult = (patientId, locationId) => ({
+const validLabOrder = (patientId, locationId) => ({
   patient_id: patientId,
   location_id: locationId,
   test_name: "CBC",
   result_value: "4.5 million/µL",
 });
 
-const createLabResult = (token, data) =>
+const createLabOrder = (token, data) =>
   request(app).post(BASE).set("Authorization", `Bearer ${token}`).send(data);
 
-// ─── POST / — create lab result ───────────────────────────────────────────────
+// ─── POST / — create lab order ───────────────────────────────────────────────
 
-describe("POST /api/v1/lab-results/", () => {
+describe("POST /api/v1/lab-orders/", () => {
   let adminToken;
   let vetToken;
   let vetTechToken;
@@ -88,11 +88,11 @@ describe("POST /api/v1/lab-results/", () => {
     fixtures = await seedFixtures(adminToken);
   });
 
-  it("returns 201 and creates a lab result for admin", async () => {
+  it("returns 201 and creates a lab order for admin", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(
+    const res = await createLabOrder(
       adminToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
 
     expect(res.status).toBe(201);
@@ -104,26 +104,26 @@ describe("POST /api/v1/lab-results/", () => {
 
   it("returns 201 for veterinarian", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(
+    const res = await createLabOrder(
       vetToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
     expect(res.status).toBe(201);
   });
 
   it("returns 201 for vet tech", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(
+    const res = await createLabOrder(
       vetTechToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
     expect(res.status).toBe(201);
   });
 
   it("accepts all optional fields", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(adminToken, {
-      ...validLabResult(patientId, locationId),
+    const res = await createLabOrder(adminToken, {
+      ...validLabOrder(patientId, locationId),
       unit: "g/dL",
       reference_range: "3.8–5.4 g/dL",
       status: "final",
@@ -144,8 +144,8 @@ describe("POST /api/v1/lab-results/", () => {
     const statuses = ["pending", "final", "corrected", "in error"];
 
     for (const [i, status] of statuses.entries()) {
-      const res = await createLabResult(adminToken, {
-        ...validLabResult(patientId, locationId),
+      const res = await createLabOrder(adminToken, {
+        ...validLabOrder(patientId, locationId),
         test_name: `Test status ${i}`,
         status,
       });
@@ -155,38 +155,38 @@ describe("POST /api/v1/lab-results/", () => {
 
   it("returns 400 if patient_id is missing", async () => {
     const { locationId } = fixtures;
-    const { patient_id: _omit, ...data } = validLabResult(
+    const { patient_id: _omit, ...data } = validLabOrder(
       "ignored",
       locationId,
     );
-    const res = await createLabResult(adminToken, data);
+    const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(400);
   });
 
   it("returns 400 if location_id is missing", async () => {
     const { patientId } = fixtures;
-    const { location_id: _omit, ...data } = validLabResult(
+    const { location_id: _omit, ...data } = validLabOrder(
       patientId,
       "ignored",
     );
-    const res = await createLabResult(adminToken, data);
+    const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(400);
   });
 
   it("returns 400 if test_name is missing", async () => {
     const { patientId, locationId } = fixtures;
-    const { test_name: _omit, ...data } = validLabResult(patientId, locationId);
-    const res = await createLabResult(adminToken, data);
+    const { test_name: _omit, ...data } = validLabOrder(patientId, locationId);
+    const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(400);
   });
 
   it("returns 201 when result_value is omitted", async () => {
     const { patientId, locationId } = fixtures;
-    const { result_value: _omit, ...data } = validLabResult(
+    const { result_value: _omit, ...data } = validLabOrder(
       patientId,
       locationId,
     );
-    const res = await createLabResult(adminToken, data);
+    const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(201);
     expect(res.body.result_value).toBeUndefined();
     expect(res.body.status).toBe("pending");
@@ -194,8 +194,8 @@ describe("POST /api/v1/lab-results/", () => {
 
   it("returns 400 for invalid status value", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(adminToken, {
-      ...validLabResult(patientId, locationId),
+    const res = await createLabOrder(adminToken, {
+      ...validLabOrder(patientId, locationId),
       status: "archived",
     });
     expect(res.status).toBe(400);
@@ -205,32 +205,32 @@ describe("POST /api/v1/lab-results/", () => {
     const { patientId, locationId } = fixtures;
     const res = await request(app)
       .post(BASE)
-      .send(validLabResult(patientId, locationId));
+      .send(validLabOrder(patientId, locationId));
     expect(res.status).toBe(401);
   });
 
   it("returns 403 for receptionist", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(
+    const res = await createLabOrder(
       receptionistToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
     expect(res.status).toBe(403);
   });
 
   it("returns 403 for pet owner", async () => {
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(
+    const res = await createLabOrder(
       petOwnerToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
     expect(res.status).toBe(403);
   });
 });
 
-// ─── GET / — list lab results ─────────────────────────────────────────────────
+// ─── GET / — list lab orders ─────────────────────────────────────────────────
 
-describe("GET /api/v1/lab-results/", () => {
+describe("GET /api/v1/lab-orders/", () => {
   let adminToken;
   let vetToken;
   let vetTechToken;
@@ -256,9 +256,9 @@ describe("GET /api/v1/lab-results/", () => {
     expect(Array.isArray(res.body)).toBe(true);
   });
 
-  it("includes a newly created lab result", async () => {
+  it("includes a newly created lab order", async () => {
     const { patientId, locationId } = fixtures;
-    await createLabResult(adminToken, validLabResult(patientId, locationId));
+    await createLabOrder(adminToken, validLabOrder(patientId, locationId));
 
     const res = await request(app)
       .get(BASE)
@@ -295,9 +295,9 @@ describe("GET /api/v1/lab-results/", () => {
   });
 });
 
-// ─── GET /:id — get lab result by ID ──────────────────────────────────────────
+// ─── GET /:id — get lab order by ID ──────────────────────────────────────────
 
-describe("GET /api/v1/lab-results/:id", () => {
+describe("GET /api/v1/lab-orders/:id", () => {
   let adminToken;
   let vetTechToken;
   let receptionistToken;
@@ -313,11 +313,11 @@ describe("GET /api/v1/lab-results/:id", () => {
     fixtures = await seedFixtures(adminToken);
   });
 
-  it("returns 200 and the correct lab result", async () => {
+  it("returns 200 and the correct lab order", async () => {
     const { patientId, locationId } = fixtures;
-    const created = await createLabResult(
+    const created = await createLabOrder(
       adminToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
 
     const res = await request(app)
@@ -331,9 +331,9 @@ describe("GET /api/v1/lab-results/:id", () => {
 
   it("returns 200 for vet tech", async () => {
     const { patientId, locationId } = fixtures;
-    const created = await createLabResult(
+    const created = await createLabOrder(
       adminToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
 
     const res = await request(app)
@@ -356,9 +356,9 @@ describe("GET /api/v1/lab-results/:id", () => {
 
   it("returns 403 for receptionist", async () => {
     const { patientId, locationId } = fixtures;
-    const created = await createLabResult(
+    const created = await createLabOrder(
       adminToken,
-      validLabResult(patientId, locationId),
+      validLabOrder(patientId, locationId),
     );
 
     const res = await request(app)
@@ -368,15 +368,15 @@ describe("GET /api/v1/lab-results/:id", () => {
   });
 });
 
-// ─── PUT /:id — update lab result ─────────────────────────────────────────────
+// ─── PUT /:id — update lab order ─────────────────────────────────────────────
 
-describe("PUT /api/v1/lab-results/:id", () => {
+describe("PUT /api/v1/lab-orders/:id", () => {
   let adminToken;
   let vetToken;
   let vetTechToken;
   let receptionistToken;
   let fixtures;
-  let labResultId;
+  let labOrderId;
 
   beforeEach(async () => {
     adminToken = await seedAndAuth("update.lr.admin@example.com", "admin");
@@ -388,16 +388,16 @@ describe("PUT /api/v1/lab-results/:id", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const created = await createLabResult(
+    const created = await createLabOrder(
       adminToken,
-      validLabResult(fixtures.patientId, fixtures.locationId),
+      validLabOrder(fixtures.patientId, fixtures.locationId),
     );
-    labResultId = created.body._id;
+    labOrderId = created.body._id;
   });
 
   it("returns 200 and updates result_value", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ result_value: "5.2 million/µL" });
 
@@ -407,7 +407,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("updates test_name and unit", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ test_name: "Chemistry Panel", unit: "mg/dL" });
 
@@ -418,7 +418,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("updates status to final", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ status: "final" });
 
@@ -428,7 +428,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("updates status to corrected", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ status: "corrected" });
 
@@ -438,7 +438,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("updates status to in error", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ status: "in error" });
 
@@ -449,17 +449,17 @@ describe("PUT /api/v1/lab-results/:id", () => {
   it("does not change patient_id via update", async () => {
     const original = (
       await request(app)
-        .get(`${BASE}/${labResultId}`)
+        .get(`${BASE}/${labOrderId}`)
         .set("Authorization", `Bearer ${adminToken}`)
     ).body.patient_id;
 
     await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ patient_id: "000000000000000000000000" });
 
     const res = await request(app)
-      .get(`${BASE}/${labResultId}`)
+      .get(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.body.patient_id).toBe(original);
@@ -467,7 +467,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("returns 400 for invalid status value", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ status: "approved" });
 
@@ -476,7 +476,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("returns 200 for veterinarian", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${vetToken}`)
       .send({ notes: "Recheck in 2 weeks" });
 
@@ -485,7 +485,7 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("returns 200 for vet tech", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${vetTechToken}`)
       .send({ notes: "Sample quality acceptable" });
 
@@ -503,23 +503,23 @@ describe("PUT /api/v1/lab-results/:id", () => {
 
   it("returns 401 if unauthenticated", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .send({ result_value: "Unauthorized" });
     expect(res.status).toBe(401);
   });
 
   it("returns 403 for receptionist", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${receptionistToken}`)
       .send({ notes: "Attempted edit" });
     expect(res.status).toBe(403);
   });
 });
 
-// ─── GET /patient/:patientId — lab results by patient ─────────────────────────
+// ─── GET /patient/:patientId — lab orders by patient ─────────────────────────
 
-describe("GET /api/v1/lab-results/patient/:patientId", () => {
+describe("GET /api/v1/lab-orders/patient/:patientId", () => {
   let adminToken;
   let vetTechToken;
   let receptionistToken;
@@ -535,11 +535,11 @@ describe("GET /api/v1/lab-results/patient/:patientId", () => {
     fixtures = await seedFixtures(adminToken);
   });
 
-  it("returns 200 and lab results for the given patient", async () => {
+  it("returns 200 and lab orders for the given patient", async () => {
     const { patientId, locationId } = fixtures;
-    await createLabResult(adminToken, validLabResult(patientId, locationId));
-    await createLabResult(adminToken, {
-      ...validLabResult(patientId, locationId),
+    await createLabOrder(adminToken, validLabOrder(patientId, locationId));
+    await createLabOrder(adminToken, {
+      ...validLabOrder(patientId, locationId),
       test_name: "Urinalysis",
       result_value: "Clear",
     });
@@ -553,7 +553,7 @@ describe("GET /api/v1/lab-results/patient/:patientId", () => {
     expect(res.body.every((r) => r.patient_id === patientId)).toBe(true);
   });
 
-  it("returns 200 and empty array for patient with no lab results", async () => {
+  it("returns 200 and empty array for patient with no lab orders", async () => {
     const { patientId } = fixtures;
     const res = await request(app)
       .get(`${BASE}/patient/${patientId}`)
@@ -588,9 +588,9 @@ describe("GET /api/v1/lab-results/patient/:patientId", () => {
 
 // ─── PUT /:id/post ─────────────────────────────────────────────────────────────
 
-describe("PUT /api/v1/lab-results/:id/post", () => {
+describe("PUT /api/v1/lab-orders/:id/post", () => {
   let adminToken, vetToken;
-  let fixtures, labResultId;
+  let fixtures, labOrderId;
 
   beforeEach(async () => {
     [adminToken, vetToken] = await Promise.all([
@@ -599,60 +599,60 @@ describe("PUT /api/v1/lab-results/:id/post", () => {
     ]);
     fixtures = await seedFixtures(adminToken);
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(adminToken, {
-      ...validLabResult(patientId, locationId),
+    const res = await createLabOrder(adminToken, {
+      ...validLabOrder(patientId, locationId),
       unit_price: 60,
     });
-    labResultId = res.body._id;
+    labOrderId = res.body._id;
   });
 
-  it("admin can post a lab result", async () => {
+  it("admin can post a lab order", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(201);
     expect(res.body.charge.status).toBe("posted");
   });
 
-  it("veterinarian can post a lab result", async () => {
+  it("veterinarian can post a lab order", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${vetToken}`);
     expect(res.status).toBe(201);
   });
 
   it("returns 409 when already posted", async () => {
     await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${adminToken}`);
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(409);
   });
 
   it("returns 400 when status is in error", async () => {
     await request(app)
-      .put(`${BASE}/${labResultId}`)
+      .put(`${BASE}/${labOrderId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ status: "in error" });
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(400);
   });
 
   it("returns 401 if unauthenticated", async () => {
-    const res = await request(app).put(`${BASE}/${labResultId}/post`);
+    const res = await request(app).put(`${BASE}/${labOrderId}/post`);
     expect(res.status).toBe(401);
   });
 });
 
 // ─── PUT /:id/unpost ───────────────────────────────────────────────────────────
 
-describe("PUT /api/v1/lab-results/:id/unpost", () => {
+describe("PUT /api/v1/lab-orders/:id/unpost", () => {
   let adminToken, vetToken;
-  let fixtures, labResultId;
+  let fixtures, labOrderId;
 
   beforeEach(async () => {
     [adminToken, vetToken] = await Promise.all([
@@ -661,19 +661,19 @@ describe("PUT /api/v1/lab-results/:id/unpost", () => {
     ]);
     fixtures = await seedFixtures(adminToken);
     const { patientId, locationId } = fixtures;
-    const res = await createLabResult(adminToken, {
-      ...validLabResult(patientId, locationId),
+    const res = await createLabOrder(adminToken, {
+      ...validLabOrder(patientId, locationId),
       unit_price: 60,
     });
-    labResultId = res.body._id;
+    labOrderId = res.body._id;
     await request(app)
-      .put(`${BASE}/${labResultId}/post`)
+      .put(`${BASE}/${labOrderId}/post`)
       .set("Authorization", `Bearer ${adminToken}`);
   });
 
-  it("admin can unpost a lab result", async () => {
+  it("admin can unpost a lab order", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/unpost`)
+      .put(`${BASE}/${labOrderId}/unpost`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
     expect(res.body.is_posted).toBe(false);
@@ -681,13 +681,13 @@ describe("PUT /api/v1/lab-results/:id/unpost", () => {
 
   it("non-admin gets 403", async () => {
     const res = await request(app)
-      .put(`${BASE}/${labResultId}/unpost`)
+      .put(`${BASE}/${labOrderId}/unpost`)
       .set("Authorization", `Bearer ${vetToken}`);
     expect(res.status).toBe(403);
   });
 
   it("returns 401 if unauthenticated", async () => {
-    const res = await request(app).put(`${BASE}/${labResultId}/unpost`);
+    const res = await request(app).put(`${BASE}/${labOrderId}/unpost`);
     expect(res.status).toBe(401);
   });
 });

@@ -4,7 +4,7 @@ import PaymentAllocation from "../models/paymentAllocationModel.js";
 import Patient from "../models/patientModel.js";
 import ServiceItem from "../models/serviceItemModel.js";
 import Vaccination from "../models/vaccinationModel.js";
-import LabResult from "../models/labResultModel.js";
+import LabOrder from "../models/labOrderModel.js";
 import Prescription from "../models/prescriptionModel.js";
 import asyncHandler from "express-async-handler";
 import AuditLog from "../models/auditLogModel.js";
@@ -239,8 +239,8 @@ export const getUnpostedItems = async (req, res, next) => {
       },
       {
         $unionWith: {
-          coll: "labresults",
-          pipeline: subPipeline("lab_result", "test_name"),
+          coll: "laborders",
+          pipeline: subPipeline("lab_order", "test_name"),
         },
       },
       // Populate patient name for all branches
@@ -321,7 +321,7 @@ export const correctCharge = asyncHandler(async (req, res) => {
   const sourceModels = {
     service_item: ServiceItem,
     vaccination: Vaccination,
-    lab_result: LabResult,
+    lab_order: LabOrder,
     prescription: Prescription,
   };
   const SourceModel = sourceModels[charge.source_type];
@@ -451,8 +451,8 @@ export const postAllItems = asyncHandler(async (req, res) => {
     },
     {
       $unionWith: {
-        coll: "labresults",
-        pipeline: subPipeline("lab_result", "test_name"),
+        coll: "laborders",
+        pipeline: subPipeline("lab_order", "test_name"),
       },
     },
     // service_items carry client_id directly and don't need a patient lookup
@@ -534,7 +534,7 @@ export const postAllItems = asyncHandler(async (req, res) => {
   const patientDependentTypes = new Set([
     "vaccination",
     "prescription",
-    "lab_result",
+    "lab_order",
   ]);
   const patientIdsNeeded = [
     ...new Set(
@@ -564,7 +564,7 @@ export const postAllItems = asyncHandler(async (req, res) => {
     service_item: [],
     vaccination: [],
     prescription: [],
-    lab_result: [],
+    lab_order: [],
   };
 
   for (const item of toPost) {
@@ -632,7 +632,7 @@ export const postAllItems = asyncHandler(async (req, res) => {
     service_item: ServiceItem,
     vaccination: Vaccination,
     prescription: Prescription,
-    lab_result: LabResult,
+    lab_order: LabOrder,
   };
 
   for (const [type, ids] of Object.entries(succeededIds)) {
@@ -664,8 +664,8 @@ export const postAllItems = asyncHandler(async (req, res) => {
     },
     {
       $unionWith: {
-        coll: "labresults",
-        pipeline: [{ $match: baseMatch }, { $addFields: { _type: "lab_result" } }],
+        coll: "laborders",
+        pipeline: [{ $match: baseMatch }, { $addFields: { _type: "lab_order" } }],
       },
     },
     {

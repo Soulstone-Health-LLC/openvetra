@@ -84,7 +84,7 @@ const mockTimeline = {
       status: "resolved",
     },
   ],
-  lab_results: [
+  lab_orders: [
     {
       _id: "lr1",
       test_name: "CBC",
@@ -215,7 +215,7 @@ describe("PatientDetailPage", () => {
         screen.getByRole("tab", { name: /diagnoses/i }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("tab", { name: /lab results/i }),
+        screen.getByRole("tab", { name: /lab orders/i }),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("tab", { name: /timeline/i }),
@@ -292,16 +292,16 @@ describe("PatientDetailPage", () => {
       expect(screen.getByText(/gastroenteritis/i)).toBeInTheDocument();
     });
 
-    it("shows lab results when Lab Results tab is clicked", async () => {
+    it("shows lab orders when Lab Orders tab is clicked", async () => {
       resolvedApis();
       setup();
       await waitForLoad();
 
-      await userEvent.click(screen.getByRole("tab", { name: /lab results/i }));
+      await userEvent.click(screen.getByRole("tab", { name: /lab orders/i }));
 
       await waitFor(() => {
         expect(
-          screen.getByRole("table", { name: /lab results/i }),
+          screen.getByRole("table", { name: /lab orders/i }),
         ).toBeInTheDocument();
       });
       expect(screen.getByText(/cbc/i)).toBeInTheDocument();

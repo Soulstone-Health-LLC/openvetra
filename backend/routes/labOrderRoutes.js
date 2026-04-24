@@ -1,15 +1,15 @@
 import express from "express";
 import {
-  createLabResult,
-  getLabResults,
-  getLabResultById,
-  updateLabResult,
-  deleteLabResult,
-  getLabResultsByPatient,
-  getLabResultsByVisit,
-  postLabResult,
-  unpostLabResult,
-} from "../controllers/labResultControllers.js";
+  createLabOrder,
+  getLabOrders,
+  getLabOrderById,
+  updateLabOrder,
+  deleteLabOrder,
+  getLabOrdersByPatient,
+  getLabOrdersByVisit,
+  postLabOrder,
+  unpostLabOrder,
+} from "../controllers/labOrderControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
 
@@ -22,29 +22,29 @@ router.get(
   "/patient/:patientId",
   protect,
   requireRole(...labStaff),
-  getLabResultsByPatient,
+  getLabOrdersByPatient,
 );
 
 router.get(
   "/visit/:visitId",
   protect,
   requireRole(...labStaff),
-  getLabResultsByVisit,
+  getLabOrdersByVisit,
 );
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────
 router
   .route("/")
-  .post(protect, requireRole(...labStaff), createLabResult)
-  .get(protect, requireRole(...labStaff), getLabResults);
+  .post(protect, requireRole(...labStaff), createLabOrder)
+  .get(protect, requireRole(...labStaff), getLabOrders);
 
 // ─── RESOURCE ROUTES ──────────────────────────────────────────────────────────
 router
   .route("/:id")
-  .get(protect, requireRole(...labStaff), getLabResultById)
-  .put(protect, requireRole(...labStaff), updateLabResult)
-  .delete(protect, requireRole("admin"), deleteLabResult);
+  .get(protect, requireRole(...labStaff), getLabOrderById)
+  .put(protect, requireRole(...labStaff), updateLabOrder)
+  .delete(protect, requireRole("admin"), deleteLabOrder);
 // ─── POST / UNPOST ──────────────────────────────────────────────────────────────────
-router.put("/:id/post", protect, requireRole(...labStaff), postLabResult);
-router.put("/:id/unpost", protect, requireRole("admin"), unpostLabResult);
+router.put("/:id/post", protect, requireRole(...labStaff), postLabOrder);
+router.put("/:id/unpost", protect, requireRole("admin"), unpostLabOrder);
 export default router;

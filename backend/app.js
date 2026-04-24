@@ -21,7 +21,7 @@ import visitRoutes from "./routes/visitRoutes.js";
 import vaccinationRoutes from "./routes/vaccinationRoutes.js";
 import prescriptionRoutes from "./routes/prescriptionRoutes.js";
 import diagnosisRoutes from "./routes/diagnosisRoutes.js";
-import labResultRoutes from "./routes/labResultRoutes.js";
+import labOrderRoutes from "./routes/labOrderRoutes.js";
 import serviceItemRoutes from "./routes/serviceItemRoutes.js";
 import codeCatalogRoutes from "./routes/codeCatalogRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
@@ -120,8 +120,8 @@ app.use("/api/v1/prescriptions", prescriptionRoutes);
 // Routes - Diagnoses
 app.use("/api/v1/diagnoses", diagnosisRoutes);
 
-// Routes - Lab Results
-app.use("/api/v1/lab-results", labResultRoutes);
+// Routes - Lab Orders
+app.use("/api/v1/lab-orders", labOrderRoutes);
 
 // Routes - Service Items
 app.use("/api/v1/services", serviceItemRoutes);

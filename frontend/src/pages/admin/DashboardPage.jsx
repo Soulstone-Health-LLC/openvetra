@@ -84,7 +84,7 @@ const fmtK = (v) =>
 const SOURCE_TYPE_LABELS = {
   service_item: "Service",
   vaccination: "Vaccination",
-  lab_result: "Lab",
+  lab_order: "Lab",
   prescription: "Rx",
 };
 const formatSourceType = (s) => SOURCE_TYPE_LABELS[s] ?? capitalize(s);

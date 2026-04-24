@@ -6,7 +6,7 @@ import * as visitsApi from "../../api/visits.js";
 import * as diagnosesApi from "../../api/diagnoses.js";
 import * as prescriptionsApi from "../../api/prescriptions.js";
 import * as vaccinationsApi from "../../api/vaccinations.js";
-import * as labResultsApi from "../../api/labResults.js";
+import * as labOrdersApi from "../../api/labOrders.js";
 import * as servicesApi from "../../api/services.js";
 import ActionMenu from "../common/ActionMenu.jsx";
 
@@ -131,7 +131,7 @@ const PatientDetailPanel = ({
   const [diagnoses, setDiagnoses] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [vaccinations, setVaccinations] = useState([]);
-  const [labResults, setLabResults] = useState([]);
+  const [labOrders, setLabOrders] = useState([]);
   const [services, setServices] = useState([]);
 
   useEffect(() => {
@@ -139,7 +139,7 @@ const PatientDetailPanel = ({
       setDiagnoses([]);
       setPrescriptions([]);
       setVaccinations([]);
-      setLabResults([]);
+      setLabOrders([]);
       setServices([]);
       return;
     }
@@ -148,7 +148,7 @@ const PatientDetailPanel = ({
       diagnosesApi.getByVisit(visit._id),
       prescriptionsApi.getByVisit(visit._id),
       vaccinationsApi.getByVisit(visit._id),
-      labResultsApi.getByVisit(visit._id),
+      labOrdersApi.getByVisit(visit._id),
       servicesApi.getByVisit(visit._id),
     ])
       .then(([dxRes, rxRes, vaccRes, labRes, svcRes]) => {
@@ -156,7 +156,7 @@ const PatientDetailPanel = ({
         setDiagnoses(dxRes.data ?? []);
         setPrescriptions(rxRes.data ?? []);
         setVaccinations(vaccRes.data ?? []);
-        setLabResults(labRes.data ?? []);
+        setLabOrders(labRes.data ?? []);
         setServices(svcRes.data ?? []);
       })
       .catch(() => {});
@@ -831,20 +831,20 @@ const PatientDetailPanel = ({
             <div className="card-header d-flex align-items-center py-2">
               <span className="fw-semibold">
                 <i className="bi bi-thermometer me-2" aria-hidden="true" />
-                Lab Results
+                Lab Orders
                 <span className="badge bg-secondary ms-2">
-                  {labResults.length}
+                  {labOrders.length}
                 </span>
               </span>
             </div>
             <div className="card-body py-2 px-3">
-              {labResults.length === 0 ? (
+              {labOrders.length === 0 ? (
                 <p className="text-secondary small fst-italic mb-0">
-                  No lab results recorded.
+                  No lab orders recorded.
                 </p>
               ) : (
                 <ul className="list-unstyled mb-0">
-                  {labResults.map((lab) => (
+                  {labOrders.map((lab) => (
                     <li key={lab._id} className="py-1 border-bottom">
                       <div className="small fw-semibold">{lab.test_name}</div>
                       <div className="small text-secondary">

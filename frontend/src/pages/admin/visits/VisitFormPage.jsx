@@ -13,7 +13,7 @@ import * as usersApi from "../../../api/users.js";
 import * as diagnosesApi from "../../../api/diagnoses.js";
 import * as prescriptionsApi from "../../../api/prescriptions.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
-import * as labResultsApi from "../../../api/labResults.js";
+import * as labOrdersApi from "../../../api/labOrders.js";
 import * as servicesApi from "../../../api/services.js";
 import { getChargesByVisit } from "../../../api/charges.js";
 
@@ -24,7 +24,7 @@ import ConfirmModal from "../../../components/common/ConfirmModal.jsx";
 import DiagnosisModal from "../../../components/visits/DiagnosisModal.jsx";
 import PrescriptionModal from "../../../components/visits/PrescriptionModal.jsx";
 import VaccinationModal from "../../../components/visits/VaccinationModal.jsx";
-import LabResultModal from "../../../components/visits/LabResultModal.jsx";
+import LabOrderModal from "../../../components/visits/LabOrderModal.jsx";
 import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import SoapEditor from "../../../components/visits/SoapEditor.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
@@ -140,7 +140,7 @@ const VisitFormPage = () => {
   const [diagnoses, setDiagnoses] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [vaccinations, setVaccinations] = useState([]);
-  const [labResults, setLabResults] = useState([]);
+  const [labOrders, setLabOrders] = useState([]);
   const [services, setServices] = useState([]);
   const [visitCharges, setVisitCharges] = useState([]);
 
@@ -251,7 +251,7 @@ const VisitFormPage = () => {
             diagnosesApi.getByVisit(id),
             prescriptionsApi.getByVisit(id),
             vaccinationsApi.getByVisit(id),
-            labResultsApi.getByVisit(id),
+            labOrdersApi.getByVisit(id),
             servicesApi.getByVisit(id),
             getChargesByVisit(id),
           ]);
@@ -262,7 +262,7 @@ const VisitFormPage = () => {
         setDiagnoses(dxRes.data ?? []);
         setPrescriptions(rxRes.data ?? []);
         setVaccinations(vaccRes.data ?? []);
-        setLabResults(labRes.data ?? []);
+        setLabOrders(labRes.data ?? []);
         setServices(svcRes.data ?? []);
         setVisitCharges(chgRes.data ?? []);
 
@@ -1078,19 +1078,19 @@ const VisitFormPage = () => {
             )}
           </SectionCard>
 
-          {/* Lab Results */}
+          {/* Lab Orders */}
           <SectionCard
-            title="Lab Results"
+            title="Lab Orders"
             icon="bi-thermometer"
-            items={labResults}
+            items={labOrders}
             readOnly={readOnly}
             onAdd={() => openModal("lab")}
           >
-            {labResults.length === 0 ? (
-              <EmptyNote label="lab results" />
+            {labOrders.length === 0 ? (
+              <EmptyNote label="lab orders" />
             ) : (
               <ul className="list-unstyled mb-0">
-                {labResults.map((lab) => (
+                {labOrders.map((lab) => (
                   <li
                     key={lab._id}
                     className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
@@ -1117,7 +1117,7 @@ const VisitFormPage = () => {
                         type="button"
                         className="btn btn-sm btn-outline-secondary flex-shrink-0"
                         onClick={() => openModal("lab", lab)}
-                        aria-label="Edit lab result"
+                        aria-label="Edit lab order"
                       >
                         <i className="bi bi-pencil" aria-hidden="true" />
                       </button>
@@ -1299,10 +1299,10 @@ const VisitFormPage = () => {
         item={modal.type === "vacc" ? modal.item : null}
       />
 
-      <LabResultModal
+      <LabOrderModal
         show={modal.type === "lab"}
         onClose={closeModal}
-        onSaved={handleSaved(setLabResults)}
+        onSaved={handleSaved(setLabOrders)}
         visitId={id}
         patientId={visit.patient_id}
         locationId={visit.location_id}
