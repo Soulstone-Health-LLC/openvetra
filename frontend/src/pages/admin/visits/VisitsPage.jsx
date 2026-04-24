@@ -889,6 +889,11 @@ const VisitsPage = () => {
                   visit={visitMap.get(String(id)) ?? null}
                   patient={item.patient ?? patientMap[item.patient_id] ?? null}
                   providerName={getProviderName(item.provider_id)}
+                  providerPerson={
+                    item.provider_id
+                      ? (personByUserId.get(String(item.provider_id)) ?? null)
+                      : null
+                  }
                   isSelected={selectedAppointmentId === id}
                   onClick={() => handleSelectAppointment(id)}
                 />
@@ -909,9 +914,23 @@ const VisitsPage = () => {
             client={selectedClient}
             appointment={selectedAppointment}
             providerName={getProviderName(selectedAppointment?.provider_id)}
+            providerPerson={
+              selectedAppointment?.provider_id
+                ? (personByUserId.get(
+                    String(selectedAppointment.provider_id),
+                  ) ?? null)
+                : null
+            }
             renderingProviderName={getProviderName(
               selectedVisit?.rendering_provider_id,
             )}
+            renderingProviderPerson={
+              selectedVisit?.rendering_provider_id
+                ? (personByUserId.get(
+                    String(selectedVisit.rendering_provider_id),
+                  ) ?? null)
+                : null
+            }
             visit={selectedVisit}
             visitsLoading={loading}
             onStatusChange={handleStatusChange}

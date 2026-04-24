@@ -117,7 +117,9 @@ const PatientDetailPanel = ({
   client,
   appointment,
   providerName,
+  providerPerson = null,
   renderingProviderName,
+  renderingProviderPerson = null,
   visit,
   visitsLoading = false,
   onStatusChange,
@@ -148,15 +150,19 @@ const PatientDetailPanel = ({
       vaccinationsApi.getByVisit(visit._id),
       labResultsApi.getByVisit(visit._id),
       servicesApi.getByVisit(visit._id),
-    ]).then(([dxRes, rxRes, vaccRes, labRes, svcRes]) => {
-      if (cancelled) return;
-      setDiagnoses(dxRes.data ?? []);
-      setPrescriptions(rxRes.data ?? []);
-      setVaccinations(vaccRes.data ?? []);
-      setLabResults(labRes.data ?? []);
-      setServices(svcRes.data ?? []);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    ])
+      .then(([dxRes, rxRes, vaccRes, labRes, svcRes]) => {
+        if (cancelled) return;
+        setDiagnoses(dxRes.data ?? []);
+        setPrescriptions(rxRes.data ?? []);
+        setVaccinations(vaccRes.data ?? []);
+        setLabResults(labRes.data ?? []);
+        setServices(svcRes.data ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [visit?._id]);
 
   // ── action menu ──────────────────────────────────────────────────────
@@ -285,7 +291,15 @@ const PatientDetailPanel = ({
   const age = computeAge(patient.date_of_birth);
 
   return (
-    <div className="card h-100" style={{ display: "grid", gridTemplateRows: "auto 1fr", overflow: "hidden", minHeight: 0 }}>
+    <div
+      className="card h-100"
+      style={{
+        display: "grid",
+        gridTemplateRows: "auto 1fr",
+        overflow: "hidden",
+        minHeight: 0,
+      }}
+    >
       {/* ── patient header ─────────────────────────────────────── */}
       <div className="card-body border-bottom pb-3">
         <div className="d-flex align-items-start justify-content-between gap-2">
@@ -397,7 +411,6 @@ const PatientDetailPanel = ({
       </div>
 
       <div className="p-3" style={{ overflowY: "auto" }}>
-
         {appointment && (
           <div className="card mb-3">
             <div className="card-header d-flex align-items-center py-2">
@@ -407,8 +420,11 @@ const PatientDetailPanel = ({
                 <span
                   className="badge ms-2"
                   style={{
-                    backgroundColor: STATUS_COLORS[appointment.status] ?? "#6c757d",
-                    color: DARK_TEXT_STATUSES.has(appointment.status) ? "#000" : "#fff",
+                    backgroundColor:
+                      STATUS_COLORS[appointment.status] ?? "#6c757d",
+                    color: DARK_TEXT_STATUSES.has(appointment.status)
+                      ? "#000"
+                      : "#fff",
                   }}
                 >
                   {STATUS_LABELS[appointment.status] ?? appointment.status}
@@ -420,27 +436,64 @@ const PatientDetailPanel = ({
                 {appointment.scheduled_at && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Time</dt>
-                    <dd className="col-sm-7 mb-0">{formatTime(appointment.scheduled_at)}</dd>
+                    <dd className="col-sm-7 mb-0">
+                      {formatTime(appointment.scheduled_at)}
+                    </dd>
                   </>
                 )}
                 {appointment.appointment_type && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Type</dt>
                     <dd className="col-sm-7 mb-0">
-                      {TYPE_LABELS[appointment.appointment_type] ?? appointment.appointment_type}
+                      {TYPE_LABELS[appointment.appointment_type] ??
+                        appointment.appointment_type}
                     </dd>
                   </>
                 )}
                 {appointment.duration_minutes && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Duration</dt>
-                    <dd className="col-sm-7 mb-0">{appointment.duration_minutes} min</dd>
+                    <dd className="col-sm-7 mb-0">
+                      {appointment.duration_minutes} min
+                    </dd>
                   </>
                 )}
                 {providerName && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Provider</dt>
-                    <dd className="col-sm-7 mb-0">{providerName}</dd>
+                    <dd className="col-sm-7 mb-0">
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+                          style={{
+                            width: 22,
+                            height: 22,
+                            background: providerPerson?.avatar_url
+                              ? "transparent"
+                              : "rgba(98,89,202,0.45)",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {providerPerson?.avatar_url ? (
+                            <img
+                              src={providerPerson.avatar_url}
+                              alt=""
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <i
+                              className="bi bi-person-fill text-white"
+                              style={{ fontSize: "0.65rem" }}
+                            />
+                          )}
+                        </div>
+                        {providerName}
+                      </div>
+                    </dd>
                   </>
                 )}
                 {appointment.reason && (
@@ -463,7 +516,8 @@ const PatientDetailPanel = ({
                 <span
                   className="badge ms-2"
                   style={{
-                    backgroundColor: visit.status === "signed-off" ? "#198754" : "#fd7e14",
+                    backgroundColor:
+                      visit.status === "signed-off" ? "#198754" : "#fd7e14",
                     color: "#fff",
                   }}
                 >
@@ -474,17 +528,53 @@ const PatientDetailPanel = ({
             <div className="card-body py-2 px-3">
               <dl className="row g-1 mb-0 small">
                 <dt className="col-sm-5 fw-semibold">Date Created</dt>
-                <dd className="col-sm-7 mb-0">{formatDate(visit.visit_date)}</dd>
+                <dd className="col-sm-7 mb-0">
+                  {formatDate(visit.visit_date)}
+                </dd>
                 {visit.updatedAt && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Last Updated</dt>
-                    <dd className="col-sm-7 mb-0">{fmtDateTime(visit.updatedAt)}</dd>
+                    <dd className="col-sm-7 mb-0">
+                      {fmtDateTime(visit.updatedAt)}
+                    </dd>
                   </>
                 )}
                 {renderingProviderName && (
                   <>
                     <dt className="col-sm-5 fw-semibold">Rendering Provider</dt>
-                    <dd className="col-sm-7 mb-0">{renderingProviderName}</dd>
+                    <dd className="col-sm-7 mb-0">
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+                          style={{
+                            width: 22,
+                            height: 22,
+                            background: renderingProviderPerson?.avatar_url
+                              ? "transparent"
+                              : "rgba(98,89,202,0.45)",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {renderingProviderPerson?.avatar_url ? (
+                            <img
+                              src={renderingProviderPerson.avatar_url}
+                              alt=""
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <i
+                              className="bi bi-person-fill text-white"
+                              style={{ fontSize: "0.65rem" }}
+                            />
+                          )}
+                        </div>
+                        {renderingProviderName}
+                      </div>
+                    </dd>
                   </>
                 )}
               </dl>
@@ -526,19 +616,25 @@ const PatientDetailPanel = ({
                   {visit.temperature_c != null && (
                     <>
                       <dt className="col-sm-5 fw-semibold">Temp</dt>
-                      <dd className="col-sm-7 mb-0">{visit.temperature_c} °C</dd>
+                      <dd className="col-sm-7 mb-0">
+                        {visit.temperature_c} °C
+                      </dd>
                     </>
                   )}
                   {visit.heart_rate_bpm != null && (
                     <>
                       <dt className="col-sm-5 fw-semibold">Heart Rate</dt>
-                      <dd className="col-sm-7 mb-0">{visit.heart_rate_bpm} bpm</dd>
+                      <dd className="col-sm-7 mb-0">
+                        {visit.heart_rate_bpm} bpm
+                      </dd>
                     </>
                   )}
                   {visit.respiratory_rate != null && (
                     <>
                       <dt className="col-sm-5 fw-semibold">Resp Rate</dt>
-                      <dd className="col-sm-7 mb-0">{visit.respiratory_rate}</dd>
+                      <dd className="col-sm-7 mb-0">
+                        {visit.respiratory_rate}
+                      </dd>
                     </>
                   )}
                 </dl>
@@ -547,46 +643,53 @@ const PatientDetailPanel = ({
           </div>
         )}
 
-        {visit && (() => {
-          const quillVal = (v) => (!v || v === "<p><br></p>" ? null : v);
-          const soapFields = [
-            { label: "Subjective", value: quillVal(visit.subjective) },
-            { label: "Objective", value: quillVal(visit.objective) },
-            { label: "Assessment", value: quillVal(visit.assessment) },
-            { label: "Plan", value: quillVal(visit.plan) },
-            { label: "Additional Notes", value: quillVal(visit.additional_notes) },
-          ].filter((f) => f.value);
+        {visit &&
+          (() => {
+            const quillVal = (v) => (!v || v === "<p><br></p>" ? null : v);
+            const soapFields = [
+              { label: "Subjective", value: quillVal(visit.subjective) },
+              { label: "Objective", value: quillVal(visit.objective) },
+              { label: "Assessment", value: quillVal(visit.assessment) },
+              { label: "Plan", value: quillVal(visit.plan) },
+              {
+                label: "Additional Notes",
+                value: quillVal(visit.additional_notes),
+              },
+            ].filter((f) => f.value);
 
-          return (
-            <div className="card mb-3">
-              <div className="card-header d-flex align-items-center py-2">
-                <span className="fw-semibold">
-                  <i className="bi bi-file-text me-2" aria-hidden="true" />
-                  SOAP Notes
-                </span>
-              </div>
-              <div className="card-body py-2 px-3">
-                {soapFields.length === 0 ? (
-                  <p className="text-secondary small fst-italic mb-0">
-                    No SOAP notes recorded yet.
-                  </p>
-                ) : (
-                  <div className="small">
-                    {soapFields.map(({ label, value }, i) => (
-                      <div key={label} className={i < soapFields.length - 1 ? "mb-2" : ""}>
-                        <div className="fw-semibold mb-1">{label}</div>
+            return (
+              <div className="card mb-3">
+                <div className="card-header d-flex align-items-center py-2">
+                  <span className="fw-semibold">
+                    <i className="bi bi-file-text me-2" aria-hidden="true" />
+                    SOAP Notes
+                  </span>
+                </div>
+                <div className="card-body py-2 px-3">
+                  {soapFields.length === 0 ? (
+                    <p className="text-secondary small fst-italic mb-0">
+                      No SOAP notes recorded yet.
+                    </p>
+                  ) : (
+                    <div className="small">
+                      {soapFields.map(({ label, value }, i) => (
                         <div
-                          className="ql-content"
-                          dangerouslySetInnerHTML={{ __html: value }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                          key={label}
+                          className={i < soapFields.length - 1 ? "mb-2" : ""}
+                        >
+                          <div className="fw-semibold mb-1">{label}</div>
+                          <div
+                            className="ql-content"
+                            dangerouslySetInnerHTML={{ __html: value }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         {visit && (
           <div className="card mb-3">
@@ -594,19 +697,27 @@ const PatientDetailPanel = ({
               <span className="fw-semibold">
                 <i className="bi bi-search me-2" aria-hidden="true" />
                 Diagnoses
-                <span className="badge bg-secondary ms-2">{diagnoses.length}</span>
+                <span className="badge bg-secondary ms-2">
+                  {diagnoses.length}
+                </span>
               </span>
             </div>
             <div className="card-body py-2 px-3">
               {diagnoses.length === 0 ? (
-                <p className="text-secondary small fst-italic mb-0">No diagnoses recorded.</p>
+                <p className="text-secondary small fst-italic mb-0">
+                  No diagnoses recorded.
+                </p>
               ) : (
                 <ul className="list-unstyled mb-0">
                   {diagnoses.map((dx) => (
                     <li key={dx._id} className="py-1 border-bottom">
                       <div className="small fw-semibold">
                         {dx.description}
-                        {dx.code && <span className="text-secondary ms-1">({dx.code})</span>}
+                        {dx.code && (
+                          <span className="text-secondary ms-1">
+                            ({dx.code})
+                          </span>
+                        )}
                       </div>
                       <div className="small text-secondary">
                         {[dx.status, dx.nature].filter(Boolean).join(" · ")}
@@ -625,19 +736,27 @@ const PatientDetailPanel = ({
               <span className="fw-semibold">
                 <i className="bi bi-capsule me-2" aria-hidden="true" />
                 Prescriptions
-                <span className="badge bg-secondary ms-2">{prescriptions.length}</span>
+                <span className="badge bg-secondary ms-2">
+                  {prescriptions.length}
+                </span>
               </span>
             </div>
             <div className="card-body py-2 px-3">
               {prescriptions.length === 0 ? (
-                <p className="text-secondary small fst-italic mb-0">No prescriptions recorded.</p>
+                <p className="text-secondary small fst-italic mb-0">
+                  No prescriptions recorded.
+                </p>
               ) : (
                 <ul className="list-unstyled mb-0">
                   {prescriptions.map((rx) => (
                     <li key={rx._id} className="py-1 border-bottom">
-                      <div className="small fw-semibold">{rx.medication_name}</div>
+                      <div className="small fw-semibold">
+                        {rx.medication_name}
+                      </div>
                       <div className="small text-secondary">
-                        {[rx.status, rx.dosage, rx.frequency, rx.route].filter(Boolean).join(" · ")}
+                        {[rx.status, rx.dosage, rx.frequency, rx.route]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </div>
                     </li>
                   ))}
@@ -653,12 +772,16 @@ const PatientDetailPanel = ({
               <span className="fw-semibold">
                 <i className="bi bi-shield-plus me-2" aria-hidden="true" />
                 Vaccinations
-                <span className="badge bg-secondary ms-2">{vaccinations.length}</span>
+                <span className="badge bg-secondary ms-2">
+                  {vaccinations.length}
+                </span>
               </span>
             </div>
             <div className="card-body py-2 px-3">
               {vaccinations.length === 0 ? (
-                <p className="text-secondary small fst-italic mb-0">No vaccinations recorded.</p>
+                <p className="text-secondary small fst-italic mb-0">
+                  No vaccinations recorded.
+                </p>
               ) : (
                 <ul className="list-unstyled mb-0">
                   {vaccinations.map((v) => (
@@ -682,12 +805,16 @@ const PatientDetailPanel = ({
               <span className="fw-semibold">
                 <i className="bi bi-thermometer me-2" aria-hidden="true" />
                 Lab Results
-                <span className="badge bg-secondary ms-2">{labResults.length}</span>
+                <span className="badge bg-secondary ms-2">
+                  {labResults.length}
+                </span>
               </span>
             </div>
             <div className="card-body py-2 px-3">
               {labResults.length === 0 ? (
-                <p className="text-secondary small fst-italic mb-0">No lab results recorded.</p>
+                <p className="text-secondary small fst-italic mb-0">
+                  No lab results recorded.
+                </p>
               ) : (
                 <ul className="list-unstyled mb-0">
                   {labResults.map((lab) => (
@@ -699,7 +826,9 @@ const PatientDetailPanel = ({
                           lab.result_value
                             ? `${lab.result_value}${lab.unit ? ` ${lab.unit}` : ""}`
                             : null,
-                          lab.reference_range ? `ref: ${lab.reference_range}` : null,
+                          lab.reference_range
+                            ? `ref: ${lab.reference_range}`
+                            : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -725,7 +854,9 @@ const PatientDetailPanel = ({
             </div>
             <div className="card-body py-2 px-3">
               {services.length === 0 ? (
-                <p className="text-secondary small fst-italic mb-0">No services recorded.</p>
+                <p className="text-secondary small fst-italic mb-0">
+                  No services recorded.
+                </p>
               ) : (
                 <ul className="list-unstyled mb-0">
                   {services.map((svc) => (
@@ -733,9 +864,12 @@ const PatientDetailPanel = ({
                       key={svc._id}
                       className={`py-1 border-bottom${svc.status === "in error" ? " opacity-50 text-decoration-line-through" : ""}`}
                     >
-                      <div className="small fw-semibold">{svc.service_name}</div>
+                      <div className="small fw-semibold">
+                        {svc.service_name}
+                      </div>
                       <div className="small text-secondary">
-                        {svc.quantity} × ${Number(svc.unit_price).toFixed(2)} = ${Number(svc.total_amount).toFixed(2)}
+                        {svc.quantity} × ${Number(svc.unit_price).toFixed(2)} =
+                        ${Number(svc.total_amount).toFixed(2)}
                         {svc.status === "in error" && (
                           <span className="ms-2 badge bg-danger">In Error</span>
                         )}
@@ -747,7 +881,6 @@ const PatientDetailPanel = ({
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

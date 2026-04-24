@@ -41,9 +41,16 @@ const UserPicker = ({
     return user?.email ?? "";
   }, [value, personByUserId, users]);
 
-  // All active users
+  // Derive the selected person record for avatar display
+  const selectedPerson = useMemo(
+    () => (value ? (personByUserId.get(String(value)) ?? null) : null),
+    [value, personByUserId],
+  );
+
+  // Active admin-portal users only (exclude pet_owner client accounts)
   const activeUsers = useMemo(
-    () => users.filter((u) => u.is_active !== false),
+    () =>
+      users.filter((u) => u.is_active !== false && u.app_role !== "pet_owner"),
     [users],
   );
 
@@ -61,13 +68,6 @@ const UserPicker = ({
       : activeUsers;
     return base.slice(0, 10);
   }, [activeUsers, query, personByUserId]);
-
-  const getRoleBadge = (userId) => {
-    const person = personByUserId.get(String(userId));
-    if (person?.staff_role) return person.staff_role;
-    const user = users.find((u) => String(u._id) === String(userId));
-    return user?.app_role ?? "";
-  };
 
   return (
     <div>
@@ -87,13 +87,33 @@ const UserPicker = ({
             minHeight: "38px",
           }}
         >
-          <span className="fw-medium">
-            <i
-              className="bi bi-person-check me-2 text-primary"
+          <div className="d-flex align-items-center gap-2">
+            <div
+              className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+              style={{
+                width: 28,
+                height: 28,
+                background: selectedPerson?.avatar_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
               aria-hidden="true"
-            />
-            {selectedLabel}
-          </span>
+            >
+              {selectedPerson?.avatar_url ? (
+                <img
+                  src={selectedPerson.avatar_url}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-person-fill text-white"
+                  style={{ fontSize: "0.8rem" }}
+                />
+              )}
+            </div>
+            <span className="fw-medium">{selectedLabel}</span>
+          </div>
           <button
             type="button"
             className="btn btn-sm btn-link p-0 ms-2 text-muted"
@@ -148,7 +168,6 @@ const UserPicker = ({
                   const person = personByUserId.get(String(u._id));
                   const name =
                     person?.display_name ?? person?.full_name ?? u.email;
-                  const role = getRoleBadge(u._id);
                   return (
                     <li
                       key={u._id}
@@ -164,15 +183,39 @@ const UserPicker = ({
                         setOpen(false);
                       }}
                     >
-                      <span className="fw-semibold">{name}</span>
-                      {role && (
-                        <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                          {role}
-                        </span>
-                      )}
-                      {person && (
-                        <div className="text-muted small">{u.email}</div>
-                      )}
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+                          style={{
+                            width: 28,
+                            height: 28,
+                            background: person?.avatar_url
+                              ? "transparent"
+                              : "rgba(98,89,202,0.45)",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {person?.avatar_url ? (
+                            <img
+                              src={person.avatar_url}
+                              alt=""
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <i
+                              className="bi bi-person-fill text-white"
+                              style={{ fontSize: "0.8rem" }}
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <span className="fw-semibold">{name}</span>
+                        </div>
+                      </div>
                     </li>
                   );
                 })}

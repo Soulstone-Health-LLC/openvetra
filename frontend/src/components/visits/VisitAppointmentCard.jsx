@@ -57,12 +57,13 @@ const formatTime = (iso) => {
  * VisitAppointmentCard
  *
  * Props:
- *   appointment   — appointment document
- *   visit         — linked visit document or null
- *   patient       — patient document or null
- *   providerName  — display name string for the assigned provider
- *   isSelected    — boolean — highlights card with blue left border
- *   onClick       — () => void — called when card body area is clicked
+ *   appointment    — appointment document
+ *   visit          — linked visit document or null
+ *   patient        — patient document or null
+ *   providerName   — display name string for the assigned provider
+ *   providerPerson — person document for the provider (for avatar), or null
+ *   isSelected     — boolean — highlights card with blue left border
+ *   onClick        — () => void — called when card body area is clicked
  *   onStatusChange — (updatedAppointment) => void — called after a successful status update
  *   onVisitCreated — (visit, updatedAppointment) => void — called after a new visit is created
  */
@@ -71,6 +72,7 @@ const VisitAppointmentCard = ({
   visit,
   patient,
   providerName,
+  providerPerson = null,
   isSelected,
   onClick,
 }) => {
@@ -140,8 +142,31 @@ const VisitAppointmentCard = ({
 
         {/* ── provider + reason ── */}
         {providerName && (
-          <div className="small mb-1">
-            <i className="bi bi-person me-1" aria-hidden="true" />
+          <div className="d-flex align-items-center gap-2 small mb-1">
+            <div
+              className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+              style={{
+                width: 22,
+                height: 22,
+                background: providerPerson?.avatar_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
+              aria-hidden="true"
+            >
+              {providerPerson?.avatar_url ? (
+                <img
+                  src={providerPerson.avatar_url}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-person-fill text-white"
+                  style={{ fontSize: "0.65rem" }}
+                />
+              )}
+            </div>
             {providerName}
           </div>
         )}

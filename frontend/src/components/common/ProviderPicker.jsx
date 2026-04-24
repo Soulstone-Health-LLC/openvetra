@@ -53,6 +53,12 @@ const ProviderPicker = ({
     [persons],
   );
 
+  // Derive the selected person record for avatar display
+  const selectedPerson = useMemo(
+    () => (value ? (personByUserId.get(String(value)) ?? null) : null),
+    [value, personByUserId],
+  );
+
   // Filter the provider list against the current query
   const filteredProviders = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -90,13 +96,33 @@ const ProviderPicker = ({
             minHeight: "38px",
           }}
         >
-          <span className="fw-medium">
-            <i
-              className="bi bi-person-check me-2 text-primary"
+          <div className="d-flex align-items-center gap-2">
+            <div
+              className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+              style={{
+                width: 28,
+                height: 28,
+                background: selectedPerson?.avatar_url
+                  ? "transparent"
+                  : "rgba(98,89,202,0.45)",
+              }}
               aria-hidden="true"
-            />
-            {selectedLabel}
-          </span>
+            >
+              {selectedPerson?.avatar_url ? (
+                <img
+                  src={selectedPerson.avatar_url}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <i
+                  className="bi bi-person-fill text-white"
+                  style={{ fontSize: "0.8rem" }}
+                />
+              )}
+            </div>
+            <span className="fw-medium">{selectedLabel}</span>
+          </div>
           <button
             type="button"
             className="btn btn-sm btn-link p-0 ms-2 text-muted"
@@ -166,10 +192,39 @@ const ProviderPicker = ({
                         setOpen(false);
                       }}
                     >
-                      <span className="fw-semibold">{name}</span>
-                      <span className="badge bg-secondary ms-2 fw-normal text-capitalize">
-                        {person?.staff_role ?? ""}
-                      </span>
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
+                          style={{
+                            width: 28,
+                            height: 28,
+                            background: person?.avatar_url
+                              ? "transparent"
+                              : "rgba(98,89,202,0.45)",
+                          }}
+                          aria-hidden="true"
+                        >
+                          {person?.avatar_url ? (
+                            <img
+                              src={person.avatar_url}
+                              alt=""
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <i
+                              className="bi bi-person-fill text-white"
+                              style={{ fontSize: "0.8rem" }}
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <span className="fw-semibold">{name}</span>
+                        </div>
+                      </div>
                     </li>
                   );
                 })}
