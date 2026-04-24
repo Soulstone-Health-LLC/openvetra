@@ -3,78 +3,6 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import * as personsApi from "../../api/persons.js";
 
-const useClock = () => {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-};
-
-const SidebarClock = ({ collapsed = false }) => {
-  const now = useClock();
-  const date = now.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-  const time = now.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-
-  if (collapsed) {
-    return (
-      <div
-        className="mt-3 pt-3 d-flex justify-content-center"
-        style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
-        title={`${date}, ${time}`}
-        aria-label={`Current date and time: ${date}, ${time}`}
-        aria-live="off"
-      >
-        <i
-          className="bi bi-clock text-white"
-          aria-hidden="true"
-          style={{ fontSize: "1rem" }}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="mt-3 pt-3"
-      style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
-      aria-label={`Current date and time: ${date}, ${time}`}
-      aria-live="off"
-    >
-      <div className="px-2">
-        <div
-          className="text-white fw-semibold"
-          style={{
-            fontSize: "1rem",
-            letterSpacing: "0.03em",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {time}
-        </div>
-        <div
-          style={{
-            fontSize: "0.72rem",
-            color: "rgba(255,255,255,0.55)",
-            marginTop: "0.1rem",
-          }}
-        >
-          {date}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const SIDEBAR_STORAGE_KEY = "ov_sidebar_collapsed";
 
 const useSidebarCollapsed = () => {
@@ -315,9 +243,6 @@ const Sidebar = ({ offcanvasId, collapsed = false, onToggleCollapse }) => {
           </SideNavLink>
         </NavGroup>
       </ul>
-
-      {/* ── Date / time footer ── */}
-      <SidebarClock collapsed={collapsed} />
 
       {/* ── Collapse toggle ── */}
       {onToggleCollapse && (
