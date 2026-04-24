@@ -272,23 +272,7 @@ const UnpostedChargesPage = () => {
                 }}
               />
             </div>
-            <div className="col-md-2 d-flex align-items-end">
-              <button
-                className="btn btn-primary w-100"
-                disabled={total === 0 || postProgress !== null}
-                onClick={() => setConfirmPostAll(true)}
-              >
-                {postProgress !== null ? (
-                  <span
-                    className="spinner-border spinner-border-sm me-1"
-                    role="status"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                Post All
-                {total > 0 ? ` (${total})` : ""}
-              </button>
-            </div>
+
           </div>
 
           {postProgress !== null && (
@@ -383,7 +367,22 @@ const UnpostedChargesPage = () => {
                       <th scope="col" className="text-end">
                         Amount
                       </th>
-                      <th scope="col" />
+                      <th scope="col" className="text-end">
+                        <button
+                          className="btn btn-sm btn-primary"
+                          disabled={total === 0 || postProgress !== null}
+                          onClick={() => setConfirmPostAll(true)}
+                        >
+                          {postProgress !== null ? (
+                            <span
+                              className="spinner-border spinner-border-sm me-1"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          Post All
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
