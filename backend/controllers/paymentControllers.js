@@ -206,15 +206,18 @@ const getPaymentsByClient = asyncHandler(async (req, res) => {
 
 // ─── PAYMENTS WITH ALLOCATION STATUS ────────────────────────────────────────
 // @desc    Paginated list of all recorded payments annotated with allocated and
-//          remaining amounts. Supports ?filter=unallocated to restrict to payments
-//          that still have funds available to apply.
+//          remaining amounts. Supports ?filter=unallocated or
+//          ?hide_fully_allocated=true to restrict to payments that still have
+//          funds available to apply.
 // @route   GET /api/v1/payments/unallocated
 // @access  Admin, Veterinarian, Vet Tech, Office Staff
 const getUnallocatedPayments = asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
   const skip = (page - 1) * limit;
-  const filterUnallocated = req.query.filter === "unallocated";
+  const filterUnallocated =
+    req.query.filter === "unallocated" ||
+    req.query.hide_fully_allocated === "true";
 
   const initialMatch = { status: "recorded" };
   if (req.query.client_id)

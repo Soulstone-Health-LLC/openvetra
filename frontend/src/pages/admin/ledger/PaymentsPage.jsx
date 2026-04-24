@@ -45,6 +45,7 @@ const PaymentsPage = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [cardsKey, setCardsKey] = useState(0);
+  const [hideFullyAllocated, setHideFullyAllocated] = useState(true);
 
   // Per-row action spinner
   const [actioning, setActioning] = useState(null);
@@ -69,6 +70,7 @@ const PaymentsPage = () => {
         ...(clientFilter ? { client_name: clientFilter } : {}),
         ...(dateFrom ? { date_from: dateFrom } : {}),
         ...(dateTo ? { date_to: dateTo } : {}),
+        ...(hideFullyAllocated ? { hide_fully_allocated: true } : {}),
       });
       setPayments(res.data.data);
       setTotal(res.data.total);
@@ -78,7 +80,7 @@ const PaymentsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, clientFilter, dateFrom, dateTo]);
+  }, [page, clientFilter, dateFrom, dateTo, hideFullyAllocated]);
 
   const applyClientFilter = () => {
     setPage(1);
@@ -235,21 +237,26 @@ const PaymentsPage = () => {
                 }}
               />
             </div>
-            <div className="col-md-2 d-flex align-items-end">
-              <button
-                className="btn btn-success w-100"
-                disabled={autoAllocating || loading}
-                onClick={() => setConfirmAutoAllocate(true)}
-              >
-                {autoAllocating ? (
-                  <span
-                    className="spinner-border spinner-border-sm me-1"
-                    role="status"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                Auto Allocate
-              </button>
+            <div className="col-md-2 d-flex align-items-end pb-1">
+              <div className="form-check form-switch mb-0">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  id="payments-hide-allocated"
+                  checked={hideFullyAllocated}
+                  onChange={(e) => {
+                    setHideFullyAllocated(e.target.checked);
+                    setPage(1);
+                  }}
+                />
+                <label
+                  className="form-check-label"
+                  htmlFor="payments-hide-allocated"
+                >
+                  Hide fully allocated
+                </label>
+              </div>
             </div>
           </div>
           <hr className="m-0" />
@@ -287,7 +294,22 @@ const PaymentsPage = () => {
                       <th scope="col" className="text-end">
                         Remaining
                       </th>
-                      <th scope="col" />
+                      <th scope="col" className="text-end">
+                        <button
+                          className="btn btn-sm btn-success"
+                          disabled={autoAllocating || loading}
+                          onClick={() => setConfirmAutoAllocate(true)}
+                        >
+                          {autoAllocating ? (
+                            <span
+                              className="spinner-border spinner-border-sm me-1"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          Auto Allocate
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
