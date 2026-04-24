@@ -22,6 +22,8 @@ const ProviderPicker = ({
   persons = [],
   id = "provider_id",
   label = "Provider",
+  required = false,
+  error = null,
 }) => {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -69,6 +71,12 @@ const ProviderPicker = ({
       {label && (
         <label htmlFor={id} className="form-label">
           {label}
+          {required && (
+            <span className="text-danger" aria-hidden="true">
+              {" "}
+              *
+            </span>
+          )}
         </label>
       )}
 
@@ -112,7 +120,7 @@ const ProviderPicker = ({
             <input
               id={id}
               type="text"
-              className="form-control"
+              className={`form-control${error ? " is-invalid" : ""}`}
               placeholder="Type to search providers…"
               value={query}
               onChange={(e) => {
@@ -182,6 +190,7 @@ const ProviderPicker = ({
             ) : null)}
         </div>
       )}
+      {error && <div className="invalid-feedback d-block">{error}</div>}
     </div>
   );
 };

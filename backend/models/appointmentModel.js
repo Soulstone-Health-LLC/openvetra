@@ -21,6 +21,7 @@ const appointmentSchema = new mongoose.Schema(
     provider_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
+      required: [true, "Provider is required"],
     },
     scheduled_at: {
       type: Date,

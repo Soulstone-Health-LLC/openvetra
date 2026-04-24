@@ -149,6 +149,7 @@ const AppointmentFormPage = () => {
     if (!form.patient_id) errs.patient_id = "Patient is required.";
     if (!form.client_id) errs.client_id = "Client is required.";
     if (!form.location_id) errs.location_id = "Location is required.";
+    if (!form.provider_id) errs.provider_id = "Provider is required.";
     if (!form.scheduled_at) errs.scheduled_at = "Date and time are required.";
     return errs;
   };
@@ -199,12 +200,7 @@ const AppointmentFormPage = () => {
         scheduled_at: new Date(form.scheduled_at).toISOString(),
       };
       // Optional fields
-      const optionalFields = [
-        "provider_id",
-        "appointment_type",
-        "reason",
-        "notes",
-      ];
+      const optionalFields = ["appointment_type", "reason", "notes"];
       for (const field of optionalFields) {
         if (!payload[field]) {
           if (isNew) delete payload[field];
@@ -359,11 +355,15 @@ const AppointmentFormPage = () => {
                   <div className="col-sm-6">
                     <ProviderPicker
                       value={form.provider_id}
-                      onChange={(uid) =>
-                        setForm((f) => ({ ...f, provider_id: uid }))
-                      }
+                      onChange={(uid) => {
+                        setForm((f) => ({ ...f, provider_id: uid }));
+                        if (uid)
+                          setErrors((e) => ({ ...e, provider_id: undefined }));
+                      }}
                       users={users}
                       persons={persons}
+                      required
+                      error={errors.provider_id}
                     />
                   </div>
                 </div>
