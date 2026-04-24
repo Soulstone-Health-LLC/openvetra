@@ -103,7 +103,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         primary={fmt$(summary.outstanding_balance)}
         secondary={`${summary.clients_with_balances_count ?? 0} client(s) with balance`}
         icon="exclamation-circle"
-        variant="danger"
+        variant="primary"
         linkTo="/admin/ledger#balances"
         loading={loading}
       />
@@ -112,7 +112,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         primary={fmt$(summary.unposted_sum)}
         secondary={`${summary.unposted_count ?? 0} item(s) pending`}
         icon="clock"
-        variant="warning"
+        variant="primary"
         linkTo="/admin/ledger/unposted"
         loading={loading}
       />
@@ -130,7 +130,7 @@ const LedgerSummaryCards = ({ refreshKey = 0 }) => {
         primary={fmt$(summary.unallocated_payments_sum)}
         secondary={`${summary.unallocated_payments_count ?? 0} payment(s) not fully applied`}
         icon="cash-stack"
-        variant="success"
+        variant="primary"
         linkTo="/admin/ledger/payments"
         loading={loading}
       />
