@@ -199,8 +199,6 @@ const LabResultModal = ({
     if (!locationId && !selectedLocationId)
       errs.location_id = "Location is required.";
     if (!form.test_name.trim()) errs.test_name = "Test name is required.";
-    if (!form.result_value.trim())
-      errs.result_value = "Result value is required.";
     return errs;
   };
 
@@ -220,7 +218,7 @@ const LabResultModal = ({
         visit_id: visitId,
         location_id: selectedLocationId || locationId,
         test_name: form.test_name.trim(),
-        result_value: form.result_value.trim(),
+        result_value: form.result_value.trim() || undefined,
         unit: form.unit.trim() || undefined,
         reference_range: form.reference_range.trim() || undefined,
         status: form.status,
@@ -473,24 +471,16 @@ const LabResultModal = ({
                   {/* Result Value */}
                   <div className="col-sm-5">
                     <label htmlFor="lr-result_value" className="form-label">
-                      Result Value{" "}
-                      <span className="text-danger" aria-hidden="true">
-                        *
-                      </span>
+                      Result Value
                     </label>
                     <input
                       id="lr-result_value"
                       name="result_value"
                       type="text"
-                      className={`form-control${errors.result_value ? " is-invalid" : ""}`}
+                      className="form-control"
                       value={form.result_value}
                       onChange={handleChange}
                     />
-                    {errors.result_value && (
-                      <div className="invalid-feedback">
-                        {errors.result_value}
-                      </div>
-                    )}
                   </div>
 
                   {/* Unit */}

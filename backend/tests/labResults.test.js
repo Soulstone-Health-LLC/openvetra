@@ -180,14 +180,16 @@ describe("POST /api/v1/lab-results/", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 400 if result_value is missing", async () => {
+  it("returns 201 when result_value is omitted", async () => {
     const { patientId, locationId } = fixtures;
     const { result_value: _omit, ...data } = validLabResult(
       patientId,
       locationId,
     );
     const res = await createLabResult(adminToken, data);
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    expect(res.body.result_value).toBeUndefined();
+    expect(res.body.status).toBe("pending");
   });
 
   it("returns 400 for invalid status value", async () => {

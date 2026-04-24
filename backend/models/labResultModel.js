@@ -25,7 +25,6 @@ const labResultSchema = new mongoose.Schema(
     },
     result_value: {
       type: String,
-      required: [true, "Result value is required"],
       trim: true,
     },
     unit: {
