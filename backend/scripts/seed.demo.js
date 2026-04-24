@@ -924,7 +924,7 @@ try {
     scheduled_at: daysAgo(90),
     duration_minutes: 30,
     appointment_type: "wellness",
-    status: "completed",
+    status: "checked-out",
     reason: "Annual wellness exam",
   });
   const appt2 = await createAppointment({
@@ -935,7 +935,7 @@ try {
     scheduled_at: daysAgo(45),
     duration_minutes: 30,
     appointment_type: "sick",
-    status: "completed",
+    status: "checked-out",
     reason: "Weight loss and increased appetite",
   });
   const appt3 = await createAppointment({
@@ -946,7 +946,7 @@ try {
     scheduled_at: daysAgo(30),
     duration_minutes: 45,
     appointment_type: "sick",
-    status: "completed",
+    status: "checked-out",
     reason: "Rear limb stiffness",
   });
   const appt4 = await createAppointment({
@@ -957,7 +957,7 @@ try {
     scheduled_at: daysAgo(60),
     duration_minutes: 30,
     appointment_type: "wellness",
-    status: "completed",
+    status: "checked-out",
     reason: "Annual wellness exam",
   });
   const appt5 = await createAppointment({
@@ -968,7 +968,7 @@ try {
     scheduled_at: daysAgo(10),
     duration_minutes: 30,
     appointment_type: "sick",
-    status: "completed",
+    status: "checked-out",
     reason: "Ear scratching",
   });
   const appt6 = await createAppointment({
@@ -979,7 +979,7 @@ try {
     scheduled_at: daysAgo(20),
     duration_minutes: 30,
     appointment_type: "wellness",
-    status: "completed",
+    status: "checked-out",
     reason: "Annual wellness exam",
   });
 
@@ -1232,7 +1232,7 @@ try {
     scheduled_at: todayAt(8, 30),
     duration_minutes: 20,
     appointment_type: "follow-up",
-    status: "completed",
+    status: "checked-out",
     reason: "Ear recheck — 10 days post Otomax treatment",
   });
   if (!(await Visit.findOne({ appointment_id: todayBellaAppt._id }))) {
@@ -1347,7 +1347,7 @@ try {
     scheduled_at: todayAt(14, 30),
     duration_minutes: 30,
     appointment_type: "wellness",
-    status: "in-progress",
+    status: "being-seen",
     reason: "Puppy wellness and first vaccines",
   });
   let todayCocoVisit = await Visit.findOne({
@@ -1395,7 +1395,7 @@ try {
     scheduled_at: todayAt(9, 45),
     duration_minutes: 20,
     appointment_type: "sick",
-    status: "in-progress",
+    status: "being-seen",
     reason: "Sneezing and nasal discharge since yesterday",
   });
   let todayMangoVisit = await Visit.findOne({
@@ -1432,7 +1432,7 @@ try {
     scheduled_at: todayAt(11, 15),
     duration_minutes: 30,
     appointment_type: "sick",
-    status: "completed",
+    status: "checked-out",
     reason: "Limping on right front leg after running at dog park",
   });
   let todayCooperVisit = await Visit.findOne({

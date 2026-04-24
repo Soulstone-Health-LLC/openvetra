@@ -23,8 +23,8 @@ const STATUS_BADGE = {
   scheduled: "secondary",
   confirmed: "info",
   "checked-in": "primary",
-  "in-progress": "warning",
-  completed: "success",
+  "being-seen": "warning",
+  "checked-out": "success",
   cancelled: "danger",
   "no-show": "dark",
 };

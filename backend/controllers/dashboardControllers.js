@@ -108,7 +108,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     }),
     Appointment.countDocuments({
       scheduled_at: { $gte: now, $lte: todayEnd },
-      status: { $nin: ["cancelled", "no-show", "completed"] },
+      status: { $nin: ["cancelled", "no-show", "checked-out"] },
     }),
     Vaccination.countDocuments({
       due_date: { $exists: true, $ne: null, $lt: now },

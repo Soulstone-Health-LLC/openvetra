@@ -31,8 +31,8 @@ const STATUS_CONFIG = {
   scheduled: { label: "Scheduled", badge: "primary" },
   confirmed: { label: "Confirmed", badge: "info" },
   "checked-in": { label: "Checked In", badge: "warning" },
-  "in-progress": { label: "In Progress", badge: "warning" },
-  completed: { label: "Completed", badge: "success" },
+  "being-seen": { label: "Being Seen", badge: "warning" },
+  "checked-out": { label: "Checked Out", badge: "success" },
   cancelled: { label: "Cancelled", badge: "secondary" },
   "no-show": { label: "No Show", badge: "danger" },
 };
@@ -41,8 +41,8 @@ const STATUS_COLORS = {
   scheduled: "#0d6efd",
   confirmed: "#0dcaf0",
   "checked-in": "#ffc107",
-  "in-progress": "#fd7e14",
-  completed: "#198754",
+  "being-seen": "#fd7e14",
+  "checked-out": "#198754",
   cancelled: "#6c757d",
   "no-show": "#dc3545",
 };
@@ -748,7 +748,7 @@ const AppointmentsPage = () => {
     (showNoShow ? 1 : 0);
 
   const getMenuItems = (appt) => {
-    const canCancel = !["cancelled", "completed", "no-show"].includes(
+    const canCancel = !["cancelled", "checked-out", "no-show"].includes(
       appt.status,
     );
     const items = [

@@ -4,8 +4,8 @@ const STATUS_CONFIG = {
   scheduled: { label: "Scheduled" },
   confirmed: { label: "Confirmed" },
   "checked-in": { label: "Checked In" },
-  "in-progress": { label: "In Progress" },
-  completed: { label: "Completed" },
+  "being-seen": { label: "Being Seen" },
+  "checked-out": { label: "Checked Out" },
   cancelled: { label: "Cancelled" },
   "no-show": { label: "No Show" },
 };
@@ -14,8 +14,8 @@ const STATUS_COLORS = {
   scheduled: "#0d6efd",
   confirmed: "#0dcaf0",
   "checked-in": "#ffc107",
-  "in-progress": "#fd7e14",
-  completed: "#198754",
+  "being-seen": "#fd7e14",
+  "checked-out": "#198754",
   cancelled: "#6c757d",
   "no-show": "#dc3545",
 };

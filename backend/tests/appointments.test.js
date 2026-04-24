@@ -536,8 +536,8 @@ describe("PUT /api/v1/appointments/:id/status", () => {
     const statuses = [
       "confirmed",
       "checked-in",
-      "in-progress",
-      "completed",
+      "being-seen",
+      "checked-out",
       "cancelled",
       "no-show",
       "scheduled",

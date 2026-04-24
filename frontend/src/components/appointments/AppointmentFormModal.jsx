@@ -484,8 +484,8 @@ const AppointmentFormModal = ({
                         <option value="scheduled">Scheduled</option>
                         <option value="confirmed">Confirmed</option>
                         <option value="checked-in">Checked In</option>
-                        <option value="in-progress">In Progress</option>
-                        <option value="completed">Completed</option>
+                        <option value="being-seen">Being Seen</option>
+                        <option value="checked-out">Checked Out</option>
                         <option value="cancelled">Cancelled</option>
                         <option value="no-show">No Show</option>
                       </select>

@@ -63,8 +63,8 @@ const STATUS_LABELS = {
   scheduled: "Scheduled",
   confirmed: "Confirmed",
   "checked-in": "Checked In",
-  "in-progress": "In Progress",
-  completed: "Completed",
+  "being-seen": "Being Seen",
+  "checked-out": "Checked Out",
   cancelled: "Cancelled",
   "no-show": "No Show",
 };
@@ -73,8 +73,8 @@ const STATUS_COLORS = {
   scheduled: "#0d6efd",
   confirmed: "#0dcaf0",
   "checked-in": "#ffc107",
-  "in-progress": "#fd7e14",
-  completed: "#198754",
+  "being-seen": "#fd7e14",
+  "checked-out": "#198754",
   cancelled: "#6c757d",
   "no-show": "#dc3545",
 };
@@ -170,8 +170,8 @@ const PatientDetailPanel = ({
     { value: "scheduled", label: "Scheduled" },
     { value: "confirmed", label: "Confirmed" },
     { value: "checked-in", label: "Checked In" },
-    { value: "in-progress", label: "In Progress" },
-    { value: "completed", label: "Completed" },
+    { value: "being-seen", label: "Being Seen" },
+    { value: "checked-out", label: "Checked Out" },
     { type: "divider" },
     { value: "no-show", label: "No Show", variant: "danger" },
     { value: "cancelled", label: "Cancelled", variant: "danger" },
@@ -251,7 +251,7 @@ const PatientDetailPanel = ({
       const newVisit = visitRes.data;
       const apptRes = await appointmentsApi.updateStatus(
         appointment._id,
-        "in-progress",
+        "being-seen",
       );
       onStatusChange?.(apptRes.data);
       toast.success("Visit started.");
