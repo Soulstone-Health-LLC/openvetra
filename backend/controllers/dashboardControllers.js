@@ -54,9 +54,19 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   // 30-day vaccination due window (timezone-independent).
   const in30 = new Date(now.getTime() + 30 * 86_400_000);
 
-  // First of the current month in the client's timezone.
+  // First of the current month and last ms of the month in the client's timezone.
   const [nowY, nowMo] = localDate(now).split("-");
   const monthStart = tzMidnight(`${nowY}-${nowMo}-01`, tz);
+  const nextMoNum = parseInt(nowMo, 10) + 1;
+  const nextMoYear =
+    nextMoNum > 12 ? parseInt(nowY, 10) + 1 : parseInt(nowY, 10);
+  const nextMoMonth = nextMoNum > 12 ? 1 : nextMoNum;
+  const monthEnd = new Date(
+    tzMidnight(
+      `${nextMoYear}-${String(nextMoMonth).padStart(2, "0")}-01`,
+      tz,
+    ).getTime() - 1,
+  );
 
   // 14-day window for appointment trend chart (13 days back from today).
   const day14Start = tzMidnight(
@@ -74,6 +84,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     appointmentsRemaining,
     overdueVaccinations,
     visitsOpenedToday,
+    cancelledOrNoShow,
     todayAppts,
     appointmentsByDay,
     appointmentsByType,
@@ -106,6 +117,10 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     Visit.countDocuments({
       status: "in-progress",
       visit_date: { $gte: todayStart, $lte: todayEnd },
+    }),
+    Appointment.countDocuments({
+      scheduled_at: { $gte: todayStart, $lte: todayEnd },
+      status: { $in: ["cancelled", "no-show"] },
     }),
 
     // Today's appointment list with embedded patient name (limit 50)
@@ -161,7 +176,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     Appointment.aggregate([
       {
         $match: {
-          scheduled_at: { $gte: monthStart, $lte: todayEnd },
+          scheduled_at: { $gte: monthStart, $lte: monthEnd },
           status: { $nin: ["cancelled", "no-show"] },
         },
       },
@@ -202,7 +217,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       {
         $match: {
           status: "posted",
-          posted_at: { $gte: monthStart, $lte: todayEnd },
+          posted_at: { $gte: monthStart, $lte: monthEnd },
         },
       },
       {
@@ -219,7 +234,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       {
         $match: {
           status: "posted",
-          posted_at: { $gte: monthStart, $lte: todayEnd },
+          posted_at: { $gte: monthStart, $lte: monthEnd },
         },
       },
       { $group: { _id: null, total: { $sum: "$total_amount" } } },
@@ -230,7 +245,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       {
         $match: {
           status: "recorded",
-          payment_date: { $gte: monthStart, $lte: todayEnd },
+          payment_date: { $gte: monthStart, $lte: monthEnd },
         },
       },
       { $group: { _id: null, total: { $sum: "$amount" } } },
@@ -247,6 +262,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       appointmentsRemaining,
       overdueVaccinations,
       visitsOpenedToday,
+      cancelledOrNoShow,
     },
     todayAppts,
     appointmentsByDay,

@@ -177,6 +177,7 @@ const DashboardPage = () => {
     appointmentsRemaining: null,
     overdueVaccinations: null,
     visitsOpenedToday: null,
+    cancelledOrNoShow: null,
   });
   const [todayAppts, setTodayAppts] = useState([]);
   const [chartData, setChartData] = useState({
@@ -225,6 +226,7 @@ const DashboardPage = () => {
           appointmentsRemaining: s.appointmentsRemaining,
           overdueVaccinations: s.overdueVaccinations,
           visitsOpenedToday: s.visitsOpenedToday,
+          cancelledOrNoShow: s.cancelledOrNoShow,
         });
         setTodayAppts(appts ?? []);
         setChartData({
@@ -304,7 +306,7 @@ const DashboardPage = () => {
           icon="calendar-check-fill"
           label="Today's Appointments"
           value={stats.todayAppointments}
-          secondary={`${stats.appointmentsRemaining ?? 0} remaining`}
+          secondary={`${stats.cancelledOrNoShow ?? 0} cancelled or no-show`}
           color="primary"
           loading={loading}
         />
