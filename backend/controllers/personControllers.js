@@ -1,5 +1,11 @@
 import asyncHandler from "express-async-handler";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
 import Person from "../models/personModel.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // ─── CREATE PERSON PROFILE ────────────────────────────────────────────────────
 // @desc    Create a person profile for the authenticated user
@@ -119,7 +125,8 @@ const updatePersonById = asyncHandler(async (req, res) => {
     throw new Error("Person not found");
   }
 
-  const { first_name, middle_name, last_name, suffix, staff_role, is_active } = req.body;
+  const { first_name, middle_name, last_name, suffix, staff_role, is_active } =
+    req.body;
 
   if (first_name !== undefined) person.first_name = first_name;
   if (middle_name !== undefined) person.middle_name = middle_name || undefined;
@@ -164,10 +171,73 @@ const adminCreatePerson = asyncHandler(async (req, res) => {
   res.status(201).json(person);
 });
 
+// ─── UPLOAD AVATAR ──────────────────────────────────────────────────────────────
+// @desc    Upload or replace the authenticated user's avatar photo
+// @route   POST /api/v1/persons/profile/avatar
+// @access  Private
+const uploadPersonAvatar = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    res.status(400);
+    throw new Error("No file uploaded");
+  }
+
+  const person = await Person.findOne({ user_id: req.user._id });
+  if (!person) {
+    res.status(404);
+    throw new Error("Person profile not found");
+  }
+
+  // Delete the previous avatar from disk before replacing it
+  if (person.avatar_url) {
+    const oldPath = path.join(
+      __dirname,
+      "..",
+      person.avatar_url.replace(/^\//, ""),
+    );
+    fs.unlink(oldPath, () => {}); // fire-and-forget; ignore ENOENT
+  }
+
+  person.avatar_url = `/uploads/avatars/${req.file.filename}`;
+  person.updated_by = req.user._id;
+  person._changedBy = req.user._id;
+  await person.save();
+
+  res.json({ avatar_url: person.avatar_url });
+});
+
+// ─── CLEAR AVATAR ───────────────────────────────────────────────────────────────
+// @desc    Remove the authenticated user's avatar photo
+// @route   DELETE /api/v1/persons/profile/avatar
+// @access  Private
+const clearPersonAvatar = asyncHandler(async (req, res) => {
+  const person = await Person.findOne({ user_id: req.user._id });
+  if (!person) {
+    res.status(404);
+    throw new Error("Person profile not found");
+  }
+
+  if (person.avatar_url) {
+    const oldPath = path.join(
+      __dirname,
+      "..",
+      person.avatar_url.replace(/^\//, ""),
+    );
+    fs.unlink(oldPath, () => {});
+    person.avatar_url = null;
+    person.updated_by = req.user._id;
+    person._changedBy = req.user._id;
+    await person.save();
+  }
+
+  res.json({ message: "Avatar removed" });
+});
+
 export {
   createPerson,
   getOwnProfile,
   updateOwnProfile,
+  uploadPersonAvatar,
+  clearPersonAvatar,
   getPersonByUserId,
   getPersons,
   getPersonById,

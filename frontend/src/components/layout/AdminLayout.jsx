@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
+import * as personsApi from "../../api/persons.js";
 
 const useClock = () => {
   const [now, setNow] = useState(() => new Date());
@@ -354,7 +355,40 @@ const AdminLayout = () => {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
+  const [navAvatarUrl, setNavAvatarUrl] = useState(null);
+  const [navDisplayName, setNavDisplayName] = useState(null);
   const dropdownRef = useRef(null);
+
+  // Derive "First L." from a person object
+  const buildDisplayName = (p) => {
+    if (!p?.first_name) return null;
+    const lastInitial = p.last_name ? ` ${p.last_name[0].toUpperCase()}.` : "";
+    return `${p.first_name}${lastInitial}`;
+  };
+
+  // Fetch profile once on mount (or when user changes)
+  useEffect(() => {
+    if (!user) return;
+    personsApi
+      .getOwnProfile()
+      .then((res) => {
+        setNavAvatarUrl(res.data.avatar_url ?? null);
+        setNavDisplayName(buildDisplayName(res.data));
+      })
+      .catch(() => {});
+  }, [user]);
+
+  // Keep in sync when ProfilePage uploads/removes an avatar or saves profile
+  useEffect(() => {
+    const onAvatar = (e) => setNavAvatarUrl(e.detail.avatar_url ?? null);
+    const onProfile = (e) => setNavDisplayName(buildDisplayName(e.detail));
+    window.addEventListener("ov:avatarChanged", onAvatar);
+    window.addEventListener("ov:profileChanged", onProfile);
+    return () => {
+      window.removeEventListener("ov:avatarChanged", onAvatar);
+      window.removeEventListener("ov:profileChanged", onProfile);
+    };
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -421,18 +455,32 @@ const AdminLayout = () => {
               style={{ color: "inherit" }}
             >
               <div
-                className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 overflow-hidden"
                 style={{
                   width: 34,
                   height: 34,
-                  background: "rgba(98,89,202,0.45)",
+                  background: navAvatarUrl
+                    ? "transparent"
+                    : "rgba(98,89,202,0.45)",
                 }}
                 aria-hidden="true"
               >
-                <i
-                  className="bi bi-person-fill text-white"
-                  style={{ fontSize: "0.9rem" }}
-                />
+                {navAvatarUrl ? (
+                  <img
+                    src={navAvatarUrl}
+                    alt=""
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <i
+                    className="bi bi-person-fill text-white"
+                    style={{ fontSize: "0.9rem" }}
+                  />
+                )}
               </div>
               <div
                 className="d-none d-sm-block text-start"
@@ -448,19 +496,7 @@ const AdminLayout = () => {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {user?.email}
-                </div>
-                <div
-                  style={{
-                    fontSize: "0.68rem",
-                    color: "rgba(255,255,255,0.55)",
-                    textTransform: "capitalize",
-                  }}
-                >
-                  {user?.staff_role ??
-                    (user?.app_role === "pet_owner"
-                      ? "Pet Owner"
-                      : (user?.app_role ?? ""))}
+                  {navDisplayName ?? user?.email}
                 </div>
               </div>
             </button>

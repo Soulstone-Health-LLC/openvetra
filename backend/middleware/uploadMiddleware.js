@@ -2,6 +2,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import sharp from "sharp";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,4 +91,51 @@ export const uploadLogo = (req, res, next) => {
     res.status(400);
     next(err);
   });
+};
+
+// ─── AVATAR UPLOAD ────────────────────────────────────────────────────────────
+// Storage directory for user avatars: backend/uploads/avatars/
+const AVATAR_DIR = path.join(__dirname, "..", "uploads", "avatars");
+fs.mkdirSync(AVATAR_DIR, { recursive: true });
+
+const AVATAR_MIME_TYPES = ["image/jpeg", "image/png"];
+
+// Memory storage — the buffer is processed by resizeAvatar before hitting disk.
+const _multerAvatar = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    if (AVATAR_MIME_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPEG and PNG files are allowed for avatars"), false);
+    }
+  },
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("file");
+
+export const uploadAvatar = (req, res, next) => {
+  _multerAvatar(req, res, (err) => {
+    if (!err) return next();
+    res.status(400);
+    next(err);
+  });
+};
+
+// Resize the uploaded avatar buffer to 256×256 JPEG at 80% quality and write
+// to AVATAR_DIR. Sets req.file.filename so downstream controllers are unchanged.
+export const resizeAvatar = async (req, res, next) => {
+  if (!req.file) return next();
+  try {
+    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+    const filepath = path.join(AVATAR_DIR, filename);
+    await sharp(req.file.buffer)
+      .resize(256, 256, { fit: "cover", position: "centre" })
+      .jpeg({ quality: 80 })
+      .toFile(filepath);
+    req.file.filename = filename;
+    req.file.path = filepath;
+    next();
+  } catch (err) {
+    next(err);
+  }
 };

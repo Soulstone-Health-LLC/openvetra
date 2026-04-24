@@ -6,9 +6,25 @@ import * as personsApi from "../../../api/persons.js";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
-const SUFFIX_OPTIONS = ["Jr.", "Sr.", "II", "III", "IV", "V", "DVM", "VMD", "CVT", "RVT"];
+const SUFFIX_OPTIONS = [
+  "Jr.",
+  "Sr.",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "DVM",
+  "VMD",
+  "CVT",
+  "RVT",
+];
 
-const EMPTY_USER_FORM = { email: "", password: "", confirm_password: "", app_role: "staff" };
+const EMPTY_USER_FORM = {
+  email: "",
+  password: "",
+  confirm_password: "",
+  app_role: "staff",
+};
 
 const EMPTY_PERSON_FORM = {
   first_name: "",
@@ -35,7 +51,10 @@ const UserFormPage = () => {
   const [personErrors, setPersonErrors] = useState({});
 
   // ── password reset state (edit only) ──────────────────────────────────────
-  const [pwForm, setPwForm] = useState({ new_password: "", confirm_password: "" });
+  const [pwForm, setPwForm] = useState({
+    new_password: "",
+    confirm_password: "",
+  });
   const [pwErrors, setPwErrors] = useState({});
   const [pwSaving, setPwSaving] = useState(false);
 
@@ -103,7 +122,8 @@ const UserFormPage = () => {
   const handlePersonChange = (e) => {
     const { name, value } = e.target;
     setPersonForm((f) => ({ ...f, [name]: value }));
-    if (personErrors[name]) setPersonErrors((p) => ({ ...p, [name]: undefined }));
+    if (personErrors[name])
+      setPersonErrors((p) => ({ ...p, [name]: undefined }));
   };
 
   const handlePwChange = (e) => {
@@ -132,7 +152,8 @@ const UserFormPage = () => {
 
   const validatePerson = () => {
     const errs = {};
-    if (!personForm.first_name.trim()) errs.first_name = "First name is required.";
+    if (!personForm.first_name.trim())
+      errs.first_name = "First name is required.";
     if (!personForm.last_name.trim()) errs.last_name = "Last name is required.";
     return errs;
   };
@@ -141,22 +162,30 @@ const UserFormPage = () => {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const errs = validateUser();
-    if (Object.keys(errs).length > 0) {
-      setUserErrors(errs);
+    const uErrs = validateUser();
+    const pErrs = validatePerson();
+    if (Object.keys(uErrs).length > 0 || Object.keys(pErrs).length > 0) {
+      setUserErrors(uErrs);
+      setPersonErrors(pErrs);
       return;
     }
     setSaving(true);
     setApiError(null);
     try {
-      const res = await usersApi.create({
+      const userRes = await usersApi.create({
         email: userForm.email.trim(),
         password: userForm.password,
         app_role: userForm.app_role,
       });
-      toast.success("User created. You can now fill in the person profile.");
-      setSaving(false);
-      navigate(`/admin/users/${res.data._id}`);
+      await personsApi.createForUser(userRes.data._id, {
+        first_name: personForm.first_name.trim(),
+        middle_name: personForm.middle_name.trim() || null,
+        last_name: personForm.last_name.trim(),
+        suffix: personForm.suffix || null,
+        staff_role: personForm.staff_role || null,
+      });
+      toast.success("User created.");
+      navigate("/admin/users");
     } catch (err) {
       setApiError(err?.response?.data?.message ?? "Failed to create user.");
       setSaving(false);
@@ -227,7 +256,8 @@ const UserFormPage = () => {
     if (!pwForm.new_password) errs.new_password = "New password is required.";
     else if (pwForm.new_password.length < 8)
       errs.new_password = "Password must be at least 8 characters.";
-    if (!pwForm.confirm_password) errs.confirm_password = "Please confirm the password.";
+    if (!pwForm.confirm_password)
+      errs.confirm_password = "Please confirm the password.";
     else if (pwForm.new_password !== pwForm.confirm_password)
       errs.confirm_password = "Passwords do not match.";
     if (Object.keys(errs).length > 0) {
@@ -236,13 +266,16 @@ const UserFormPage = () => {
     }
     setPwSaving(true);
     try {
-      await usersApi.adminResetPassword(id, { new_password: pwForm.new_password });
+      await usersApi.adminResetPassword(id, {
+        new_password: pwForm.new_password,
+      });
       toast.success("Password reset successfully.");
       setPwForm({ new_password: "", confirm_password: "" });
       setPwErrors({});
     } catch (err) {
       setPwErrors({
-        new_password: err?.response?.data?.message ?? "Failed to reset password.",
+        new_password:
+          err?.response?.data?.message ?? "Failed to reset password.",
       });
     } finally {
       setPwSaving(false);
@@ -276,7 +309,10 @@ const UserFormPage = () => {
 
       {apiError && (
         <div className="alert alert-danger" role="alert">
-          <i className="bi bi-exclamation-triangle-fill me-2" aria-hidden="true" />
+          <i
+            className="bi bi-exclamation-triangle-fill me-2"
+            aria-hidden="true"
+          />
           {apiError}
         </div>
       )}
@@ -329,7 +365,9 @@ const UserFormPage = () => {
                       <option value="admin">Admin</option>
                     </select>
                     {userErrors.app_role && (
-                      <div className="invalid-feedback">{userErrors.app_role}</div>
+                      <div className="invalid-feedback">
+                        {userErrors.app_role}
+                      </div>
                     )}
                   </div>
 
@@ -352,12 +390,17 @@ const UserFormPage = () => {
                           autoComplete="new-password"
                         />
                         {userErrors.password && (
-                          <div className="invalid-feedback">{userErrors.password}</div>
+                          <div className="invalid-feedback">
+                            {userErrors.password}
+                          </div>
                         )}
                       </div>
 
                       <div className="col-sm-6 col-md-4">
-                        <label htmlFor="confirm_password" className="form-label">
+                        <label
+                          htmlFor="confirm_password"
+                          className="form-label"
+                        >
                           Confirm password{" "}
                           <span className="text-danger" aria-hidden="true">
                             *
@@ -385,123 +428,121 @@ const UserFormPage = () => {
             </div>
           </div>
 
-          {/* ── Person Profile (edit mode only) ───────────────── */}
-          {!isNew && (
-            <div className="col-12">
-              <div className="card">
-                <div className="card-header fw-semibold">Person Profile</div>
-                <div className="card-body">
-                  {!person && (
-                    <p className="text-muted small mb-3">
-                      <i className="bi bi-info-circle me-1" aria-hidden="true" />
-                      Optional — fill in first and last name to create a profile, or leave blank
-                      to skip.
-                    </p>
-                  )}
-                  <div className="row g-3">
-                      <div className="col-sm-4 col-md-3">
-                        <label htmlFor="first_name" className="form-label">
-                          First name{" "}
-                          <span className="text-danger" aria-hidden="true">
-                            *
-                          </span>
-                        </label>
-                        <input
-                          id="first_name"
-                          name="first_name"
-                          type="text"
-                          className={`form-control${personErrors.first_name ? " is-invalid" : ""}`}
-                          value={personForm.first_name}
-                          onChange={handlePersonChange}
-                          maxLength={50}
-                        />
-                        {personErrors.first_name && (
-                          <div className="invalid-feedback">
-                            {personErrors.first_name}
-                          </div>
-                        )}
+          {/* ── Person Profile ─────────────────────────────────── */}
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header fw-semibold">Person Profile</div>
+              <div className="card-body">
+                {!isNew && !person && (
+                  <p className="text-muted small mb-3">
+                    <i className="bi bi-info-circle me-1" aria-hidden="true" />
+                    Optional — fill in first and last name to create a profile,
+                    or leave blank to skip.
+                  </p>
+                )}
+                <div className="row g-3">
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="first_name" className="form-label">
+                      First name{" "}
+                      <span className="text-danger" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="first_name"
+                      name="first_name"
+                      type="text"
+                      className={`form-control${personErrors.first_name ? " is-invalid" : ""}`}
+                      value={personForm.first_name}
+                      onChange={handlePersonChange}
+                      maxLength={50}
+                    />
+                    {personErrors.first_name && (
+                      <div className="invalid-feedback">
+                        {personErrors.first_name}
                       </div>
+                    )}
+                  </div>
 
-                      <div className="col-sm-4 col-md-3">
-                        <label htmlFor="middle_name" className="form-label">
-                          Middle name
-                        </label>
-                        <input
-                          id="middle_name"
-                          name="middle_name"
-                          type="text"
-                          className="form-control"
-                          value={personForm.middle_name}
-                          onChange={handlePersonChange}
-                          maxLength={50}
-                        />
-                      </div>
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="middle_name" className="form-label">
+                      Middle name
+                    </label>
+                    <input
+                      id="middle_name"
+                      name="middle_name"
+                      type="text"
+                      className="form-control"
+                      value={personForm.middle_name}
+                      onChange={handlePersonChange}
+                      maxLength={50}
+                    />
+                  </div>
 
-                      <div className="col-sm-4 col-md-3">
-                        <label htmlFor="last_name" className="form-label">
-                          Last name{" "}
-                          <span className="text-danger" aria-hidden="true">
-                            *
-                          </span>
-                        </label>
-                        <input
-                          id="last_name"
-                          name="last_name"
-                          type="text"
-                          className={`form-control${personErrors.last_name ? " is-invalid" : ""}`}
-                          value={personForm.last_name}
-                          onChange={handlePersonChange}
-                          maxLength={50}
-                        />
-                        {personErrors.last_name && (
-                          <div className="invalid-feedback">
-                            {personErrors.last_name}
-                          </div>
-                        )}
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="last_name" className="form-label">
+                      Last name{" "}
+                      <span className="text-danger" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="last_name"
+                      name="last_name"
+                      type="text"
+                      className={`form-control${personErrors.last_name ? " is-invalid" : ""}`}
+                      value={personForm.last_name}
+                      onChange={handlePersonChange}
+                      maxLength={50}
+                    />
+                    {personErrors.last_name && (
+                      <div className="invalid-feedback">
+                        {personErrors.last_name}
                       </div>
+                    )}
+                  </div>
 
-                      <div className="col-sm-4 col-md-2">
-                        <label htmlFor="suffix" className="form-label">
-                          Suffix
-                        </label>
-                        <select
-                          id="suffix"
-                          name="suffix"
-                          className="form-select"
-                          value={personForm.suffix}
-                          onChange={handlePersonChange}
-                        >
-                          <option value="">—</option>
-                          {SUFFIX_OPTIONS.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                  <div className="col-sm-4 col-md-2">
+                    <label htmlFor="suffix" className="form-label">
+                      Suffix
+                    </label>
+                    <select
+                      id="suffix"
+                      name="suffix"
+                      className="form-select"
+                      value={personForm.suffix}
+                      onChange={handlePersonChange}
+                    >
+                      <option value="">—</option>
+                      {SUFFIX_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                      <div className="col-sm-4 col-md-3">
-                        <label htmlFor="staff_role" className="form-label">
-                          Staff role
-                        </label>
-                        <select
-                          id="staff_role"
-                          name="staff_role"
-                          className="form-select"
-                          value={personForm.staff_role}
-                          onChange={handlePersonChange}
-                        >
-                          <option value="">—</option>
-                          <option value="veterinarian">Veterinarian</option>
-                          <option value="vet tech">Vet Tech</option>
-                          <option value="office staff">Office Staff</option>
-                        </select>
-                      </div>
-                    </div>
+                  <div className="col-sm-4 col-md-3">
+                    <label htmlFor="staff_role" className="form-label">
+                      Staff role
+                    </label>
+                    <select
+                      id="staff_role"
+                      name="staff_role"
+                      className="form-select"
+                      value={personForm.staff_role}
+                      onChange={handlePersonChange}
+                    >
+                      <option value="">—</option>
+                      <option value="veterinarian">Veterinarian</option>
+                      <option value="vet tech">Vet Tech</option>
+                      <option value="office staff">Office Staff</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
-          )}
+          </div>
 
           {/* ── Save button ─────────────────────────────────────── */}
           <div className="col-12">
@@ -554,12 +595,17 @@ const UserFormPage = () => {
                         autoComplete="new-password"
                       />
                       {pwErrors.new_password && (
-                        <div className="invalid-feedback">{pwErrors.new_password}</div>
+                        <div className="invalid-feedback">
+                          {pwErrors.new_password}
+                        </div>
                       )}
                     </div>
 
                     <div className="col-sm-5 col-md-4">
-                      <label htmlFor="confirm_new_password" className="form-label">
+                      <label
+                        htmlFor="confirm_new_password"
+                        className="form-label"
+                      >
                         Confirm password{" "}
                         <span className="text-danger" aria-hidden="true">
                           *

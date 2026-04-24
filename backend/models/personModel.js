@@ -47,6 +47,12 @@ const personSchema = new mongoose.Schema(
         message: '"{VALUE}" is not a valid suffix',
       },
     },
+    // ─── AVATAR ────────────────────────────────────────────────────────────────
+    avatar_url: {
+      type: String,
+      default: null,
+    },
+
     // ─── PROFESSIONAL ROLE ────────────────────────────────────────────────────
     staff_role: {
       type: String,
