@@ -813,23 +813,23 @@ const VisitsPage = () => {
         />
         <StatCard
           icon="bi-door-open"
-          label="In Clinic"
+          label="Checked In"
           value={stats.inClinic}
-          color="warning"
-          loading={loading}
-        />
-        <StatCard
-          icon="bi-clipboard2-pulse"
-          label="Open Visits"
-          value={stats.openVisits}
-          color="danger"
+          color="primary"
           loading={loading}
         />
         <StatCard
           icon="bi-check2-circle"
           label="Completed"
           value={stats.completed}
-          color="success"
+          color="primary"
+          loading={loading}
+        />
+        <StatCard
+          icon="bi-clipboard2-pulse"
+          label="Open Visits"
+          value={stats.openVisits}
+          color="primary"
           loading={loading}
         />
       </div>
