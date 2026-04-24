@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import app from "./app.js";
 import logger from "./utils/logger.js";
+import { bootstrapAdmin } from "./utils/bootstrapAdmin.js";
 
 dotenv.config({ path: "./.env" });
 
@@ -17,6 +18,7 @@ const PORT = process.env.PORT || 3001;
 try {
   await mongoose.connect(MONGO_URI);
   logger.info("Connected to MongoDB");
+  await bootstrapAdmin();
   app.listen(PORT, () => {
     logger.info({
       message: "Server started",
