@@ -157,6 +157,7 @@ const updateAppointment = asyncHandler(async (req, res) => {
     scheduled_at,
     duration_minutes,
     appointment_type,
+    status,
     reason,
     notes,
   } = req.body;
@@ -171,6 +172,7 @@ const updateAppointment = asyncHandler(async (req, res) => {
     appointment.duration_minutes = duration_minutes;
   if (appointment_type !== undefined)
     appointment.appointment_type = appointment_type || undefined;
+  if (status !== undefined) appointment.status = status;
   if (reason !== undefined) appointment.reason = reason || undefined;
   if (notes !== undefined) appointment.notes = notes || undefined;
 
