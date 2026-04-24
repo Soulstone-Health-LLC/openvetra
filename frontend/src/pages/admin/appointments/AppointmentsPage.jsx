@@ -256,6 +256,26 @@ const getCacheKey = (mode, date) => {
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+// Statuses that should render with a muted / struck-through appearance.
+const DIMMED_STATUSES = new Set(["cancelled", "no-show"]);
+
+/** Returns partial style overrides applied to appointment cards for dimmed statuses. */
+const getApptCardOverrides = (status) => {
+  if (status === "cancelled")
+    return {
+      backgroundColor: "#f8f9fa",
+      borderLeftColor: STATUS_COLORS["cancelled"],
+      opacity: 0.75,
+    };
+  if (status === "no-show")
+    return {
+      backgroundColor: "#fff5f5",
+      borderLeftColor: STATUS_COLORS["no-show"],
+      opacity: 0.8,
+    };
+  return {};
+};
+
 // ─── main page ────────────────────────────────────────────────────────────────
 
 const AppointmentsPage = () => {
@@ -300,6 +320,12 @@ const AppointmentsPage = () => {
     const stored = loadPrefs().providerFilter;
     return Array.isArray(stored) ? stored : [];
   });
+  const [showCancelled, setShowCancelled] = useState(
+    () => loadPrefs().showCancelled ?? false,
+  );
+  const [showNoShow, setShowNoShow] = useState(
+    () => loadPrefs().showNoShow ?? false,
+  );
   const [confirm, setConfirm] = useState(null);
   const [actioning, setActioning] = useState(false);
 
@@ -342,12 +368,22 @@ const AppointmentsPage = () => {
           statusFilter,
           locationFilter,
           providerFilter,
+          showCancelled,
+          showNoShow,
         }),
       );
     } catch {
       /* storage unavailable — silently ignore */
     }
-  }, [calendarMode, search, statusFilter, locationFilter, providerFilter]);
+  }, [
+    calendarMode,
+    search,
+    statusFilter,
+    locationFilter,
+    providerFilter,
+    showCancelled,
+    showNoShow,
+  ]);
 
   // ── load appointments for a range (with cache) ───────────────────────────
   const loadRange = useCallback(
@@ -495,6 +531,8 @@ const AppointmentsPage = () => {
     const q = search.trim().toLowerCase();
     return appointments
       .filter((a) => {
+        if (a.status === "cancelled" && !showCancelled) return false;
+        if (a.status === "no-show" && !showNoShow) return false;
         if (statusFilter.length > 0 && !statusFilter.includes(a.status))
           return false;
         if (
@@ -514,7 +552,15 @@ const AppointmentsPage = () => {
         return true;
       })
       .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
-  }, [appointments, statusFilter, locationFilter, providerFilter, search]);
+  }, [
+    appointments,
+    statusFilter,
+    locationFilter,
+    providerFilter,
+    search,
+    showCancelled,
+    showNoShow,
+  ]);
 
   // ── appointments by date (for calendar) ───────────────────────────────────
   const appointmentsByDate = useMemo(() => {
@@ -658,9 +704,17 @@ const AppointmentsPage = () => {
   };
 
   const toggleStatus = (val) => {
-    setStatusFilter((prev) =>
-      prev.includes(val) ? prev.filter((s) => s !== val) : [...prev, val],
-    );
+    setStatusFilter((prev) => {
+      const next = prev.includes(val)
+        ? prev.filter((s) => s !== val)
+        : [...prev, val];
+      // Auto-enable visibility when the corresponding status is selected
+      if (!prev.includes(val)) {
+        if (val === "cancelled") setShowCancelled(true);
+        if (val === "no-show") setShowNoShow(true);
+      }
+      return next;
+    });
   };
 
   const toggleLocation = (val) => {
@@ -682,10 +736,16 @@ const AppointmentsPage = () => {
     setStatusFilter([]);
     setLocationFilter([]);
     setProviderFilter([]);
+    setShowCancelled(false);
+    setShowNoShow(false);
   };
 
   const activeFilterCount =
-    statusFilter.length + locationFilter.length + providerFilter.length;
+    statusFilter.length +
+    locationFilter.length +
+    providerFilter.length +
+    (showCancelled ? 1 : 0) +
+    (showNoShow ? 1 : 0);
 
   const getMenuItems = (appt) => {
     const canCancel = !["cancelled", "completed", "no-show"].includes(
@@ -882,6 +942,30 @@ const AppointmentsPage = () => {
             </button>
           );
         })}
+        {showCancelled && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => setShowCancelled(false)}
+            aria-label="Hide cancelled appointments"
+          >
+            Show Cancelled
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        )}
+        {showNoShow && (
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary d-flex align-items-center gap-1"
+            style={{ paddingTop: "0.15rem", paddingBottom: "0.15rem" }}
+            onClick={() => setShowNoShow(false)}
+            aria-label="Hide no-show appointments"
+          >
+            Show No-Show
+            <i className="bi bi-x" aria-hidden="true" />
+          </button>
+        )}
         {activeFilterCount > 0 && (
           <button
             type="button"
@@ -1038,6 +1122,46 @@ const AppointmentsPage = () => {
               </div>
             </div>
           )}
+
+          <div className="mb-4">
+            <span className="form-label d-block fw-semibold mb-2">
+              Visibility
+            </span>
+            <div className="d-flex flex-wrap gap-1">
+              <div>
+                <input
+                  type="checkbox"
+                  className="btn-check"
+                  id="vis-cancelled"
+                  autoComplete="off"
+                  checked={showCancelled}
+                  onChange={() => setShowCancelled((v) => !v)}
+                />
+                <label
+                  className="btn btn-sm btn-outline-secondary"
+                  htmlFor="vis-cancelled"
+                >
+                  Show Cancelled
+                </label>
+              </div>
+              <div>
+                <input
+                  type="checkbox"
+                  className="btn-check"
+                  id="vis-noshow"
+                  autoComplete="off"
+                  checked={showNoShow}
+                  onChange={() => setShowNoShow((v) => !v)}
+                />
+                <label
+                  className="btn btn-sm btn-outline-secondary"
+                  htmlFor="vis-noshow"
+                >
+                  Show No-Show
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
         {activeFilterCount > 0 && (
           <div
@@ -1244,6 +1368,7 @@ const AppointmentsPage = () => {
                                       lineHeight: 1.4,
                                       cursor: "pointer",
                                       overflow: "hidden",
+                                      ...getApptCardOverrides(appt.status),
                                     }}
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -1278,7 +1403,14 @@ const AppointmentsPage = () => {
                                   >
                                     <div
                                       className="fw-semibold text-truncate"
-                                      style={{ color: "#2a2a45" }}
+                                      style={{
+                                        color: "#2a2a45",
+                                        textDecoration: DIMMED_STATUSES.has(
+                                          appt.status,
+                                        )
+                                          ? "line-through"
+                                          : "none",
+                                      }}
                                     >
                                       {appt.patient?.name ?? "?"}
                                     </div>
@@ -1599,6 +1731,7 @@ const AppointmentsPage = () => {
                                         fontSize: "0.72rem",
                                         lineHeight: 1.25,
                                         userSelect: "none",
+                                        ...getApptCardOverrides(appt.status),
                                       }}
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -1612,6 +1745,11 @@ const AppointmentsPage = () => {
                                           whiteSpace: "nowrap",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",
+                                          textDecoration: DIMMED_STATUSES.has(
+                                            appt.status,
+                                          )
+                                            ? "line-through"
+                                            : "none",
                                         }}
                                       >
                                         {appt.patient?.name ?? "?"}
@@ -1948,6 +2086,7 @@ const AppointmentsPage = () => {
                                     fontSize: "0.72rem",
                                     lineHeight: 1.25,
                                     userSelect: "none",
+                                    ...getApptCardOverrides(appt.status),
                                   }}
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -1961,6 +2100,11 @@ const AppointmentsPage = () => {
                                       whiteSpace: "nowrap",
                                       overflow: "hidden",
                                       textOverflow: "ellipsis",
+                                      textDecoration: DIMMED_STATUSES.has(
+                                        appt.status,
+                                      )
+                                        ? "line-through"
+                                        : "none",
                                     }}
                                   >
                                     {appt.patient?.name ?? "?"}
