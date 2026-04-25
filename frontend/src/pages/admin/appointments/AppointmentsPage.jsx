@@ -1405,6 +1405,7 @@ const AppointmentsPage = () => {
                                       className="fw-semibold text-truncate"
                                       style={{
                                         color: "#2a2a45",
+                                        fontWeight: 500,
                                         textDecoration: DIMMED_STATUSES.has(
                                           appt.status,
                                         )
@@ -1422,6 +1423,11 @@ const AppointmentsPage = () => {
                                       {appt.duration_minutes
                                         ? ` (${appt.duration_minutes} min)`
                                         : ""}
+                                      {" · "}
+                                      <span style={{ fontWeight: 500 }}>
+                                        {STATUS_CONFIG[appt.status]?.label ??
+                                          appt.status}
+                                      </span>
                                     </div>
                                   </div>
                                 ))}
@@ -1745,6 +1751,7 @@ const AppointmentsPage = () => {
                                           whiteSpace: "nowrap",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",
+                                          fontWeight: 500,
                                           textDecoration: DIMMED_STATUSES.has(
                                             appt.status,
                                           )
@@ -1767,6 +1774,11 @@ const AppointmentsPage = () => {
                                           {appt.duration_minutes
                                             ? ` (${appt.duration_minutes} min)`
                                             : ""}
+                                          {" · "}
+                                          <span style={{ fontWeight: 500 }}>
+                                            {STATUS_CONFIG[appt.status]
+                                              ?.label ?? appt.status}
+                                          </span>
                                         </div>
                                       )}
                                       {height >= 45 &&
@@ -1778,7 +1790,12 @@ const AppointmentsPage = () => {
                                             p?.display_name ??
                                             p?.full_name ??
                                             userMap[appt.provider_id]?.email;
-                                          return name ? (
+                                          const typeName = appt.appointment_type
+                                            ? (TYPE_LABELS[
+                                                appt.appointment_type
+                                              ] ?? appt.appointment_type)
+                                            : null;
+                                          return name || typeName ? (
                                             <div
                                               style={{
                                                 color: "#6c757d",
@@ -1789,25 +1806,11 @@ const AppointmentsPage = () => {
                                               }}
                                             >
                                               {name}
+                                              {name && typeName && " · "}
+                                              {typeName}
                                             </div>
                                           ) : null;
                                         })()}
-                                      {height >= 60 &&
-                                        appt.appointment_type && (
-                                          <div
-                                            style={{
-                                              color: "#6c757d",
-                                              whiteSpace: "nowrap",
-                                              overflow: "hidden",
-                                              textOverflow: "ellipsis",
-                                              fontSize: "0.67rem",
-                                            }}
-                                          >
-                                            {TYPE_LABELS[
-                                              appt.appointment_type
-                                            ] ?? appt.appointment_type}
-                                          </div>
-                                        )}
                                       {height >= 75 && appt.location_id && (
                                         <div
                                           style={{
@@ -1820,20 +1823,6 @@ const AppointmentsPage = () => {
                                         >
                                           {locationMap[appt.location_id]
                                             ?.name ?? appt.location_id}
-                                        </div>
-                                      )}
-                                      {height >= 90 && (
-                                        <div
-                                          style={{
-                                            color: "#6c757d",
-                                            whiteSpace: "nowrap",
-                                            overflow: "hidden",
-                                            textOverflow: "ellipsis",
-                                            fontSize: "0.67rem",
-                                          }}
-                                        >
-                                          {STATUS_CONFIG[appt.status]?.label ??
-                                            appt.status}
                                         </div>
                                       )}
                                     </div>
@@ -2100,6 +2089,7 @@ const AppointmentsPage = () => {
                                       whiteSpace: "nowrap",
                                       overflow: "hidden",
                                       textOverflow: "ellipsis",
+                                      fontWeight: 500,
                                       textDecoration: DIMMED_STATUSES.has(
                                         appt.status,
                                       )
@@ -2122,6 +2112,11 @@ const AppointmentsPage = () => {
                                       {appt.duration_minutes
                                         ? ` (${appt.duration_minutes} min)`
                                         : ""}
+                                      {" · "}
+                                      <span style={{ fontWeight: 500 }}>
+                                        {STATUS_CONFIG[appt.status]?.label ??
+                                          appt.status}
+                                      </span>
                                     </div>
                                   )}
                                   {height >= 45 &&
@@ -2133,7 +2128,11 @@ const AppointmentsPage = () => {
                                         p?.display_name ??
                                         p?.full_name ??
                                         userMap[appt.provider_id]?.email;
-                                      return name ? (
+                                      const typeName = appt.appointment_type
+                                        ? (TYPE_LABELS[appt.appointment_type] ??
+                                          appt.appointment_type)
+                                        : null;
+                                      return name || typeName ? (
                                         <div
                                           style={{
                                             color: "#6c757d",
@@ -2144,23 +2143,11 @@ const AppointmentsPage = () => {
                                           }}
                                         >
                                           {name}
+                                          {name && typeName && " · "}
+                                          {typeName}
                                         </div>
                                       ) : null;
                                     })()}
-                                  {height >= 60 && appt.appointment_type && (
-                                    <div
-                                      style={{
-                                        color: "#6c757d",
-                                        whiteSpace: "nowrap",
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        fontSize: "0.67rem",
-                                      }}
-                                    >
-                                      {TYPE_LABELS[appt.appointment_type] ??
-                                        appt.appointment_type}
-                                    </div>
-                                  )}
                                   {height >= 75 && appt.location_id && (
                                     <div
                                       style={{
@@ -2173,20 +2160,6 @@ const AppointmentsPage = () => {
                                     >
                                       {locationMap[appt.location_id]?.name ??
                                         appt.location_id}
-                                    </div>
-                                  )}
-                                  {height >= 90 && (
-                                    <div
-                                      style={{
-                                        color: "#6c757d",
-                                        whiteSpace: "nowrap",
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        fontSize: "0.67rem",
-                                      }}
-                                    >
-                                      {STATUS_CONFIG[appt.status]?.label ??
-                                        appt.status}
                                     </div>
                                   )}
                                 </div>
