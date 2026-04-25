@@ -445,16 +445,12 @@ const PatientDetailPanel = ({
                 <i className="bi bi-calendar2-check me-2" aria-hidden="true" />
                 Appointment
                 <span
-                  className="badge ms-2"
+                  className="ms-2"
                   style={{
-                    backgroundColor:
-                      STATUS_COLORS[appointment.status] ?? "#6c757d",
-                    color: DARK_TEXT_STATUSES.has(appointment.status)
-                      ? "#000"
-                      : "#fff",
+                    fontWeight: 500,
                   }}
                 >
-                  {STATUS_LABELS[appointment.status] ?? appointment.status}
+                  · {STATUS_LABELS[appointment.status] ?? appointment.status}
                 </span>
               </span>
             </div>
@@ -541,13 +537,12 @@ const PatientDetailPanel = ({
                 <i className="bi bi-clipboard2-pulse me-2" aria-hidden="true" />
                 Visit
                 <span
-                  className="badge ms-2"
+                  className="ms-2"
                   style={{
-                    backgroundColor:
-                      visit.status === "signed-off" ? "#198754" : "#fd7e14",
-                    color: "#fff",
+                    fontWeight: 500,
                   }}
                 >
+                  ·{" "}
                   {visit.status === "signed-off" ? "Signed Off" : "In Progress"}
                 </span>
               </span>
