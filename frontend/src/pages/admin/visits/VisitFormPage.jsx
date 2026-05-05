@@ -15,7 +15,10 @@ import * as prescriptionsApi from "../../../api/prescriptions.js";
 import * as vaccinationsApi from "../../../api/vaccinations.js";
 import * as labOrdersApi from "../../../api/labOrders.js";
 import * as servicesApi from "../../../api/services.js";
-import { getChargesByVisit } from "../../../api/charges.js";
+import {
+  getChargesByVisit,
+  correctCharge as correctChargeApi,
+} from "../../../api/charges.js";
 
 import PatientCard from "../../../components/common/PatientCard.jsx";
 import ActionMenu from "../../../components/common/ActionMenu.jsx";
@@ -28,6 +31,7 @@ import LabOrderModal from "../../../components/visits/LabOrderModal.jsx";
 import ServiceModal from "../../../components/visits/ServiceModal.jsx";
 import SoapEditor from "../../../components/visits/SoapEditor.jsx";
 import AppointmentFormModal from "../../../components/appointments/AppointmentFormModal.jsx";
+import CorrectChargeModal from "../../../components/common/CorrectChargeModal.jsx";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -154,6 +158,10 @@ const VisitFormPage = () => {
   const [showReopenConfirm, setShowReopenConfirm] = useState(false);
   const [dxToRemove, setDxToRemove] = useState(null); // diagnosis to unlink from visit
   const [downloading, setDownloading] = useState(false);
+
+  // ── billing actions
+  const [postingId, setPostingId] = useState(null); // item._id currently being posted/unposted
+  const [correctCharge, setCorrectCharge] = useState(null); // charge object for CorrectChargeModal
 
   // ── auto-save
   const [autoSave, setAutoSave] = useState(
@@ -580,6 +588,110 @@ const VisitFormPage = () => {
     });
     closeModal();
   };
+
+  // ── reload visit charges (keeps allocatedIds in sync after post/unpost) ──────
+  const reloadVisitCharges = useCallback(async () => {
+    try {
+      const res = await getChargesByVisit(id);
+      setVisitCharges(res.data ?? []);
+    } catch {
+      // non-fatal
+    }
+  }, [id]);
+
+  // ── look up the posted charge for a given source entity ID ───────────────────
+  const getCharge = (itemId) =>
+    visitCharges.find((c) => String(c.source_id) === String(itemId)) ?? null;
+
+  // ── post / unpost handlers ───────────────────────────────────────────────────
+  const POST_FNS = {
+    prescription: prescriptionsApi.post,
+    vaccination: vaccinationsApi.post,
+    lab_order: labOrdersApi.post,
+    service_item: servicesApi.post,
+  };
+
+  // Post endpoints return { entity, charge } — map type to the entity key
+  const POST_ENTITY_KEYS = {
+    prescription: "prescription",
+    vaccination: "vaccination",
+    lab_order: "labOrder",
+    service_item: "serviceItem",
+  };
+
+  const UNPOST_FNS = {
+    prescription: prescriptionsApi.unpost,
+    vaccination: vaccinationsApi.unpost,
+    lab_order: labOrdersApi.unpost,
+    service_item: servicesApi.unpost,
+  };
+
+  const handlePostItem = async (type, item, setter) => {
+    const fn = POST_FNS[type];
+    if (!fn) return;
+    setPostingId(item._id);
+    try {
+      const res = await fn(item._id);
+      const updated = res.data[POST_ENTITY_KEYS[type]] ?? res.data;
+      setter((prev) => prev.map((x) => (x._id === item._id ? updated : x)));
+      await reloadVisitCharges();
+      toast.success("Item posted to ledger.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to post item.");
+    } finally {
+      setPostingId(null);
+    }
+  };
+
+  const handleUnpostItem = async (type, item, setter) => {
+    const fn = UNPOST_FNS[type];
+    if (!fn) return;
+    setPostingId(item._id);
+    try {
+      const res = await fn(item._id);
+      setter((prev) => prev.map((x) => (x._id === item._id ? res.data : x)));
+      await reloadVisitCharges();
+      toast.success("Charge unposted successfully.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? "Failed to unpost charge.");
+    } finally {
+      setPostingId(null);
+    }
+  };
+
+  // ── open the CorrectChargeModal for a given source entity ID ─────────────────
+  // Tries visitCharges cache first; falls back to a fresh fetch so stale or
+  // missing visitCharges data doesn't silently prevent the modal from opening.
+  const handleOpenCorrectCharge = useCallback(
+    async (itemId) => {
+      // Fast path: charge already in state
+      const cached = visitCharges.find(
+        (c) => String(c.source_id) === String(itemId) && c.status === "posted",
+      );
+      if (cached) {
+        setCorrectCharge(cached);
+        return;
+      }
+      // Slow path: re-fetch charges and look again
+      try {
+        const res = await getChargesByVisit(id);
+        const fresh = res.data ?? [];
+        setVisitCharges(fresh);
+        const charge = fresh.find(
+          (c) =>
+            String(c.source_id) === String(itemId) && c.status === "posted",
+        );
+        if (charge) {
+          setCorrectCharge(charge);
+        } else {
+          toast.error("No posted charge found for this item.");
+        }
+      } catch {
+        toast.error("Failed to load charge data.");
+      }
+    },
+    [visitCharges, id],
+  );
 
   // ── source_ids with allocated money — edit pencil is hidden for these ────────
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1065,6 +1177,9 @@ const VisitFormPage = () => {
                     <div className="min-w-0 flex-grow-1">
                       <div className="small fw-semibold">
                         {rx.medication_name}
+                        {rx.is_posted && (
+                          <span className="badge bg-success ms-1">Posted</span>
+                        )}
                       </div>
                       <div className="small text-secondary">
                         {[rx.status, rx.dosage, rx.frequency, rx.route]
@@ -1072,16 +1187,81 @@ const VisitFormPage = () => {
                           .join(" · ")}
                       </div>
                     </div>
-                    {!readOnly && !allocatedIds.has(String(rx._id)) && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={() => openModal("rx", rx)}
-                        aria-label="Edit prescription"
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true" />
-                      </button>
-                    )}
+                    <div className="d-flex gap-1 flex-shrink-0 align-items-center">
+                      {!readOnly &&
+                        !rx.is_posted &&
+                        !allocatedIds.has(String(rx._id)) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => openModal("rx", rx)}
+                            aria-label="Edit prescription"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        )}
+                      {!rx.is_posted && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() =>
+                            handlePostItem("prescription", rx, setPrescriptions)
+                          }
+                          disabled={postingId === rx._id}
+                          aria-label="Post prescription"
+                        >
+                          {postingId === rx._id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            "Post"
+                          )}
+                        </button>
+                      )}
+                      {rx.is_posted && !allocatedIds.has(String(rx._id)) && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Unpost charge"
+                            onClick={() =>
+                              handleUnpostItem(
+                                "prescription",
+                                rx,
+                                setPrescriptions,
+                              )
+                            }
+                            disabled={postingId === rx._id}
+                            aria-label="Unpost prescription"
+                          >
+                            {postingId === rx._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                role="status"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <i
+                                className="bi bi-arrow-counterclockwise"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Correct charge"
+                            onClick={() => handleOpenCorrectCharge(rx._id)}
+                            aria-label="Correct charge"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1106,22 +1286,92 @@ const VisitFormPage = () => {
                     className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
                   >
                     <div className="min-w-0 flex-grow-1">
-                      <div className="small fw-semibold">{v.vaccine_name}</div>
+                      <div className="small fw-semibold">
+                        {v.vaccine_name}
+                        {v.is_posted && (
+                          <span className="badge bg-success ms-1">Posted</span>
+                        )}
+                      </div>
                       <div className="small text-secondary">
                         Given {fmt(v.administered_at)}
                         {v.due_date && ` · Due ${fmt(v.due_date)}`}
                       </div>
                     </div>
-                    {!readOnly && !allocatedIds.has(String(v._id)) && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={() => openModal("vacc", v)}
-                        aria-label="Edit vaccination"
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true" />
-                      </button>
-                    )}
+                    <div className="d-flex gap-1 flex-shrink-0 align-items-center">
+                      {!readOnly &&
+                        !v.is_posted &&
+                        !allocatedIds.has(String(v._id)) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => openModal("vacc", v)}
+                            aria-label="Edit vaccination"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        )}
+                      {!v.is_posted && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() =>
+                            handlePostItem("vaccination", v, setVaccinations)
+                          }
+                          disabled={postingId === v._id}
+                          aria-label="Post vaccination"
+                        >
+                          {postingId === v._id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            "Post"
+                          )}
+                        </button>
+                      )}
+                      {v.is_posted && !allocatedIds.has(String(v._id)) && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Unpost charge"
+                            onClick={() =>
+                              handleUnpostItem(
+                                "vaccination",
+                                v,
+                                setVaccinations,
+                              )
+                            }
+                            disabled={postingId === v._id}
+                            aria-label="Unpost vaccination"
+                          >
+                            {postingId === v._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                role="status"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <i
+                                className="bi bi-arrow-counterclockwise"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Correct charge"
+                            onClick={() => handleOpenCorrectCharge(v._id)}
+                            aria-label="Correct charge"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1146,7 +1396,12 @@ const VisitFormPage = () => {
                     className="d-flex align-items-start justify-content-between gap-2 py-1 border-bottom"
                   >
                     <div className="min-w-0 flex-grow-1">
-                      <div className="small fw-semibold">{lab.test_name}</div>
+                      <div className="small fw-semibold">
+                        {lab.test_name}
+                        {lab.is_posted && (
+                          <span className="badge bg-success ms-1">Posted</span>
+                        )}
+                      </div>
                       <div className="small text-secondary">
                         {[
                           lab.status,
@@ -1162,16 +1417,77 @@ const VisitFormPage = () => {
                           .join(" · ")}
                       </div>
                     </div>
-                    {!readOnly && !allocatedIds.has(String(lab._id)) && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                        onClick={() => openModal("lab", lab)}
-                        aria-label="Edit lab order"
-                      >
-                        <i className="bi bi-pencil" aria-hidden="true" />
-                      </button>
-                    )}
+                    <div className="d-flex gap-1 flex-shrink-0 align-items-center">
+                      {!readOnly &&
+                        !lab.is_posted &&
+                        !allocatedIds.has(String(lab._id)) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => openModal("lab", lab)}
+                            aria-label="Edit lab order"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        )}
+                      {!lab.is_posted && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() =>
+                            handlePostItem("lab_order", lab, setLabOrders)
+                          }
+                          disabled={postingId === lab._id}
+                          aria-label="Post lab order"
+                        >
+                          {postingId === lab._id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            "Post"
+                          )}
+                        </button>
+                      )}
+                      {lab.is_posted && !allocatedIds.has(String(lab._id)) && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Unpost charge"
+                            onClick={() =>
+                              handleUnpostItem("lab_order", lab, setLabOrders)
+                            }
+                            disabled={postingId === lab._id}
+                            aria-label="Unpost lab order"
+                          >
+                            {postingId === lab._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                role="status"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <i
+                                className="bi bi-arrow-counterclockwise"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Correct charge"
+                            onClick={() => handleOpenCorrectCharge(lab._id)}
+                            aria-label="Correct charge"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1198,6 +1514,9 @@ const VisitFormPage = () => {
                     <div className="min-w-0 flex-grow-1">
                       <div className="small fw-semibold">
                         {svc.service_name}
+                        {svc.is_posted && (
+                          <span className="badge bg-success ms-1">Posted</span>
+                        )}
                       </div>
                       <div className="small text-secondary">
                         {svc.quantity} × ${Number(svc.unit_price).toFixed(2)} ={" "}
@@ -1207,18 +1526,78 @@ const VisitFormPage = () => {
                         )}
                       </div>
                     </div>
-                    {!readOnly &&
-                      svc.status !== "in error" &&
-                      !allocatedIds.has(String(svc._id)) && (
+                    <div className="d-flex gap-1 flex-shrink-0 align-items-center">
+                      {!readOnly &&
+                        !svc.is_posted &&
+                        svc.status !== "in error" &&
+                        !allocatedIds.has(String(svc._id)) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => openModal("service", svc)}
+                            aria-label="Edit service"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        )}
+                      {!svc.is_posted && svc.status !== "in error" && (
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                          onClick={() => openModal("service", svc)}
-                          aria-label="Edit service"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() =>
+                            handlePostItem("service_item", svc, setServices)
+                          }
+                          disabled={postingId === svc._id}
+                          aria-label="Post service"
                         >
-                          <i className="bi bi-pencil" aria-hidden="true" />
+                          {postingId === svc._id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            "Post"
+                          )}
                         </button>
                       )}
+                      {svc.is_posted && !allocatedIds.has(String(svc._id)) && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Unpost charge"
+                            onClick={() =>
+                              handleUnpostItem("service_item", svc, setServices)
+                            }
+                            disabled={postingId === svc._id}
+                            aria-label="Unpost service"
+                          >
+                            {postingId === svc._id ? (
+                              <span
+                                className="spinner-border spinner-border-sm"
+                                role="status"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <i
+                                className="bi bi-arrow-counterclockwise"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            title="Correct charge"
+                            onClick={() => handleOpenCorrectCharge(svc._id)}
+                            aria-label="Correct charge"
+                          >
+                            <i className="bi bi-pencil" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1413,6 +1792,18 @@ const VisitFormPage = () => {
         onCancel={() => setDxToRemove(null)}
         variant="danger"
         confirmLabel="Remove"
+      />
+
+      <CorrectChargeModal
+        show={correctCharge != null}
+        charge={correctCharge}
+        onClose={() => setCorrectCharge(null)}
+        onSaved={(updated) => {
+          setCorrectCharge(null);
+          setVisitCharges((prev) =>
+            prev.map((c) => (c._id === updated._id ? updated : c)),
+          );
+        }}
       />
     </div>
   );

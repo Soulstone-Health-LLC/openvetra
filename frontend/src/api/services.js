@@ -8,3 +8,5 @@ export const getByPatient = (patientId) =>
 export const create = (data) => api.post("/services", data);
 export const update = (id, data) => api.put(`/services/${id}`, data);
 export const markInError = (id) => api.put(`/services/${id}/in-error`);
+export const post = (id) => api.put(`/services/${id}/post`);
+export const unpost = (id) => api.put(`/services/${id}/unpost`);
