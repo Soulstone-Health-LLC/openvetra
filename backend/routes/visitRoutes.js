@@ -7,6 +7,7 @@ import {
   signOffVisit,
   reopenVisit,
   getVisitsByPatient,
+  getVisitSummaryPDF,
 } from "../controllers/visitControllers.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -24,6 +25,13 @@ router.get(
   getVisitsByPatient,
 );
 
+router.get(
+  "/:id/pdf",
+  protect,
+  requireRole(...clinicalStaff),
+  getVisitSummaryPDF,
+);
+
 router.put(
   "/:id/sign-off",
   protect,
@@ -31,12 +39,7 @@ router.put(
   signOffVisit,
 );
 
-router.put(
-  "/:id/reopen",
-  protect,
-  requireRole(...clinicalStaff),
-  reopenVisit,
-);
+router.put("/:id/reopen", protect, requireRole(...clinicalStaff), reopenVisit);
 
 // ─── COLLECTION ROUTES ────────────────────────────────────────────────────────
 router

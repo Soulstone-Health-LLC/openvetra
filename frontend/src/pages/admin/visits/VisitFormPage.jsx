@@ -153,6 +153,7 @@ const VisitFormPage = () => {
   const [reopening, setReopening] = useState(false);
   const [showReopenConfirm, setShowReopenConfirm] = useState(false);
   const [dxToRemove, setDxToRemove] = useState(null); // diagnosis to unlink from visit
+  const [downloading, setDownloading] = useState(false);
 
   // ── auto-save
   const [autoSave, setAutoSave] = useState(
@@ -531,6 +532,27 @@ const VisitFormPage = () => {
     }
   };
 
+  // ── download visit summary PDF ────────────────────────────────────────────
+  const handleDownloadPDF = async () => {
+    setDownloading(true);
+    try {
+      const res = await visitsApi.getVisitSummaryPDF(id);
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `visit-summary-${id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Failed to generate visit summary PDF.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   // ── remove diagnosis from visit ─────────────────────────────────────────────
   const handleRemoveDiagnosis = async () => {
     if (!dxToRemove) return;
@@ -698,56 +720,84 @@ const VisitFormPage = () => {
                 <i className="bi bi-clipboard2-pulse me-2" aria-hidden="true" />
                 Visit
               </span>
-              {!readOnly &&
-                (String(user?._id) === String(visit?.rendering_provider_id) ||
-                  user?.app_role === "admin") && (
-                  <button
-                    type="button"
-                    className="btn btn-success btn-sm"
-                    onClick={() => setShowSignOffConfirm(true)}
-                    disabled={signingOff}
-                  >
-                    {signingOff ? (
-                      <>
-                        <span
-                          className="spinner-border spinner-border-sm me-1"
-                          role="status"
-                          aria-hidden="true"
-                        />
-                        Signing Off…
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-pen me-1" aria-hidden="true" />
-                        Sign Off
-                      </>
-                    )}
-                  </button>
-                )}
-              {readOnly && (
+              <div className="d-flex gap-2">
                 <button
                   type="button"
-                  className="btn btn-outline-warning btn-sm"
-                  onClick={() => setShowReopenConfirm(true)}
-                  disabled={reopening}
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={handleDownloadPDF}
+                  disabled={downloading}
+                  title="Download visit summary PDF"
                 >
-                  {reopening ? (
+                  {downloading ? (
                     <>
                       <span
                         className="spinner-border spinner-border-sm me-1"
                         role="status"
                         aria-hidden="true"
                       />
-                      Reopening…
+                      Generating…
                     </>
                   ) : (
                     <>
-                      <i className="bi bi-unlock me-1" aria-hidden="true" />
-                      Reopen
+                      <i
+                        className="bi bi-file-earmark-pdf me-1"
+                        aria-hidden="true"
+                      />
+                      Summary PDF
                     </>
                   )}
                 </button>
-              )}
+                {!readOnly &&
+                  (String(user?._id) === String(visit?.rendering_provider_id) ||
+                    user?.app_role === "admin") && (
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm"
+                      onClick={() => setShowSignOffConfirm(true)}
+                      disabled={signingOff}
+                    >
+                      {signingOff ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-1"
+                            role="status"
+                            aria-hidden="true"
+                          />
+                          Signing Off…
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-pen me-1" aria-hidden="true" />
+                          Sign Off
+                        </>
+                      )}
+                    </button>
+                  )}
+                {readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-warning btn-sm"
+                    onClick={() => setShowReopenConfirm(true)}
+                    disabled={reopening}
+                  >
+                    {reopening ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-1"
+                          role="status"
+                          aria-hidden="true"
+                        />
+                        Reopening…
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-unlock me-1" aria-hidden="true" />
+                        Reopen
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="card-body py-2">
               <dl className="row g-1 mb-0 small">
