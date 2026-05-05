@@ -43,6 +43,7 @@ import StatementPage from "./pages/admin/ledger/StatementPage.jsx";
 
 // Admin — insights & settings
 import ReportsPage from "./pages/admin/reports/ReportsPage.jsx";
+import ReportRunPage from "./pages/admin/reports/ReportRunPage.jsx";
 import PracticeSettingsPage from "./pages/admin/settings/PracticeSettingsPage.jsx";
 
 // Pet owner portal
@@ -130,6 +131,7 @@ function App() {
 
             {/* Insights & settings */}
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports/:reportType" element={<ReportRunPage />} />
             <Route path="settings" element={<PracticeSettingsPage />} />
           </Route>
 

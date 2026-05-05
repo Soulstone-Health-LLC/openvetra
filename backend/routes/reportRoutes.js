@@ -5,10 +5,17 @@ import {
   getAuditLog,
   getAppointmentsReport,
   getVaccinationsDue,
+  getPrescriptionsDue,
   getPatientActivity,
   getServicesRendered,
+  getVaccinationsRendered,
+  getPrescriptionsRendered,
+  getLabOrdersRendered,
   getRevenueSummary,
   getTopDiagnoses,
+  getUnpostedChargesReport,
+  getOutstandingChargesReport,
+  getPaymentsReport,
 } from "../controllers/reportControllers.js";
 
 const router = express.Router();
@@ -35,6 +42,13 @@ router.get(
   requireRole(...clinicalAndTech),
   getVaccinationsDue,
 );
+// ── GET /api/v1/reports/prescriptions-due ───────────────────────────────────
+router.get(
+  "/prescriptions-due",
+  protect,
+  requireRole(...clinicalAndTech),
+  getPrescriptionsDue,
+);
 
 // ── GET /api/v1/reports/patient-activity ──────────────────────────────────────
 router.get(
@@ -50,6 +64,27 @@ router.get(
   protect,
   requireRole(...managersOnly),
   getServicesRendered,
+);
+// ── GET /api/v1/reports/vaccinations-rendered ─────────────────────────────────
+router.get(
+  "/vaccinations-rendered",
+  protect,
+  requireRole(...managersOnly),
+  getVaccinationsRendered,
+);
+// ── GET /api/v1/reports/prescriptions-rendered ────────────────────────────────
+router.get(
+  "/prescriptions-rendered",
+  protect,
+  requireRole(...managersOnly),
+  getPrescriptionsRendered,
+);
+// ── GET /api/v1/reports/lab-orders-rendered ───────────────────────────────────
+router.get(
+  "/lab-orders-rendered",
+  protect,
+  requireRole(...managersOnly),
+  getLabOrdersRendered,
 );
 
 // ── GET /api/v1/reports/revenue-summary ───────────────────────────────────────
@@ -67,5 +102,25 @@ router.get(
   requireRole(...clinical),
   getTopDiagnoses,
 );
-
+// ── GET /api/v1/reports/unposted-charges ─────────────────────────────────────
+router.get(
+  "/unposted-charges",
+  protect,
+  requireRole(...managersOnly),
+  getUnpostedChargesReport,
+);
+// ── GET /api/v1/reports/outstanding-charges ───────────────────────────────────
+router.get(
+  "/outstanding-charges",
+  protect,
+  requireRole(...managersOnly),
+  getOutstandingChargesReport,
+);
+// ── GET /api/v1/reports/payments ───────────────────────────────────────────────
+router.get(
+  "/payments",
+  protect,
+  requireRole(...managersOnly),
+  getPaymentsReport,
+);
 export default router;
