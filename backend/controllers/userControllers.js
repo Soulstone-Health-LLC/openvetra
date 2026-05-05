@@ -102,6 +102,13 @@ const authUser = asyncHandler(async (req, res) => {
 
   const user = await User.findOne({ email });
 
+  if (user && user.is_active === false) {
+    res.status(403);
+    throw new Error(
+      "This account has been deactivated. Please contact your administrator.",
+    );
+  }
+
   if (
     user &&
     user.is_active === true &&
@@ -155,7 +162,10 @@ const logoutUser = asyncHandler(async (req, res) => {
 const getUsers = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.query.app_role) {
-    const roles = req.query.app_role.split(",").map((r) => r.trim()).filter(Boolean);
+    const roles = req.query.app_role
+      .split(",")
+      .map((r) => r.trim())
+      .filter(Boolean);
     if (roles.length === 1) filter.app_role = roles[0];
     else if (roles.length > 1) filter.app_role = { $in: roles };
   }

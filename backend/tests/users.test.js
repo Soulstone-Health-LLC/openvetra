@@ -128,7 +128,7 @@ describe("POST /api/v1/users/auth", () => {
     expect(res.status).toBe(401);
   });
 
-  it("should return 401 for inactive user", async () => {
+  it("should return 403 for inactive user", async () => {
     await createUserInDB(
       "inactive@example.com",
       "Password123!",
@@ -140,7 +140,8 @@ describe("POST /api/v1/users/auth", () => {
       .post(`${BASE}/auth`)
       .send({ email: "inactive@example.com", password: "Password123!" });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/deactivated/i);
   });
 });
 
@@ -768,13 +769,11 @@ describe("POST /api/v1/users/ (admin create user)", () => {
   });
 
   it("returns 401 with no token", async () => {
-    const res = await request(app)
-      .post(BASE)
-      .send({
-        email: "newstaff@example.com",
-        password: "Password123!",
-        app_role: "staff",
-      });
+    const res = await request(app).post(BASE).send({
+      email: "newstaff@example.com",
+      password: "Password123!",
+      app_role: "staff",
+    });
 
     expect(res.status).toBe(401);
   });
