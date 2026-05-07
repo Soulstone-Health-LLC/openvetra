@@ -10,6 +10,7 @@ vi.mock("../api/patients.js", () => ({
   getById: vi.fn(),
   getTimeline: vi.fn(),
   markDeceased: vi.fn(),
+  update: vi.fn(),
 }));
 vi.mock("../api/clients.js", () => ({
   getById: vi.fn(),
@@ -17,10 +18,58 @@ vi.mock("../api/clients.js", () => ({
 vi.mock("../api/locations.js", () => ({
   getById: vi.fn(),
 }));
+vi.mock("../api/appointments.js", () => ({
+  getByPatient: vi.fn(),
+  getAll: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  updateStatus: vi.fn(),
+  remove: vi.fn(),
+  getById: vi.fn(),
+}));
+vi.mock("../api/charges.js", () => ({
+  getChargesByPatient: vi.fn(),
+  getUnposted: vi.fn(),
+  getCharges: vi.fn(),
+  getChargeById: vi.fn(),
+  correctCharge: vi.fn(),
+  postAll: vi.fn(),
+}));
+
+// Stub bootstrap-dependent modal components to avoid jsdom issues
+vi.mock("../components/common/ConfirmModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/common/CorrectChargeModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/common/AllocateModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/appointments/AppointmentFormModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/visits/DiagnosisModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/visits/PrescriptionModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/visits/LabOrderModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/visits/VaccinationModal.jsx", () => ({
+  default: () => null,
+}));
+vi.mock("../components/visits/ServiceModal.jsx", () => ({
+  default: () => null,
+}));
 
 import * as patientsApi from "../api/patients.js";
 import * as clientsApi from "../api/clients.js";
 import * as locationsApi from "../api/locations.js";
+import * as appointmentsApi from "../api/appointments.js";
+import * as chargesApi from "../api/charges.js";
 
 // ─── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -56,7 +105,7 @@ const mockTimeline = {
       _id: "v1",
       visit_date: "2024-01-15T10:00:00.000Z",
       chief_complaint: "Vomiting",
-      status: "completed",
+      status: "in-progress",
     },
   ],
   vaccinations: [
@@ -73,7 +122,7 @@ const mockTimeline = {
       medication_name: "Amoxicillin",
       dosage: "10 mg/kg",
       start_date: "2024-01-15T00:00:00.000Z",
-      status: "completed",
+      status: "active",
     },
   ],
   diagnoses: [
@@ -94,18 +143,6 @@ const mockTimeline = {
       status: "final",
     },
   ],
-  timeline: [
-    {
-      type: "visit",
-      date: "2024-01-15T10:00:00.000Z",
-      record: {},
-    },
-    {
-      type: "vaccination",
-      date: "2024-01-15T10:00:00.000Z",
-      record: {},
-    },
-  ],
 };
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -124,6 +161,11 @@ const resolvedApis = () => {
   patientsApi.getTimeline.mockResolvedValue({ data: mockTimeline });
   clientsApi.getById.mockResolvedValue({ data: mockClient });
   locationsApi.getById.mockResolvedValue({ data: mockLocation });
+  appointmentsApi.getByPatient.mockResolvedValue({ data: [] });
+  chargesApi.getChargesByPatient.mockResolvedValue({ data: [] });
+  chargesApi.getUnposted.mockResolvedValue({
+    data: { data: [], total: 0, pages: 1 },
+  });
 };
 
 const waitForLoad = () =>
@@ -139,6 +181,9 @@ describe("PatientDetailPage", () => {
   it("shows a loading indicator initially", () => {
     patientsApi.getById.mockReturnValue(new Promise(() => {}));
     patientsApi.getTimeline.mockReturnValue(new Promise(() => {}));
+    appointmentsApi.getByPatient.mockReturnValue(new Promise(() => {}));
+    chargesApi.getChargesByPatient.mockReturnValue(new Promise(() => {}));
+    chargesApi.getUnposted.mockReturnValue(new Promise(() => {}));
     setup();
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
@@ -154,7 +199,6 @@ describe("PatientDetailPage", () => {
     resolvedApis();
     setup();
     await waitForLoad();
-    // The header renders species · breed as a combined string
     expect(screen.getByText(/canine · labrador/i)).toBeInTheDocument();
   });
 
@@ -188,6 +232,9 @@ describe("PatientDetailPage", () => {
   it("shows an error alert when patient fetch fails", async () => {
     patientsApi.getById.mockRejectedValue(new Error("Not found"));
     patientsApi.getTimeline.mockRejectedValue(new Error("Not found"));
+    appointmentsApi.getByPatient.mockRejectedValue(new Error("Not found"));
+    chargesApi.getChargesByPatient.mockRejectedValue(new Error("Not found"));
+    chargesApi.getUnposted.mockRejectedValue(new Error("Not found"));
     setup();
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeInTheDocument();
@@ -204,6 +251,9 @@ describe("PatientDetailPage", () => {
       expect(
         screen.getByRole("tab", { name: /overview/i }),
       ).toBeInTheDocument();
+      expect(
+        screen.getByRole("tab", { name: /appointments/i }),
+      ).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /visits/i })).toBeInTheDocument();
       expect(
         screen.getByRole("tab", { name: /vaccinations/i }),
@@ -217,9 +267,7 @@ describe("PatientDetailPage", () => {
       expect(
         screen.getByRole("tab", { name: /lab orders/i }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("tab", { name: /timeline/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /charges/i })).toBeInTheDocument();
     });
 
     it("shows overview content by default (breed, color, microchip)", async () => {
@@ -228,6 +276,18 @@ describe("PatientDetailPage", () => {
       await waitForLoad();
 
       expect(screen.getByText("1234567890")).toBeInTheDocument();
+    });
+
+    it("shows appointments tab empty state when no appointments", async () => {
+      resolvedApis();
+      setup();
+      await waitForLoad();
+
+      await userEvent.click(screen.getByRole("tab", { name: /appointments/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/no appointments found/i)).toBeInTheDocument();
+      });
     });
 
     it("shows visits when Visits tab is clicked", async () => {
@@ -307,26 +367,18 @@ describe("PatientDetailPage", () => {
       expect(screen.getByText(/cbc/i)).toBeInTheDocument();
     });
 
-    it("shows timeline entries when Timeline tab is clicked", async () => {
-      resolvedApis();
-      setup();
-      await waitForLoad();
-
-      await userEvent.click(screen.getByRole("tab", { name: /timeline/i }));
-
-      await waitFor(() => {
-        // Match the exact lowercase timeline entry text "visit" (not the tab button "Visits")
-        expect(screen.getByText("visit")).toBeInTheDocument();
-      });
-    });
-
     it("shows empty state in visits tab when no visits", async () => {
       patientsApi.getById.mockResolvedValue({ data: mockPatient });
       patientsApi.getTimeline.mockResolvedValue({
-        data: { ...mockTimeline, visits: [], timeline: [] },
+        data: { ...mockTimeline, visits: [] },
       });
       clientsApi.getById.mockResolvedValue({ data: mockClient });
       locationsApi.getById.mockResolvedValue({ data: mockLocation });
+      appointmentsApi.getByPatient.mockResolvedValue({ data: [] });
+      chargesApi.getChargesByPatient.mockResolvedValue({ data: [] });
+      chargesApi.getUnposted.mockResolvedValue({
+        data: { data: [], total: 0, pages: 1 },
+      });
 
       setup();
       await waitForLoad();

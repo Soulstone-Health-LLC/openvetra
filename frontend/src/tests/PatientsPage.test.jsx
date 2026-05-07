@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import PatientsPage from "../pages/admin/patients/PatientsPage.jsx";
@@ -9,23 +9,14 @@ import PatientsPage from "../pages/admin/patients/PatientsPage.jsx";
 vi.mock("../api/patients.js", () => ({
   getAll: vi.fn(),
 }));
-vi.mock("../api/clients.js", () => ({
-  getAll: vi.fn(),
-}));
 vi.mock("../api/locations.js", () => ({
   getAll: vi.fn(),
 }));
 
 import * as patientsApi from "../api/patients.js";
-import * as clientsApi from "../api/clients.js";
 import * as locationsApi from "../api/locations.js";
 
 // ─── fixtures ─────────────────────────────────────────────────────────────────
-
-const mockClients = [
-  { _id: "c1", first_name: "Jane", last_name: "Smith", is_active: true },
-  { _id: "c2", first_name: "Bob", last_name: "Jones", is_active: true },
-];
 
 const mockLocations = [{ _id: "l1", name: "Main Clinic", is_active: true }];
 
@@ -36,6 +27,7 @@ const mockPatients = [
     species: "canine",
     breed: "Labrador",
     primary_client_id: "c1",
+    primaryClient: { _id: "c1", first_name: "Jane", last_name: "Smith" },
     additional_client_ids: [],
     location_id: "l1",
     is_active: true,
@@ -47,6 +39,7 @@ const mockPatients = [
     species: "feline",
     breed: "Siamese",
     primary_client_id: "c2",
+    primaryClient: { _id: "c2", first_name: "Bob", last_name: "Jones" },
     additional_client_ids: [],
     location_id: "l1",
     is_active: true,
@@ -58,6 +51,7 @@ const mockPatients = [
     species: "canine",
     breed: null,
     primary_client_id: "c1",
+    primaryClient: { _id: "c1", first_name: "Jane", last_name: "Smith" },
     additional_client_ids: [],
     location_id: null,
     is_active: false,
@@ -74,9 +68,39 @@ const setup = () =>
     </MemoryRouter>,
   );
 
+/** Mock patientsApi.getAll with server-side filtering behaviour. */
 const resolvedApis = () => {
-  patientsApi.getAll.mockResolvedValue({ data: mockPatients });
-  clientsApi.getAll.mockResolvedValue({ data: mockClients });
+  patientsApi.getAll.mockImplementation(
+    ({ status = "active", species, search } = {}) => {
+      let filtered = [...mockPatients];
+      if (status === "active")
+        filtered = filtered.filter(
+          (p) => p.is_active !== false && !p.is_deceased,
+        );
+      else if (status === "inactive")
+        filtered = filtered.filter(
+          (p) => p.is_active === false && !p.is_deceased,
+        );
+      else if (status === "deceased")
+        filtered = filtered.filter((p) => p.is_deceased);
+      if (species) filtered = filtered.filter((p) => p.species === species);
+      if (search) {
+        const q = search.toLowerCase();
+        filtered = filtered.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.primaryClient
+              ? `${p.primaryClient.first_name} ${p.primaryClient.last_name}`
+                  .toLowerCase()
+                  .includes(q)
+              : false),
+        );
+      }
+      return Promise.resolve({
+        data: { data: filtered, total: filtered.length, pages: 1 },
+      });
+    },
+  );
   locationsApi.getAll.mockResolvedValue({ data: mockLocations });
 };
 
@@ -100,7 +124,6 @@ describe("PatientsPage", () => {
 
   it("shows a loading indicator initially", () => {
     patientsApi.getAll.mockReturnValue(new Promise(() => {}));
-    clientsApi.getAll.mockReturnValue(new Promise(() => {}));
     locationsApi.getAll.mockReturnValue(new Promise(() => {}));
 
     setup();
@@ -220,8 +243,7 @@ describe("PatientsPage", () => {
 
   it("shows an error message when API call fails", async () => {
     patientsApi.getAll.mockRejectedValue(new Error("Network error"));
-    clientsApi.getAll.mockRejectedValue(new Error("Network error"));
-    locationsApi.getAll.mockRejectedValue(new Error("Network error"));
+    locationsApi.getAll.mockResolvedValue({ data: [] });
 
     setup();
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
@@ -238,18 +260,22 @@ describe("PatientsPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows deceased badge on deceased patients", async () => {
-    const withDeceased = [
-      { ...mockPatients[0], is_deceased: true },
-      mockPatients[1],
-    ];
-    patientsApi.getAll.mockResolvedValue({ data: withDeceased });
-    clientsApi.getAll.mockResolvedValue({ data: mockClients });
+  it("shows deceased status in table for deceased patients", async () => {
+    patientsApi.getAll.mockResolvedValue({
+      data: {
+        data: [{ ...mockPatients[0], is_deceased: true }, mockPatients[1]],
+        total: 2,
+        pages: 1,
+      },
+    });
     locationsApi.getAll.mockResolvedValue({ data: mockLocations });
 
     setup();
     await waitForLoad();
 
-    expect(screen.getByText("Deceased")).toBeInTheDocument();
+    await waitFor(() => {
+      const table = screen.getByRole("table", { name: /patients/i });
+      expect(within(table).getByText("Deceased")).toBeInTheDocument();
+    });
   });
 });

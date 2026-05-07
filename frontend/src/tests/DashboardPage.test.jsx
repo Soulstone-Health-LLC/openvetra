@@ -5,23 +5,22 @@ import DashboardPage from "../pages/admin/DashboardPage.jsx";
 
 // ─── API mocks ────────────────────────────────────────────────────────────────
 
-vi.mock("../api/appointments.js", () => ({
-  getAll: vi.fn(),
+vi.mock("../api/dashboard.js", () => ({
+  getStats: vi.fn(),
 }));
-vi.mock("../api/patients.js", () => ({
-  getAll: vi.fn(),
-}));
-vi.mock("../api/vaccinations.js", () => ({
-  getAll: vi.fn(),
-}));
-vi.mock("../api/visits.js", () => ({
-  getAll: vi.fn(),
+vi.mock("../api/invoices.js", () => ({
+  getLedgerSummary: vi.fn(),
+  getDashboard: vi.fn(),
+  getBalances: vi.fn(),
 }));
 
-import * as appointmentsApi from "../api/appointments.js";
-import * as patientsApi from "../api/patients.js";
-import * as vaccinationsApi from "../api/vaccinations.js";
-import * as visitsApi from "../api/visits.js";
+// Stub out the AppointmentFormModal to avoid bootstrap dependency in jsdom
+vi.mock("../components/appointments/AppointmentFormModal.jsx", () => ({
+  default: () => null,
+}));
+
+import * as dashboardApi from "../api/dashboard.js";
+import * as invoicesApi from "../api/invoices.js";
 
 // ─── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -31,29 +30,22 @@ const todayAt = (hours, minutes = 0) => {
   return d.toISOString();
 };
 
-const in15Days = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + 15);
-  return d.toISOString();
+const mockStats = {
+  activePatients: 2,
+  todayAppointments: 2,
+  vaccinationsDue: 2,
+  openVisits: 1,
+  newPatientsThisMonth: 1,
+  appointmentsRemaining: 3,
+  overdueVaccinations: 1,
+  visitsOpenedToday: 1,
+  cancelledOrNoShow: 0,
 };
 
-const minus15Days = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 15);
-  return d.toISOString();
-};
-
-const mockPatients = [
-  { _id: "p1", name: "Max", species: "canine", is_active: true },
-  { _id: "p2", name: "Luna", species: "feline", is_active: true },
-  { _id: "p3", name: "Bella", species: "canine", is_active: false }, // inactive
-];
-
-const mockAppointments = [
+const mockTodayAppts = [
   {
     _id: "a1",
-    patient_id: "p1",
-    client_id: "c1",
+    patient: { _id: "p1", name: "Max" },
     scheduled_at: todayAt(10),
     appointment_type: "sick",
     status: "checked-in",
@@ -61,8 +53,7 @@ const mockAppointments = [
   },
   {
     _id: "a2",
-    patient_id: "p2",
-    client_id: "c2",
+    patient: { _id: "p2", name: "Luna" },
     scheduled_at: todayAt(14, 30),
     appointment_type: "vaccine",
     status: "in-progress",
@@ -70,16 +61,18 @@ const mockAppointments = [
   },
 ];
 
-const mockVaccinations = [
-  { _id: "v1", patient_id: "p2", due_date: in15Days() }, // due in 15 days — within 30
-  { _id: "v2", patient_id: "p1", due_date: null }, // no due date — excluded
-  { _id: "v3", patient_id: "p3", due_date: minus15Days() }, // overdue — should be included
-];
-
-const mockVisits = [
-  { _id: "vs1", patient_id: "p1", status: "in-progress" }, // open
-  { _id: "vs2", patient_id: "p2", status: "completed" }, // closed (correct enum value)
-];
+const mockLedgerResponse = {
+  data: {
+    unposted_sum: 0,
+    outstanding_charges_sum: 0,
+    outstanding_balance: 0,
+    clients_with_balances_count: 0,
+    unposted_count: 0,
+    outstanding_charges_count: 0,
+    unallocated_payments_count: 0,
+    unallocated_payments_sum: 0,
+  },
+};
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -90,12 +83,25 @@ const setup = () =>
     </MemoryRouter>,
   );
 
-const resolvedApis = () => {
-  appointmentsApi.getAll.mockResolvedValue({ data: mockAppointments });
-  patientsApi.getAll.mockResolvedValue({ data: mockPatients });
-  vaccinationsApi.getAll.mockResolvedValue({ data: mockVaccinations });
-  visitsApi.getAll.mockResolvedValue({ data: mockVisits });
+const resolvedApis = (overrides = {}) => {
+  dashboardApi.getStats.mockResolvedValue({
+    data: {
+      stats: overrides.stats ?? mockStats,
+      todayAppts: overrides.todayAppts ?? mockTodayAppts,
+      appointmentsByDay: [],
+      appointmentsByType: [],
+      paymentsByDay: [],
+      revenueByCategory: [],
+      billingThisMonth: { chargesTotal: 0, paymentsTotal: 0 },
+    },
+  });
+  invoicesApi.getLedgerSummary.mockResolvedValue(mockLedgerResponse);
 };
+
+const waitForLoad = () =>
+  waitFor(() =>
+    expect(screen.queryByText(/loading…/i)).not.toBeInTheDocument(),
+  );
 
 // ─── tests ────────────────────────────────────────────────────────────────────
 
@@ -113,11 +119,8 @@ describe("DashboardPage", () => {
   });
 
   it("shows a loading indicator initially", () => {
-    // Return promises that never resolve during this assertion
-    appointmentsApi.getAll.mockReturnValue(new Promise(() => {}));
-    patientsApi.getAll.mockReturnValue(new Promise(() => {}));
-    vaccinationsApi.getAll.mockReturnValue(new Promise(() => {}));
-    visitsApi.getAll.mockReturnValue(new Promise(() => {}));
+    dashboardApi.getStats.mockReturnValue(new Promise(() => {}));
+    invoicesApi.getLedgerSummary.mockReturnValue(new Promise(() => {}));
 
     setup();
     expect(screen.getByRole("status")).toBeInTheDocument();
@@ -126,9 +129,7 @@ describe("DashboardPage", () => {
   it("displays stat card labels", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
     expect(screen.getByText(/active patients/i)).toBeInTheDocument();
     expect(screen.getByText(/today's appointments/i)).toBeInTheDocument();
@@ -136,64 +137,50 @@ describe("DashboardPage", () => {
     expect(screen.getByText(/open visits/i)).toBeInTheDocument();
   });
 
-  it("shows correct active patient count (excludes inactive)", async () => {
+  it("shows correct active patient count", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    // 2 active out of 3 — find via label then sibling value
     const label = screen.getByText(/active patients/i);
-    const value = label.closest(".card-body").querySelector(".fs-4");
+    const value = label.closest(".card-body").querySelector(".fs-3");
     expect(value).toHaveTextContent("2");
   });
 
   it("shows correct today's appointment count", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    // 2 today — both non-cancelled
     const label = screen.getByText(/today's appointments/i);
-    const value = label.closest(".card-body").querySelector(".fs-4");
+    const value = label.closest(".card-body").querySelector(".fs-3");
     expect(value).toHaveTextContent("2");
   });
 
   it("shows correct vaccinations due count", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    // 2 have due_date (one upcoming, one overdue); null excluded
     const label = screen.getByText(/vaccinations due/i);
-    const value = label.closest(".card-body").querySelector(".fs-4");
+    const value = label.closest(".card-body").querySelector(".fs-3");
     expect(value).toHaveTextContent("2");
   });
 
   it("shows correct open visits count", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    // 1 open (in-progress)
     const label = screen.getByText(/open visits/i);
-    const value = label.closest(".card-body").querySelector(".fs-4");
+    const value = label.closest(".card-body").querySelector(".fs-3");
     expect(value).toHaveTextContent("1");
   });
 
   it("renders today's appointments table with patient names", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
     expect(
       screen.getByRole("table", { name: /today's appointments/i }),
@@ -202,38 +189,30 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("link", { name: /luna/i })).toBeInTheDocument();
   });
 
-  it("renders appointment statuses as badges", async () => {
+  it("renders appointment statuses in the table", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    expect(screen.getByText("checked-in")).toBeInTheDocument();
-    expect(screen.getByText("in-progress")).toBeInTheDocument();
+    // capitalize("checked-in") → "Checked-in"
+    expect(screen.getByText("Checked-in")).toBeInTheDocument();
+    // capitalize("in-progress") → "In-progress"
+    expect(screen.getByText("In-progress")).toBeInTheDocument();
   });
 
   it("shows appointment reason text", async () => {
     resolvedApis();
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
     expect(screen.getByText(/vomiting/i)).toBeInTheDocument();
     expect(screen.getByText(/puppy vaccines/i)).toBeInTheDocument();
   });
 
   it("shows empty state when no appointments today", async () => {
-    appointmentsApi.getAll.mockResolvedValue({ data: [] });
-    patientsApi.getAll.mockResolvedValue({ data: mockPatients });
-    vaccinationsApi.getAll.mockResolvedValue({ data: [] });
-    visitsApi.getAll.mockResolvedValue({ data: [] });
-
+    resolvedApis({ todayAppts: [] });
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
     expect(
       screen.getByText(/no appointments scheduled for today/i),
@@ -241,10 +220,8 @@ describe("DashboardPage", () => {
   });
 
   it("shows error message when API call fails", async () => {
-    appointmentsApi.getAll.mockRejectedValue(new Error("Network Error"));
-    patientsApi.getAll.mockRejectedValue(new Error("Network Error"));
-    vaccinationsApi.getAll.mockRejectedValue(new Error("Network Error"));
-    visitsApi.getAll.mockRejectedValue(new Error("Network Error"));
+    dashboardApi.getStats.mockRejectedValue(new Error("Network Error"));
+    invoicesApi.getLedgerSummary.mockRejectedValue(new Error("Network Error"));
 
     setup();
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
@@ -253,32 +230,28 @@ describe("DashboardPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("excludes cancelled and no-show appointments from today's count", async () => {
-    const appts = [
-      ...mockAppointments,
-      {
-        _id: "a3",
-        patient_id: "p1",
-        client_id: "c1",
-        scheduled_at: todayAt(11),
-        appointment_type: "wellness",
-        status: "cancelled",
-        reason: "Owner cancelled",
-      },
-    ];
-    appointmentsApi.getAll.mockResolvedValue({ data: appts });
-    patientsApi.getAll.mockResolvedValue({ data: mockPatients });
-    vaccinationsApi.getAll.mockResolvedValue({ data: mockVaccinations });
-    visitsApi.getAll.mockResolvedValue({ data: mockVisits });
+  it("cancelled appointment appears in today's schedule table", async () => {
+    const cancelledAppt = {
+      _id: "a3",
+      patient: { _id: "p1", name: "Max" },
+      scheduled_at: todayAt(11),
+      appointment_type: "wellness",
+      status: "cancelled",
+      reason: "Owner cancelled",
+    };
+    resolvedApis({
+      stats: { ...mockStats, todayAppointments: 2, cancelledOrNoShow: 1 },
+      todayAppts: [...mockTodayAppts, cancelledAppt],
+    });
 
     setup();
-    await waitFor(() =>
-      expect(screen.queryByText(/loading/i)).not.toBeInTheDocument(),
-    );
+    await waitForLoad();
 
-    // The cancelled appointment should appear in the schedule table but not in the count
-    // Count should still be 2 (the active ones)
-    // The cancelled row should still display in the table
-    expect(screen.getByText("cancelled")).toBeInTheDocument();
+    // The cancelled appointment is shown in the table
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    // The stat card still shows the server-computed count (2 active)
+    const label = screen.getByText(/today's appointments/i);
+    const value = label.closest(".card-body").querySelector(".fs-3");
+    expect(value).toHaveTextContent("2");
   });
 });
