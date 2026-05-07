@@ -326,8 +326,8 @@ describe("GET /api/v1/prescriptions/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it("returns 200 for veterinarian", async () => {
@@ -344,7 +344,7 @@ describe("GET /api/v1/prescriptions/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    const dates = res.body.map((p) => new Date(p.start_date).getTime());
+    const dates = res.body.data.map((p) => new Date(p.start_date).getTime());
     expect(dates).toEqual([...dates].sort((a, b) => b - a));
   });
 

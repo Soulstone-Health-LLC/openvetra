@@ -56,12 +56,22 @@ const seedFixtures = async (adminToken) => {
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Bill", last_name: "Payer" });
+    .send({
+      first_name: "Bill",
+      last_name: "Payer",
+      email: "bill.payer@test.com",
+      phone: "5550005001",
+    });
 
   const clientRes2 = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Other", last_name: "Client" });
+    .send({
+      first_name: "Other",
+      last_name: "Client",
+      email: "other.pay.client@test.com",
+      phone: "5550005002",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -69,7 +79,7 @@ const seedFixtures = async (adminToken) => {
     .send({
       name: "Fluffy",
       species: "feline",
-      client_id: clientRes.body._id,
+      primary_client_id: clientRes.body._id,
     });
 
   return {
@@ -139,12 +149,12 @@ describe("POST /api/v1/payments", () => {
     expect(res.status).toBe(201);
   });
 
-  test("veterinarian cannot record a payment", async () => {
+  test("veterinarian can record a payment", async () => {
     const res = await createPayment(
       vetToken,
       paymentPayload(clientId, locationId),
     );
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(201);
   });
 
   test("pet owner cannot record a payment", async () => {
@@ -250,11 +260,11 @@ describe("GET /api/v1/payments", () => {
     expect(res.status).toBe(200);
   });
 
-  test("veterinarian cannot list payments", async () => {
+  test("veterinarian can list payments", async () => {
     const res = await request(app)
       .get(BASE)
       .set("Authorization", `Bearer ${vetToken}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("filter by payment_method returns matching entries", async () => {
@@ -312,11 +322,11 @@ describe("GET /api/v1/payments/:id", () => {
     expect(res.status).toBe(200);
   });
 
-  test("veterinarian cannot get a payment by ID", async () => {
+  test("veterinarian can get a payment by ID", async () => {
     const res = await request(app)
       .get(`${BASE}/${paymentId}`)
       .set("Authorization", `Bearer ${vetToken}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("returns 404 for non-existent payment", async () => {
@@ -515,11 +525,11 @@ describe("GET /api/v1/payments/client/:clientId", () => {
     expect(res.status).toBe(200);
   });
 
-  test("veterinarian cannot list payments by client", async () => {
+  test("veterinarian can list payments by client", async () => {
     const res = await request(app)
       .get(`${BASE}/client/${clientId}`)
       .set("Authorization", `Bearer ${vetToken}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("second client only sees their own payments", async () => {
@@ -535,7 +545,12 @@ describe("GET /api/v1/payments/client/:clientId", () => {
     const newClient = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Empty", last_name: "Client" });
+      .send({
+        first_name: "Empty",
+        last_name: "Client",
+        email: "empty.pay.client@test.com",
+        phone: "5550005099",
+      });
 
     const res = await request(app)
       .get(`${BASE}/client/${newClient.body._id}`)

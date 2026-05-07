@@ -54,6 +54,12 @@ const seedFixtures = async (adminToken) => {
     });
   const patientId = patientRes.body._id;
 
+  // Get admin user ID to use as provider_id for appointments
+  const profileRes = await request(app)
+    .get("/api/v1/users/profile")
+    .set("Authorization", `Bearer ${adminToken}`);
+  const providerId = profileRes.body._id;
+
   // Create appointment first (required by visit)
   const APPOINTMENTS = "/api/v1/appointments";
   const apptRes = await request(app)
@@ -63,6 +69,7 @@ const seedFixtures = async (adminToken) => {
       patient_id: patientId,
       client_id: clientId,
       location_id: locationId,
+      provider_id: providerId,
       scheduled_at: new Date().toISOString(),
     });
   const appointmentId = apptRes.body._id;
@@ -153,8 +160,8 @@ describe("GET /api/v1/charges/", () => {
       .get(BASE)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   test("veterinarian can list charges", async () => {
@@ -182,7 +189,7 @@ describe("GET /api/v1/charges/", () => {
     const res = await request(app)
       .get(BASE)
       .set("Authorization", `Bearer ${adminToken}`);
-    res.body.forEach((c) => expect(c).toHaveProperty("remaining_balance"));
+    res.body.data.forEach((c) => expect(c).toHaveProperty("remaining_balance"));
   });
 
   test("can filter by client_id", async () => {
@@ -190,7 +197,7 @@ describe("GET /api/v1/charges/", () => {
       .get(`${BASE}?client_id=${clientId}`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    res.body.forEach((c) => expect(c.client_id).toBe(clientId));
+    res.body.data.forEach((c) => expect(c.client_id).toBe(clientId));
   });
 
   test("can filter by status", async () => {
@@ -198,7 +205,7 @@ describe("GET /api/v1/charges/", () => {
       .get(`${BASE}?status=posted`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    res.body.forEach((c) => expect(c.status).toBe("posted"));
+    res.body.data.forEach((c) => expect(c.status).toBe("posted"));
   });
 
   test("unauthenticated request returns 401", async () => {
@@ -292,7 +299,7 @@ describe("GET /api/v1/charges/patient/:patientId", () => {
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
     expect(res.body.length).toBe(2);
-    res.body.forEach((c) => expect(c.patient_id).toBe(patientId));
+    res.body.forEach((c) => expect(c.patient_id._id).toBe(patientId));
   });
 
   test("unauthenticated request returns 401", async () => {

@@ -159,7 +159,7 @@ const getPortalVisits = asyncHandler(async (req, res) => {
   })
     .sort({ visit_date: -1 })
     .select("-subjective -objective -plan")
-    .populate("provider_id", "email");
+    .populate("rendering_provider_id", "email");
 
   res.json(visits);
 });

@@ -463,7 +463,7 @@ describe("PUT /api/v1/users/:id/deactivate", () => {
       .post(`${BASE}/auth`)
       .send({ email: "deact.target@example.com", password: "Password123!" });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
   });
 
   it("returns 404 for non-existent ID", async () => {

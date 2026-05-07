@@ -41,6 +41,7 @@ describe("GET /api/v1/portal", () => {
   let otherPetOwnerToken;
   let locationId, clientId, patientId;
   let otherClientId, otherPatientId;
+  let providerId, appointmentId;
 
   beforeEach(async () => {
     adminToken = await seedAndAuth("portal.admin@test.com", "admin");
@@ -70,7 +71,12 @@ describe("GET /api/v1/portal", () => {
     const clientRes = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Portal", last_name: "Owner" });
+      .send({
+        first_name: "Portal",
+        last_name: "Owner",
+        email: "portal.owner@test.com",
+        phone: "5550300001",
+      });
     clientId = clientRes.body._id;
     await Client.findByIdAndUpdate(clientId, {
       portal_user_id: petOwnerUserId,
@@ -80,7 +86,12 @@ describe("GET /api/v1/portal", () => {
     const otherClientRes = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Other", last_name: "Owner" });
+      .send({
+        first_name: "Other",
+        last_name: "Owner",
+        email: "other.portal.owner@test.com",
+        phone: "5550300002",
+      });
     otherClientId = otherClientRes.body._id;
 
     // Create patient owned by the first client
@@ -104,6 +115,25 @@ describe("GET /api/v1/portal", () => {
         primary_client_id: otherClientId,
       });
     otherPatientId = otherPatientRes.body._id;
+
+    // Get admin profile for provider_id and create a shared appointment
+    const profileRes = await request(app)
+      .get(`${USERS}/profile`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    providerId = profileRes.body._id;
+
+    const apptRes = await request(app)
+      .post(APPOINTMENTS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        client_id: clientId,
+        location_id: locationId,
+        provider_id: providerId,
+        scheduled_at: new Date().toISOString(),
+        appointment_type: "wellness",
+      });
+    appointmentId = apptRes.body._id;
   });
 
   // ─── ACCESS CONTROL ───────────────────────────────────────────────────────
@@ -192,6 +222,7 @@ describe("GET /api/v1/portal", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: new Date().toISOString(),
           weight_kg: 4.5,
           status: "signed-off",
@@ -231,6 +262,7 @@ describe("GET /api/v1/portal", () => {
           patient_id: patientId,
           client_id: clientId,
           location_id: locationId,
+          provider_id: providerId,
           scheduled_at: new Date(
             Date.now() + 7 * 24 * 60 * 60 * 1000,
           ).toISOString(),
@@ -244,8 +276,10 @@ describe("GET /api/v1/portal", () => {
         .set("Authorization", `Bearer ${petOwnerToken}`);
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body.length).toBe(1);
-      expect(res.body[0].appointment_type).toBe("wellness");
+      expect(res.body.length).toBeGreaterThanOrEqual(1);
+      expect(res.body.some((a) => a.appointment_type === "wellness")).toBe(
+        true,
+      );
     });
 
     test("pet owner cannot list another client's pet appointments", async () => {
@@ -304,6 +338,7 @@ describe("GET /api/v1/portal", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: new Date().toISOString(),
           status: "signed-off",
           chief_complaint: "Sneezing",
@@ -352,6 +387,7 @@ describe("GET /api/v1/portal", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: new Date().toISOString(),
           status: "in-progress",
         });

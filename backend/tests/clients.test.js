@@ -175,8 +175,18 @@ describe("GET /api/v1/clients/", () => {
       "receptionist",
     );
 
-    await createClient(adminToken, { first_name: "Alice", last_name: "Baker", email: "alice.baker@example.com", phone: "555-0201" });
-    await createClient(adminToken, { first_name: "Bob", last_name: "Adams", email: "bob.adams@example.com", phone: "555-0202" });
+    await createClient(adminToken, {
+      first_name: "Alice",
+      last_name: "Baker",
+      email: "alice.baker@example.com",
+      phone: "555-0201",
+    });
+    await createClient(adminToken, {
+      first_name: "Bob",
+      last_name: "Adams",
+      email: "bob.adams@example.com",
+      phone: "555-0202",
+    });
   });
 
   it("returns 200 and array of clients for admin", async () => {
@@ -185,8 +195,8 @@ describe("GET /api/v1/clients/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it("returns 200 for veterinarian", async () => {
@@ -219,7 +229,7 @@ describe("GET /api/v1/clients/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    const names = res.body.map((c) => c.last_name);
+    const names = res.body.data.map((c) => c.last_name);
     expect(names).toEqual([...names].sort());
   });
 

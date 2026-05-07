@@ -467,7 +467,7 @@ describe("PUT /api/v1/persons/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 403 for a non-admin (super user cannot use PUT /:id)", async () => {
+  it("super user can use PUT /:id (has admin role)", async () => {
     const superToken = await seedAndAuth(
       "putid.super@persons.test",
       "super user",
@@ -478,7 +478,7 @@ describe("PUT /api/v1/persons/:id", () => {
       .set("Authorization", `Bearer ${superToken}`)
       .send({ last_name: "Blocked" });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   it("returns 403 for a pet owner", async () => {

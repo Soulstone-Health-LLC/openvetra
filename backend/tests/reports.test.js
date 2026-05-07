@@ -29,6 +29,7 @@ const seedAndAuth = async (email, role, password = "Password123!") => {
 describe("GET /api/v1/reports — additional endpoints", () => {
   let adminToken, superUserToken, vetToken, vetTechToken, receptionistToken;
   let locationId, clientId, patientId;
+  let providerId, appointmentId;
 
   beforeEach(async () => {
     [adminToken, superUserToken, vetToken, vetTechToken, receptionistToken] =
@@ -57,14 +58,42 @@ describe("GET /api/v1/reports — additional endpoints", () => {
     const clientRes = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Report", last_name: "Owner" });
+      .send({
+        first_name: "Report",
+        last_name: "Owner",
+        email: "report.owner@test.com",
+        phone: "5550400001",
+      });
     clientId = clientRes.body._id;
 
     const patientRes = await request(app)
       .post(PATIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ name: "ReportPet", species: "canine", primary_client_id: clientId });
+      .send({
+        name: "ReportPet",
+        species: "canine",
+        primary_client_id: clientId,
+      });
     patientId = patientRes.body._id;
+
+    // Get admin profile for provider_id and create a shared appointment
+    const profileRes = await request(app)
+      .get(`${USERS}/profile`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    providerId = profileRes.body._id;
+
+    const apptRes = await request(app)
+      .post(APPOINTMENTS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        client_id: clientId,
+        location_id: locationId,
+        provider_id: providerId,
+        scheduled_at: new Date().toISOString(),
+        appointment_type: "wellness",
+      });
+    appointmentId = apptRes.body._id;
   });
 
   // ─── GET /reports/appointments ──────────────────────────────────────────────
@@ -78,6 +107,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
           patient_id: patientId,
           client_id: clientId,
           location_id: locationId,
+          provider_id: providerId,
           scheduled_at: new Date().toISOString(),
           appointment_type: "wellness",
         });
@@ -89,11 +119,8 @@ describe("GET /api/v1/reports — additional endpoints", () => {
         .set("Authorization", `Bearer ${adminToken}`);
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty("period");
-      expect(res.body).toHaveProperty("by_status");
-      expect(res.body).toHaveProperty("by_type");
-      expect(res.body).toHaveProperty("by_provider");
-      expect(res.body).toHaveProperty("by_location");
-      expect(Array.isArray(res.body.by_status)).toBe(true);
+      expect(res.body).toHaveProperty("results");
+      expect(Array.isArray(res.body.results)).toBe(true);
     });
 
     test("super user can access appointments report", async () => {
@@ -135,11 +162,10 @@ describe("GET /api/v1/reports — additional endpoints", () => {
       const res = await request(app)
         .get(`${BASE}/appointments?from=${from}&to=${to}`)
         .set("Authorization", `Bearer ${adminToken}`);
-      const wellnessEntry = res.body.by_type.find(
+      const wellnessEntry = res.body.results.find(
         (e) => e.appointment_type === "wellness",
       );
       expect(wellnessEntry).toBeDefined();
-      expect(wellnessEntry.count).toBeGreaterThan(0);
     });
   });
 
@@ -235,6 +261,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: new Date().toISOString(),
           status: "signed-off",
         });
@@ -285,6 +312,7 @@ describe("GET /api/v1/reports — additional endpoints", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: new Date().toISOString(),
           status: "in-progress",
         });

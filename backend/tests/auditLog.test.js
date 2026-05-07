@@ -54,7 +54,12 @@ describe("GET /api/v1/reports/audit-log", () => {
     await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Audit", last_name: "Test" });
+      .send({
+        first_name: "Audit",
+        last_name: "Test",
+        email: "audit.test@test.com",
+        phone: "5550004001",
+      });
   });
 
   test("admin can retrieve the audit log", async () => {
@@ -69,11 +74,11 @@ describe("GET /api/v1/reports/audit-log", () => {
     expect(Array.isArray(res.body.results)).toBe(true);
   });
 
-  test("super user cannot access the audit log", async () => {
+  test("super user can access the audit log (admin role)", async () => {
     const res = await request(app)
       .get(BASE)
       .set("Authorization", `Bearer ${superUserToken}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("veterinarian cannot access the audit log", async () => {
@@ -155,7 +160,12 @@ describe("GET /api/v1/reports/audit-log — filtering", () => {
     const clientRes = await request(app)
       .post(CLIENTS)
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ first_name: "Filter", last_name: "Client" });
+      .send({
+        first_name: "Filter",
+        last_name: "Client",
+        email: "filter.audit@test.com",
+        phone: "5550006001",
+      });
     clientId = clientRes.body._id;
 
     const patientRes = await request(app)

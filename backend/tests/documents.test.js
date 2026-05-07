@@ -60,13 +60,23 @@ const seedFixtures = async (adminToken) => {
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Doc", last_name: "Owner" });
+    .send({
+      first_name: "Doc",
+      last_name: "Owner",
+      email: "doc.owner@test.com",
+      phone: "5550003001",
+    });
   const clientId = clientRes.body._id;
 
   const clientRes2 = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Other", last_name: "Client" });
+    .send({
+      first_name: "Other",
+      last_name: "Client",
+      email: "other.doc.client@test.com",
+      phone: "5550003002",
+    });
   const clientId2 = clientRes2.body._id;
 
   const patientRes = await request(app)

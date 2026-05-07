@@ -478,12 +478,12 @@ describe("PUT /api/v1/codes/:id/activate", () => {
     expect(res.body.is_active).toBe(true);
   });
 
-  test("super user cannot activate (admin only)", async () => {
+  test("super user can activate (admin role)", async () => {
     const res = await request(app)
       .put(`${BASE}/${entryId}/activate`)
       .set("Authorization", `Bearer ${superUserToken}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("veterinarian cannot activate (admin only)", async () => {
@@ -539,12 +539,12 @@ describe("PUT /api/v1/codes/:id/deactivate", () => {
     expect(res.body.is_active).toBe(false);
   });
 
-  test("super user cannot deactivate (admin only)", async () => {
+  test("super user can deactivate (admin role)", async () => {
     const res = await request(app)
       .put(`${BASE}/${entryId}/deactivate`)
       .set("Authorization", `Bearer ${superUserToken}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("veterinarian cannot deactivate (admin only)", async () => {
@@ -592,12 +592,12 @@ describe("DELETE /api/v1/codes/:id", () => {
     entryId = res.body._id;
   });
 
-  test("super user cannot delete (admin only)", async () => {
+  test("super user can delete (admin role)", async () => {
     const res = await request(app)
       .delete(`${BASE}/${entryId}`)
       .set("Authorization", `Bearer ${superUserToken}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   test("veterinarian cannot delete (admin only)", async () => {

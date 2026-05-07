@@ -7,6 +7,7 @@ const USERS = "/api/v1/users";
 const CLIENTS = "/api/v1/clients";
 const PATIENTS = "/api/v1/patients";
 const LOCATIONS = "/api/v1/locations";
+const APPOINTMENTS = "/api/v1/appointments";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -19,10 +20,20 @@ const seedAndAuth = async (email, role, password = "Password123!") => {
 };
 
 const seedFixtures = async (adminToken) => {
+  const profileRes = await request(app)
+    .get(`${USERS}/profile`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  const providerId = profileRes.body._id;
+
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Visit", last_name: "Owner" });
+    .send({
+      first_name: "Visit",
+      last_name: "Owner",
+      email: "visit.owner@test.com",
+      phone: "5550200001",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -44,16 +55,29 @@ const seedFixtures = async (adminToken) => {
       zip_code: "62701",
     });
 
+  const apptRes = await request(app)
+    .post(APPOINTMENTS)
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      patient_id: patientRes.body._id,
+      client_id: clientRes.body._id,
+      location_id: locationRes.body._id,
+      provider_id: providerId,
+      scheduled_at: new Date().toISOString(),
+    });
+
   return {
     clientId: clientRes.body._id,
     patientId: patientRes.body._id,
     locationId: locationRes.body._id,
+    appointmentId: apptRes.body._id,
   };
 };
 
-const validVisit = (patientId, locationId) => ({
+const validVisit = (patientId, locationId, appointmentId) => ({
   patient_id: patientId,
   location_id: locationId,
+  appointment_id: appointmentId,
   visit_date: "2026-06-15T09:00:00.000Z",
 });
 
@@ -83,10 +107,10 @@ describe("POST /api/v1/visits/", () => {
   });
 
   it("returns 201 and creates a visit for admin", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       adminToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
 
     expect(res.status).toBe(201);
@@ -96,26 +120,29 @@ describe("POST /api/v1/visits/", () => {
   });
 
   it("returns 201 for veterinarian", async () => {
-    const { patientId, locationId } = fixtures;
-    const res = await createVisit(vetToken, validVisit(patientId, locationId));
+    const { patientId, locationId, appointmentId } = fixtures;
+    const res = await createVisit(
+      vetToken,
+      validVisit(patientId, locationId, appointmentId),
+    );
 
     expect(res.status).toBe(201);
   });
 
   it("returns 201 for vet tech", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       vetTechToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
 
     expect(res.status).toBe(201);
   });
 
   it("accepts all optional fields", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       chief_complaint: "Vomiting",
       weight_kg: 4.5,
       temperature_c: 38.5,
@@ -143,33 +170,57 @@ describe("POST /api/v1/visits/", () => {
   });
 
   it("returns 400 if patient_id is missing", async () => {
-    const { locationId } = fixtures;
-    const { patient_id: _omit, ...data } = validVisit("ignored", locationId);
+    const { locationId, appointmentId } = fixtures;
+    const { patient_id: _omit, ...data } = validVisit(
+      "ignored",
+      locationId,
+      appointmentId,
+    );
     const res = await createVisit(adminToken, data);
 
     expect(res.status).toBe(400);
   });
 
   it("returns 400 if location_id is missing", async () => {
-    const { patientId } = fixtures;
-    const { location_id: _omit, ...data } = validVisit(patientId, "ignored");
+    const { patientId, appointmentId } = fixtures;
+    const { location_id: _omit, ...data } = validVisit(
+      patientId,
+      "ignored",
+      appointmentId,
+    );
     const res = await createVisit(adminToken, data);
 
     expect(res.status).toBe(400);
   });
 
   it("returns 400 if visit_date is missing", async () => {
+    const { patientId, locationId, appointmentId } = fixtures;
+    const { visit_date: _omit, ...data } = validVisit(
+      patientId,
+      locationId,
+      appointmentId,
+    );
+    const res = await createVisit(adminToken, data);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 if appointment_id is missing", async () => {
     const { patientId, locationId } = fixtures;
-    const { visit_date: _omit, ...data } = validVisit(patientId, locationId);
+    const { appointment_id: _omit, ...data } = validVisit(
+      patientId,
+      locationId,
+      undefined,
+    );
     const res = await createVisit(adminToken, data);
 
     expect(res.status).toBe(400);
   });
 
   it("returns 400 for invalid status", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       status: "cancelled",
     });
 
@@ -177,30 +228,30 @@ describe("POST /api/v1/visits/", () => {
   });
 
   it("returns 403 for receptionist", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       receptionistToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
 
     expect(res.status).toBe(403);
   });
 
   it("returns 403 for pet owner", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       petOwnerToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
 
     expect(res.status).toBe(403);
   });
 
   it("returns 401 with no token", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await request(app)
       .post(BASE)
-      .send(validVisit(patientId, locationId));
+      .send(validVisit(patientId, locationId, appointmentId));
 
     expect(res.status).toBe(401);
   });
@@ -225,13 +276,13 @@ describe("GET /api/v1/visits/", () => {
     petOwnerToken = await seedAndAuth("list.vi.po@example.com", "pet owner");
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       visit_date: "2026-08-01T09:00:00.000Z",
     });
     await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       visit_date: "2026-08-02T09:00:00.000Z",
     });
   });
@@ -304,10 +355,10 @@ describe("GET /api/v1/visits/:id", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       adminToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
     visitId = res.body._id;
   });
@@ -371,10 +422,10 @@ describe("PUT /api/v1/visits/:id", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     const res = await createVisit(
       adminToken,
-      validVisit(patientId, locationId),
+      validVisit(patientId, locationId, appointmentId),
     );
     visitId = res.body._id;
   });
@@ -484,56 +535,79 @@ describe("PUT /api/v1/visits/:id", () => {
   });
 });
 
-// ─── PUT /:id/complete ────────────────────────────────────────────────────────
+// ─── PUT /:id/sign-off ────────────────────────────────────────────────────────
 
-describe("PUT /api/v1/visits/:id/complete", () => {
+describe("PUT /api/v1/visits/:id/sign-off", () => {
   let adminToken;
   let vetToken;
+  let vetUserId;
   let vetTechToken;
   let visitId;
   let fixtures;
 
   beforeEach(async () => {
-    adminToken = await seedAndAuth("complete.vi.admin@example.com", "admin");
-    vetToken = await seedAndAuth("complete.vi.vet@example.com", "veterinarian");
-    vetTechToken = await seedAndAuth("complete.vi.vt@example.com", "vet tech");
+    adminToken = await seedAndAuth("signoff.vi.admin@example.com", "admin");
+    vetTechToken = await seedAndAuth("signoff.vi.vt@example.com", "vet tech");
+
+    // Capture vet user ID so we can set them as rendering_provider
+    const vetUser = await createUserInDB(
+      "signoff.vi.vet@example.com",
+      "Password123!",
+      "veterinarian",
+    );
+    vetUserId = vetUser._id.toString();
+    const vetLoginRes = await request(app)
+      .post(`${USERS}/auth`)
+      .send({ email: "signoff.vi.vet@example.com", password: "Password123!" });
+    vetToken =
+      vetLoginRes.headers["set-cookie"]?.[0]?.match(/jwt=([^;]+)/)?.[1];
+
     fixtures = await seedFixtures(adminToken);
   });
 
-  const makeVisit = async () => {
-    const { patientId, locationId } = fixtures;
-    const res = await createVisit(
-      adminToken,
-      validVisit(patientId, locationId),
-    );
+  const makeVisit = async (renderingProviderId) => {
+    const { patientId, locationId, appointmentId } = fixtures;
+    const body = validVisit(patientId, locationId, appointmentId);
+    if (renderingProviderId) body.rendering_provider_id = renderingProviderId;
+    const res = await createVisit(adminToken, body);
     return res.body._id;
   };
 
-  it("returns 200 and sets status to completed for admin", async () => {
+  it("returns 200 and sets status to signed-off for admin", async () => {
     visitId = await makeVisit();
 
     const res = await request(app)
-      .put(`${BASE}/${visitId}/complete`)
+      .put(`${BASE}/${visitId}/sign-off`)
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe("completed");
+    expect(res.body.status).toBe("signed-off");
   });
 
-  it("returns 200 for veterinarian", async () => {
-    visitId = await makeVisit();
+  it("returns 200 for veterinarian who is the rendering provider", async () => {
+    visitId = await makeVisit(vetUserId);
 
     const res = await request(app)
-      .put(`${BASE}/${visitId}/complete`)
+      .put(`${BASE}/${visitId}/sign-off`)
       .set("Authorization", `Bearer ${vetToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe("completed");
+    expect(res.body.status).toBe("signed-off");
+  });
+
+  it("returns 403 for veterinarian who is NOT the rendering provider", async () => {
+    visitId = await makeVisit(); // no rendering_provider_id set
+
+    const res = await request(app)
+      .put(`${BASE}/${visitId}/sign-off`)
+      .set("Authorization", `Bearer ${vetToken}`);
+
+    expect(res.status).toBe(403);
   });
 
   it("returns 404 for a non-existent ID", async () => {
     const res = await request(app)
-      .put(`${BASE}/000000000000000000000000/complete`)
+      .put(`${BASE}/000000000000000000000000/sign-off`)
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(404);
@@ -543,7 +617,7 @@ describe("PUT /api/v1/visits/:id/complete", () => {
     visitId = await makeVisit();
 
     const res = await request(app)
-      .put(`${BASE}/${visitId}/complete`)
+      .put(`${BASE}/${visitId}/sign-off`)
       .set("Authorization", `Bearer ${vetTechToken}`);
 
     expect(res.status).toBe(403);
@@ -552,7 +626,101 @@ describe("PUT /api/v1/visits/:id/complete", () => {
   it("returns 401 with no token", async () => {
     visitId = await makeVisit();
 
-    const res = await request(app).put(`${BASE}/${visitId}/complete`);
+    const res = await request(app).put(`${BASE}/${visitId}/sign-off`);
+    expect(res.status).toBe(401);
+  });
+});
+
+// ─── PUT /:id/reopen ──────────────────────────────────────────────────────────
+
+describe("PUT /api/v1/visits/:id/reopen", () => {
+  let adminToken;
+  let vetToken;
+  let vetTechToken;
+  let receptionistToken;
+  let visitId;
+  let fixtures;
+
+  beforeEach(async () => {
+    adminToken = await seedAndAuth("reopen.vi.admin@example.com", "admin");
+    vetToken = await seedAndAuth("reopen.vi.vet@example.com", "veterinarian");
+    vetTechToken = await seedAndAuth("reopen.vi.vt@example.com", "vet tech");
+    receptionistToken = await seedAndAuth(
+      "reopen.vi.rec@example.com",
+      "receptionist",
+    );
+    fixtures = await seedFixtures(adminToken);
+  });
+
+  const makeSignedOffVisit = async () => {
+    const { patientId, locationId, appointmentId } = fixtures;
+    const createRes = await createVisit(
+      adminToken,
+      validVisit(patientId, locationId, appointmentId),
+    );
+    const id = createRes.body._id;
+    // Sign off as admin
+    await request(app)
+      .put(`${BASE}/${id}/sign-off`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    return id;
+  };
+
+  it("returns 200 and sets status to in-progress for admin", async () => {
+    visitId = await makeSignedOffVisit();
+
+    const res = await request(app)
+      .put(`${BASE}/${visitId}/reopen`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("in-progress");
+  });
+
+  it("returns 200 for veterinarian", async () => {
+    visitId = await makeSignedOffVisit();
+
+    const res = await request(app)
+      .put(`${BASE}/${visitId}/reopen`)
+      .set("Authorization", `Bearer ${vetToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("in-progress");
+  });
+
+  it("returns 200 for vet tech", async () => {
+    visitId = await makeSignedOffVisit();
+
+    const res = await request(app)
+      .put(`${BASE}/${visitId}/reopen`)
+      .set("Authorization", `Bearer ${vetTechToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("in-progress");
+  });
+
+  it("returns 404 for a non-existent ID", async () => {
+    const res = await request(app)
+      .put(`${BASE}/000000000000000000000000/reopen`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 403 for receptionist", async () => {
+    visitId = await makeSignedOffVisit();
+
+    const res = await request(app)
+      .put(`${BASE}/${visitId}/reopen`)
+      .set("Authorization", `Bearer ${receptionistToken}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 401 with no token", async () => {
+    visitId = await makeSignedOffVisit();
+
+    const res = await request(app).put(`${BASE}/${visitId}/reopen`);
     expect(res.status).toBe(401);
   });
 });
@@ -577,13 +745,13 @@ describe("GET /api/v1/visits/patient/:patientId", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, appointmentId } = fixtures;
     await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       visit_date: "2026-09-01T09:00:00.000Z",
     });
     await createVisit(adminToken, {
-      ...validVisit(patientId, locationId),
+      ...validVisit(patientId, locationId, appointmentId),
       visit_date: "2026-09-02T09:00:00.000Z",
     });
   });

@@ -19,10 +19,21 @@ const seedAndAuth = async (email, role, password = "Password123!") => {
 };
 
 const seedFixtures = async (adminToken) => {
+  // Get admin user ID to use as provider_id for appointments
+  const profileRes = await request(app)
+    .get(`${USERS}/profile`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  const providerId = profileRes.body._id;
+
   const clientRes = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${adminToken}`)
-    .send({ first_name: "Fixture", last_name: "Owner" });
+    .send({
+      first_name: "Fixture",
+      last_name: "Owner",
+      email: "fixture.owner@test.com",
+      phone: "5550100001",
+    });
 
   const patientRes = await request(app)
     .post(PATIENTS)
@@ -48,13 +59,15 @@ const seedFixtures = async (adminToken) => {
     clientId: clientRes.body._id,
     patientId: patientRes.body._id,
     locationId: locationRes.body._id,
+    providerId,
   };
 };
 
-const validAppointment = (patientId, clientId, locationId) => ({
+const validAppointment = (patientId, clientId, locationId, providerId) => ({
   patient_id: patientId,
   client_id: clientId,
   location_id: locationId,
+  provider_id: providerId,
   scheduled_at: "2026-06-15T09:00:00.000Z",
   appointment_type: "wellness",
 });
@@ -83,10 +96,10 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 201 and creates an appointment for admin", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       adminToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
 
     expect(res.status).toBe(201);
@@ -98,29 +111,29 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 201 for veterinarian", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       vetToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
 
     expect(res.status).toBe(201);
   });
 
   it("returns 201 for receptionist", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       receptionistToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
 
     expect(res.status).toBe(201);
   });
 
   it("accepts all optional fields", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       duration_minutes: 60,
       status: "confirmed",
       reason: "Annual checkup",
@@ -135,7 +148,7 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("accepts all valid appointment_type values", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const types = [
       "wellness",
       "sick",
@@ -148,7 +161,7 @@ describe("POST /api/v1/appointments/", () => {
 
     for (const [i, appointment_type] of types.entries()) {
       const res = await createAppointment(adminToken, {
-        ...validAppointment(patientId, clientId, locationId),
+        ...validAppointment(patientId, clientId, locationId, providerId),
         scheduled_at: `2026-07-${String(i + 1).padStart(2, "0")}T09:00:00.000Z`,
         appointment_type,
       });
@@ -158,11 +171,12 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 if patient_id is missing", async () => {
-    const { clientId, locationId } = fixtures;
+    const { clientId, locationId, providerId } = fixtures;
     const { patient_id: _omit, ...data } = validAppointment(
       "ignored",
       clientId,
       locationId,
+      providerId,
     );
     const res = await createAppointment(adminToken, data);
 
@@ -170,11 +184,12 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 if client_id is missing", async () => {
-    const { patientId, locationId } = fixtures;
+    const { patientId, locationId, providerId } = fixtures;
     const { client_id: _omit, ...data } = validAppointment(
       patientId,
       "ignored",
       locationId,
+      providerId,
     );
     const res = await createAppointment(adminToken, data);
 
@@ -182,11 +197,12 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 if location_id is missing", async () => {
-    const { patientId, clientId } = fixtures;
+    const { patientId, clientId, providerId } = fixtures;
     const { location_id: _omit, ...data } = validAppointment(
       patientId,
       clientId,
       "ignored",
+      providerId,
     );
     const res = await createAppointment(adminToken, data);
 
@@ -194,11 +210,25 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 if scheduled_at is missing", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const { scheduled_at: _omit, ...data } = validAppointment(
       patientId,
       clientId,
       locationId,
+      providerId,
+    );
+    const res = await createAppointment(adminToken, data);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 if provider_id is missing", async () => {
+    const { patientId, clientId, locationId } = fixtures;
+    const { provider_id: _omit, ...data } = validAppointment(
+      patientId,
+      clientId,
+      locationId,
+      undefined,
     );
     const res = await createAppointment(adminToken, data);
 
@@ -206,9 +236,9 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 for invalid appointment_type", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       appointment_type: "grooming",
     });
 
@@ -216,9 +246,9 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 400 for invalid status", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       status: "pending",
     });
 
@@ -226,20 +256,20 @@ describe("POST /api/v1/appointments/", () => {
   });
 
   it("returns 403 for vet tech", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       vetTechToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
 
     expect(res.status).toBe(403);
   });
 
   it("returns 401 with no token", async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await request(app)
       .post(BASE)
-      .send(validAppointment(patientId, clientId, locationId));
+      .send(validAppointment(patientId, clientId, locationId, providerId));
 
     expect(res.status).toBe(401);
   });
@@ -264,13 +294,13 @@ describe("GET /api/v1/appointments/", () => {
     petOwnerToken = await seedAndAuth("list.ap.po@example.com", "pet owner");
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       scheduled_at: "2026-08-01T09:00:00.000Z",
     });
     await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       scheduled_at: "2026-08-02T09:00:00.000Z",
     });
   });
@@ -340,10 +370,10 @@ describe("GET /api/v1/appointments/:id", () => {
     petOwnerToken = await seedAndAuth("getid.ap.po@example.com", "pet owner");
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       adminToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
     appointmentId = res.body._id;
   });
@@ -405,10 +435,10 @@ describe("PUT /api/v1/appointments/:id", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       adminToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
     appointmentId = res.body._id;
   });
@@ -504,10 +534,10 @@ describe("PUT /api/v1/appointments/:id/status", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       adminToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
     appointmentId = res.body._id;
   });
@@ -616,10 +646,10 @@ describe("DELETE /api/v1/appointments/:id", () => {
   });
 
   const makeAppointment = async () => {
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     const res = await createAppointment(
       adminToken,
-      validAppointment(patientId, clientId, locationId),
+      validAppointment(patientId, clientId, locationId, providerId),
     );
     return res.body._id;
   };
@@ -691,13 +721,13 @@ describe("GET /api/v1/appointments/patient/:patientId", () => {
     );
     fixtures = await seedFixtures(adminToken);
 
-    const { patientId, clientId, locationId } = fixtures;
+    const { patientId, clientId, locationId, providerId } = fixtures;
     await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       scheduled_at: "2026-09-01T09:00:00.000Z",
     });
     await createAppointment(adminToken, {
-      ...validAppointment(patientId, clientId, locationId),
+      ...validAppointment(patientId, clientId, locationId, providerId),
       scheduled_at: "2026-09-02T09:00:00.000Z",
     });
   });

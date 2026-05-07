@@ -45,6 +45,9 @@ jspm_packages/
 # Uploaded files (local storage — not committed to version control)
 backend/uploads/
 
+# MongoMemoryServer binary cache (downloaded on first test run)
+backend/.mongodb-binaries/
+
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
 

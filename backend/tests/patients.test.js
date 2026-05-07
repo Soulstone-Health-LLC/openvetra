@@ -6,6 +6,7 @@ const BASE = "/api/v1/patients";
 const USERS = "/api/v1/users";
 const CLIENTS = "/api/v1/clients";
 const LOCATIONS = "/api/v1/locations";
+const APPOINTMENTS = "/api/v1/appointments";
 const VISITS = "/api/v1/visits";
 const VACCINATIONS = "/api/v1/vaccinations";
 const PRESCRIPTIONS = "/api/v1/prescriptions";
@@ -26,7 +27,12 @@ const createClient = async (token) => {
   const res = await request(app)
     .post(CLIENTS)
     .set("Authorization", `Bearer ${token}`)
-    .send({ first_name: "Test", last_name: "Owner" });
+    .send({
+      first_name: "Test",
+      last_name: "Owner",
+      email: "test.owner@example.com",
+      phone: "5550000001",
+    });
   return res.body._id;
 };
 
@@ -239,8 +245,8 @@ describe("GET /api/v1/patients/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it("returns 200 for veterinarian", async () => {
@@ -265,7 +271,7 @@ describe("GET /api/v1/patients/", () => {
       .set("Authorization", `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    const names = res.body.map((p) => p.name);
+    const names = res.body.data.map((p) => p.name);
     expect(names).toEqual([...names].sort());
   });
 
@@ -527,6 +533,7 @@ describe("GET /api/v1/patients/:id/timeline", () => {
   let receptionistToken;
   let patientId;
   let locationId;
+  let appointmentId;
 
   beforeEach(async () => {
     adminToken = await seedAndAuth("tl.pt.admin@example.com", "admin");
@@ -554,6 +561,24 @@ describe("GET /api/v1/patients/:id/timeline", () => {
         zip_code: "75001",
       });
     locationId = locRes.body._id;
+
+    const profileRes = await request(app)
+      .get(`${USERS}/profile`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    const providerId = profileRes.body._id;
+
+    const apptRes = await request(app)
+      .post(APPOINTMENTS)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        patient_id: patientId,
+        client_id: clientId,
+        location_id: locationId,
+        provider_id: providerId,
+        scheduled_at: new Date().toISOString(),
+        appointment_type: "wellness",
+      });
+    appointmentId = apptRes.body._id;
   });
 
   it("returns 200 with timeline structure for admin", async () => {
@@ -607,9 +632,9 @@ describe("GET /api/v1/patients/:id/timeline", () => {
       .send({
         patient_id: patientId,
         location_id: locationId,
+        appointment_id: appointmentId,
         visit_date: new Date().toISOString(),
         chief_complaint: "Check-up",
-        status: "completed",
       });
 
     const res = await request(app)
@@ -714,8 +739,8 @@ describe("GET /api/v1/patients/:id/timeline", () => {
         .send({
           patient_id: patientId,
           location_id: locationId,
+          appointment_id: appointmentId,
           visit_date: t1,
-          status: "completed",
         }),
       request(app)
         .post(VACCINATIONS)
@@ -766,8 +791,8 @@ describe("GET /api/v1/patients/:id/timeline", () => {
       .send({
         patient_id: other.body._id,
         location_id: locationId,
+        appointment_id: appointmentId,
         visit_date: new Date().toISOString(),
-        status: "completed",
       });
 
     const res = await request(app)

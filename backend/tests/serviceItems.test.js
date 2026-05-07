@@ -59,6 +59,11 @@ const seedFixtures = async (adminToken) => {
 };
 
 const seedVisit = async (adminToken, patientId, locationId, clientId) => {
+  const profileRes = await request(app)
+    .get(`${USERS}/profile`)
+    .set("Authorization", `Bearer ${adminToken}`);
+  const providerId = profileRes.body._id;
+
   const apptRes = await request(app)
     .post(APPOINTMENTS)
     .set("Authorization", `Bearer ${adminToken}`)
@@ -66,6 +71,7 @@ const seedVisit = async (adminToken, patientId, locationId, clientId) => {
       patient_id: patientId,
       client_id: clientId,
       location_id: locationId,
+      provider_id: providerId,
       scheduled_at: new Date().toISOString(),
     });
   const appointmentId = apptRes.body._id;

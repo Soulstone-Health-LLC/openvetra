@@ -155,20 +155,14 @@ describe("POST /api/v1/lab-orders/", () => {
 
   it("returns 400 if patient_id is missing", async () => {
     const { locationId } = fixtures;
-    const { patient_id: _omit, ...data } = validLabOrder(
-      "ignored",
-      locationId,
-    );
+    const { patient_id: _omit, ...data } = validLabOrder("ignored", locationId);
     const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(400);
   });
 
   it("returns 400 if location_id is missing", async () => {
     const { patientId } = fixtures;
-    const { location_id: _omit, ...data } = validLabOrder(
-      patientId,
-      "ignored",
-    );
+    const { location_id: _omit, ...data } = validLabOrder(patientId, "ignored");
     const res = await createLabOrder(adminToken, data);
     expect(res.status).toBe(400);
   });
@@ -253,7 +247,7 @@ describe("GET /api/v1/lab-orders/", () => {
       .get(BASE)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
+    expect(Array.isArray(res.body.data)).toBe(true);
   });
 
   it("includes a newly created lab order", async () => {
@@ -264,8 +258,8 @@ describe("GET /api/v1/lab-orders/", () => {
       .get(BASE)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.length).toBeGreaterThan(0);
-    expect(res.body[0].test_name).toBe("CBC");
+    expect(res.body.data.length).toBeGreaterThan(0);
+    expect(res.body.data[0].test_name).toBe("CBC");
   });
 
   it("returns 200 for veterinarian", async () => {
