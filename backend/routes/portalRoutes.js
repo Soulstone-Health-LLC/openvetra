@@ -2,6 +2,8 @@ import express from "express";
 import { protect } from "../middleware/authMiddleware.js";
 import { requireRole } from "../middleware/requireRole.js";
 import {
+  getPortalClientProfile,
+  updatePortalClientProfile,
   getPortalPatients,
   getPortalPatientById,
   getPortalAppointments,
@@ -19,7 +21,8 @@ const router = express.Router();
 
 // All portal routes require an authenticated pet owner
 router.use(protect, requireRole("pet_owner"));
-
+router.get("/client", getPortalClientProfile);
+router.patch("/client", updatePortalClientProfile);
 // ─── NAMED SUB-ROUTES — must come before /:id ─────────────────────────────────
 router.get("/patients/:id/appointments", getPortalAppointments);
 router.get("/patients/:id/vaccinations", getPortalVaccinations);

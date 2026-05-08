@@ -35,6 +35,56 @@ const getOwnPatient = async (userId, patientId) => {
   });
 };
 
+// ─── GET OWN CLIENT PROFILE ────────────────────────────────────────────────
+// @desc    Return the client record linked to the authenticated portal user
+// @route   GET /api/v1/portal/client
+// @access  Pet Owner
+const getPortalClientProfile = asyncHandler(async (req, res) => {
+  const client = await getPortalClient(req.user._id);
+  if (!client) {
+    res.status(403);
+    throw new Error("No portal account linked to this user");
+  }
+  res.json(client);
+});
+
+// ─── UPDATE OWN CLIENT PROFILE ──────────────────────────────────────────────
+// @desc    Update the client record linked to the authenticated portal user
+// @route   PATCH /api/v1/portal/client
+// @access  Pet Owner
+const updatePortalClientProfile = asyncHandler(async (req, res) => {
+  const client = await getPortalClient(req.user._id);
+  if (!client) {
+    res.status(403);
+    throw new Error("No portal account linked to this user");
+  }
+
+  const {
+    first_name,
+    last_name,
+    phone,
+    address_line1,
+    address_line2,
+    city,
+    state,
+    zip_code,
+  } = req.body;
+
+  if (first_name !== undefined) client.first_name = first_name.trim();
+  if (last_name !== undefined) client.last_name = last_name.trim();
+  if (phone !== undefined) client.phone = phone.trim();
+  if (address_line1 !== undefined) client.address_line1 = address_line1.trim();
+  if (address_line2 !== undefined) client.address_line2 = address_line2.trim();
+  if (city !== undefined) client.city = city.trim();
+  if (state !== undefined) client.state = state;
+  if (zip_code !== undefined) client.zip_code = zip_code.trim();
+
+  client._changedBy = req.user._id;
+  await client.save();
+
+  res.json(client);
+});
+
 // ─── GET OWN PETS ─────────────────────────────────────────────────────────────
 // @desc    List all active patients linked to the authenticated pet owner
 // @route   GET /api/v1/portal/patients
@@ -447,6 +497,8 @@ const getPortalStatement = asyncHandler(async (req, res) => {
 });
 
 export {
+  getPortalClientProfile,
+  updatePortalClientProfile,
   getPortalPatients,
   getPortalPatientById,
   getPortalAppointments,

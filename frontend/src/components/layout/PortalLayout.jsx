@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef } from "react";
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import {
+  NavLink,
+  Link,
+  Outlet,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
+import * as portalApi from "../../api/portal.js";
 
 const PortalLayout = () => {
   const { user, logout } = useAuth();
@@ -9,7 +16,22 @@ const PortalLayout = () => {
 
   const [navOpen, setNavOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const [displayName, setDisplayName] = useState(null);
   const userRef = useRef(null);
+
+  // Fetch client profile for display name
+  useEffect(() => {
+    if (!user) return;
+    portalApi
+      .getClientProfile()
+      .then((res) => {
+        const c = res.data;
+        if (c?.first_name) {
+          setDisplayName(`${c.first_name} ${c.last_name}`.trim());
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   // Close user dropdown when clicking outside
   useEffect(() => {
@@ -134,7 +156,7 @@ const PortalLayout = () => {
                   className="d-none d-sm-inline text-white fw-semibold text-truncate"
                   style={{ fontSize: "0.78rem", maxWidth: "14rem" }}
                 >
-                  {user?.email}
+                  {displayName ?? user?.email}
                 </span>
               </button>
               <ul
@@ -143,9 +165,17 @@ const PortalLayout = () => {
                 style={{ top: "100%", right: 0, left: "auto" }}
               >
                 <li>
-                  <span className="dropdown-item-text text-muted small text-truncate d-block">
-                    {user?.email}
-                  </span>
+                  <Link
+                    to="/portal/profile"
+                    className="dropdown-item"
+                    onClick={() => setUserOpen(false)}
+                  >
+                    <i
+                      className="bi bi-person-circle me-2"
+                      aria-hidden="true"
+                    />
+                    My Profile
+                  </Link>
                 </li>
                 <li>
                   <hr className="dropdown-divider" />

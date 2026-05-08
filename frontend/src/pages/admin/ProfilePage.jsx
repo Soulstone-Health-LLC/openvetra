@@ -123,8 +123,6 @@ const ProfilePage = () => {
     if (!pwForm.current_password)
       errs.current_password = "Current password is required.";
     if (!pwForm.new_password) errs.new_password = "New password is required.";
-    else if (pwForm.new_password.length < 8)
-      errs.new_password = "Password must be at least 8 characters.";
     if (!pwForm.confirm_new_password)
       errs.confirm_new_password = "Please confirm the new password.";
     else if (pwForm.new_password !== pwForm.confirm_new_password)

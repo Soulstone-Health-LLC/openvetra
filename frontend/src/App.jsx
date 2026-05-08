@@ -51,6 +51,7 @@ import PracticeSettingsPage from "./pages/admin/settings/PracticeSettingsPage.js
 import MyPetsPage from "./pages/portal/MyPetsPage.jsx";
 import PetHealthSummaryPage from "./pages/portal/PetHealthSummaryPage.jsx";
 import BillingPage from "./pages/portal/BillingPage.jsx";
+import PortalProfilePage from "./pages/portal/PortalProfilePage.jsx";
 
 // Misc
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -147,6 +148,7 @@ function App() {
             <Route path="pets" element={<MyPetsPage />} />
             <Route path="pets/:id" element={<PetHealthSummaryPage />} />
             <Route path="billing" element={<BillingPage />} />
+            <Route path="profile" element={<PortalProfilePage />} />
           </Route>
 
           {/* 404 */}

@@ -254,8 +254,6 @@ const UserFormPage = () => {
     e.preventDefault();
     const errs = {};
     if (!pwForm.new_password) errs.new_password = "New password is required.";
-    else if (pwForm.new_password.length < 8)
-      errs.new_password = "Password must be at least 8 characters.";
     if (!pwForm.confirm_password)
       errs.confirm_password = "Please confirm the password.";
     else if (pwForm.new_password !== pwForm.confirm_password)

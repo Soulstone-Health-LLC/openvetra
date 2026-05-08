@@ -1,5 +1,7 @@
 import api from "./client.js";
 
+export const getClientProfile = () => api.get("/portal/client");
+export const updateClientProfile = (data) => api.patch("/portal/client", data);
 export const getPatients = () => api.get("/portal/patients");
 export const getPatientById = (id) => api.get(`/portal/patients/${id}`);
 export const getAppointments = (patientId) =>
