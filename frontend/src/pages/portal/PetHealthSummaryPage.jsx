@@ -271,7 +271,7 @@ const VisitsTab = ({ petId }) => {
               <th scope="col">Chief Complaint</th>
               <th scope="col">Weight (kg)</th>
               <th scope="col">Assessment</th>
-              <th scope="col"></th>
+              <th scope="col" aria-label="Actions"></th>
             </tr>
           </thead>
           <tbody>
@@ -681,27 +681,36 @@ const HealthRecordsTabs = ({ petId }) => {
   return (
     <div className="card">
       <div className="card-header p-0">
-        <nav aria-label="Health records tabs">
-          <ul className="nav nav-underline nav-fill px-3 pt-2 flex-nowrap overflow-auto">
-            {TABS.map(({ key, label, icon }) => (
-              <li key={key} className="nav-item">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === key}
-                  className={`nav-link${activeTab === key ? " active" : ""}`}
-                  onClick={() => setActiveTab(key)}
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  <i className={`bi ${icon} me-1`} aria-hidden="true" />
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <ul
+          role="tablist"
+          aria-label="Health records"
+          className="nav nav-underline nav-fill px-3 pt-2 flex-nowrap overflow-auto"
+        >
+          {TABS.map(({ key, label, icon }) => (
+            <li key={key} className="nav-item" role="presentation">
+              <button
+                type="button"
+                role="tab"
+                id={`tab-${key}`}
+                aria-selected={activeTab === key}
+                aria-controls={`panel-${key}`}
+                className={`nav-link${activeTab === key ? " active" : ""}`}
+                onClick={() => setActiveTab(key)}
+                style={{ whiteSpace: "nowrap" }}
+              >
+                <i className={`bi ${icon} me-1`} aria-hidden="true" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="card-body">
+      <div
+        role="tabpanel"
+        id={`panel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+        className="card-body"
+      >
         <TabPanel key={`${activeTab}-${petId}`} petId={petId} />
       </div>
     </div>
@@ -753,7 +762,7 @@ const PetHealthSummaryPage = () => {
   return (
     <div>
       {/* Back link */}
-      <nav aria-label="Breadcrumb" className="mb-3">
+      <nav aria-label="Back navigation" className="mb-3">
         <Link to="/portal/pets" className="text-decoration-none small">
           <i className="bi bi-arrow-left me-1" aria-hidden="true" />
           My Pets
@@ -788,13 +797,15 @@ const PetHealthSummaryPage = () => {
 
         <div>
           <h1 className="h2 mb-0">{pet.name}</h1>
-          <p className="text-muted mb-0">
+          <p className="mb-0" style={{ color: "#595959" }}>
             {capitalize(pet.species)}
             {pet.breed ? ` — ${pet.breed}` : ""}
           </p>
         </div>
         {pet.is_deceased && (
-          <span className="text-muted small ms-auto">Deceased</span>
+          <span className="small ms-auto" style={{ color: "#595959" }}>
+            Deceased
+          </span>
         )}
       </div>
 

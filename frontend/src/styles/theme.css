@@ -109,6 +109,7 @@
 /* ── Top navbar — active & hover link indicator ─────────────────────────── */
 .navbar .nav-link.active,
 .navbar .nav-link.active:focus {
+  background-color: transparent; /* override sidebar pill highlight */
   border-left: none;           /* override sidebar rule */
   padding-left: 0.5rem;        /* restore trimmed sidebar px */
   color: #ffffff;

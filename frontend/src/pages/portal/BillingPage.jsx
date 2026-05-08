@@ -88,7 +88,7 @@ const BillingPage = () => {
       {!loading && !error && data && (
         <>
           {/* Summary cards */}
-          <div className="row g-3 mb-4" aria-label="Billing summary">
+          <section aria-label="Billing summary" className="row g-3 mb-4">
             <SummaryCard
               label="Total Charges"
               value={data.summary.total_charges}
@@ -104,7 +104,7 @@ const BillingPage = () => {
               value={data.summary.balance_due}
               variant={data.summary.balance_due > 0 ? "danger" : "success"}
             />
-          </div>
+          </section>
 
           {/* Tabbed tables */}
           <div className="card">
@@ -148,7 +148,10 @@ const BillingPage = () => {
                 ) : (
                   <>
                     <div className="table-responsive">
-                      <table className="table table-hover align-middle mb-0">
+                      <table
+                        className="table table-hover align-middle mb-0"
+                        aria-label="Charges"
+                      >
                         <thead className="table-light">
                           <tr>
                             <th scope="col">Date</th>
@@ -156,9 +159,6 @@ const BillingPage = () => {
                             <th scope="col">Description</th>
                             <th scope="col" className="text-end">
                               Amount
-                            </th>
-                            <th scope="col" className="text-end">
-                              Balance
                             </th>
                           </tr>
                         </thead>
@@ -170,28 +170,6 @@ const BillingPage = () => {
                               <td>{charge.description}</td>
                               <td className="text-end">
                                 {fmt.format(charge.total_amount ?? 0)}
-                              </td>
-                              <td className="text-end">
-                                <span
-                                  className={
-                                    charge.remaining_balance > 0
-                                      ? "text-danger fw-semibold"
-                                      : "text-success"
-                                  }
-                                >
-                                  {fmt.format(charge.remaining_balance ?? 0)}
-                                  {charge.remaining_balance > 0 ? (
-                                    <span className="visually-hidden">
-                                      {" "}
-                                      outstanding
-                                    </span>
-                                  ) : (
-                                    <span className="visually-hidden">
-                                      {" "}
-                                      paid
-                                    </span>
-                                  )}
-                                </span>
                               </td>
                             </tr>
                           ))}
@@ -225,7 +203,10 @@ const BillingPage = () => {
                 ) : (
                   <>
                     <div className="table-responsive">
-                      <table className="table table-hover align-middle mb-0">
+                      <table
+                        className="table table-hover align-middle mb-0"
+                        aria-label="Payments"
+                      >
                         <thead className="table-light">
                           <tr>
                             <th scope="col">Date</th>
