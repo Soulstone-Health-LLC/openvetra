@@ -857,72 +857,119 @@ const PetHealthSummaryPage = () => {
       {/* Health summary cards */}
       <h2 className="h5 mb-3">Health Summary</h2>
       <div className="row g-3 mb-4">
-        {/* Last visit */}
+        {/* Next Appointment */}
         <div className="col-12 col-md-4">
           <div className="card h-100">
             <div className="card-body">
               <h3 className="h6 card-title text-muted text-uppercase small mb-2">
-                Last Visit
+                Next Appointment
               </h3>
-              {hs?.last_visit_date ? (
+              {hs?.next_appointment ? (
                 <>
                   <p className="fw-semibold mb-1">
-                    {formatDate(hs.last_visit_date)}
+                    {new Date(hs.next_appointment.scheduled_at).toLocaleString(
+                      "en-US",
+                      { dateStyle: "medium", timeStyle: "short" },
+                    )}
                   </p>
-                  {hs.last_vitals && (
-                    <ul className="list-unstyled small text-muted mb-0">
-                      {hs.last_vitals.weight_kg != null && (
-                        <li>Weight: {hs.last_vitals.weight_kg} kg</li>
-                      )}
-                      {hs.last_vitals.temperature_c != null && (
-                        <li>Temp: {hs.last_vitals.temperature_c} °C</li>
-                      )}
-                    </ul>
+                  {hs.next_appointment.appointment_type && (
+                    <p className="small mb-1">
+                      {capitalize(hs.next_appointment.appointment_type)}
+                    </p>
+                  )}
+                  {hs.next_appointment.location && (
+                    <p className="small text-muted mb-0">
+                      {hs.next_appointment.location.name}
+                      {hs.next_appointment.location.city
+                        ? `, ${hs.next_appointment.location.city}`
+                        : ""}
+                    </p>
                   )}
                 </>
               ) : (
-                <p className="text-muted small mb-0">No visits on record</p>
+                <p className="text-muted small mb-0">
+                  No upcoming appointments
+                </p>
               )}
             </div>
           </div>
         </div>
 
-        {/* Active prescriptions */}
+        {/* Vaccinations */}
         <div className="col-12 col-md-4">
           <div className="card h-100">
             <div className="card-body">
               <h3 className="h6 card-title text-muted text-uppercase small mb-2">
-                Active Prescriptions
+                Vaccinations
               </h3>
-              {hs?.active_prescription_count > 0 ? (
-                <p className="fw-semibold mb-0">
-                  {hs.active_prescription_count} active
+              {(hs?.overdue_vaccinations?.length ?? 0) === 0 &&
+              (hs?.upcoming_vaccinations?.length ?? 0) === 0 ? (
+                <p className="text-muted small mb-0">
+                  None overdue or due soon
                 </p>
               ) : (
-                <p className="text-muted small mb-0">None</p>
+                <ul className="list-unstyled mb-0 small">
+                  {hs.overdue_vaccinations?.map((v, i) => (
+                    <li key={i} className="mb-1">
+                      <span className="text-danger fw-semibold me-1">
+                        Overdue:
+                      </span>
+                      {v.vaccine_name}
+                      <span className="text-muted ms-1">
+                        — {formatDate(v.due_date)}
+                      </span>
+                    </li>
+                  ))}
+                  {hs.upcoming_vaccinations?.map((v, i) => (
+                    <li key={`u${i}`} className="mb-1">
+                      <span className="fw-semibold me-1">Due:</span>
+                      {v.vaccine_name}
+                      <span className="text-muted ms-1">
+                        — {formatDate(v.due_date)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </div>
         </div>
 
-        {/* Next vaccination */}
+        {/* Prescriptions */}
         <div className="col-12 col-md-4">
           <div className="card h-100">
             <div className="card-body">
               <h3 className="h6 card-title text-muted text-uppercase small mb-2">
-                Next Vaccination Due
+                Prescriptions
               </h3>
-              {hs?.next_vaccination_due ? (
-                <>
-                  <p className="fw-semibold mb-1">
-                    {hs.next_vaccination_due.vaccine_name}
-                  </p>
-                  <p className="small text-muted mb-0">
-                    {formatDate(hs.next_vaccination_due.due_date)}
-                  </p>
-                </>
+              {(hs?.expired_prescriptions?.length ?? 0) === 0 &&
+              (hs?.expiring_soon_prescriptions?.length ?? 0) === 0 ? (
+                <p className="text-muted small mb-0">
+                  None expired or expiring soon
+                </p>
               ) : (
-                <p className="text-muted small mb-0">None scheduled</p>
+                <ul className="list-unstyled mb-0 small">
+                  {hs.expired_prescriptions?.map((p, i) => (
+                    <li key={i} className="mb-1">
+                      <span className="text-danger fw-semibold me-1">
+                        Expired:
+                      </span>
+                      {p.medication_name}
+                      <span className="text-muted ms-1">
+                        — {formatDate(p.end_date)}
+                      </span>
+                    </li>
+                  ))}
+                  {hs.expiring_soon_prescriptions?.map((p, i) => (
+                    <li key={`e${i}`} className="mb-1">
+                      <span className="fw-semibold me-1">Expiring:</span>
+                      {p.medication_name}
+                      <span className="text-muted ms-1">
+                        — {formatDate(p.end_date)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </div>

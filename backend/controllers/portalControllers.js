@@ -118,45 +118,99 @@ const getPortalPatientById = asyncHandler(async (req, res) => {
     throw new Error("Patient not found or access denied");
   }
 
-  // Quick health summary stats
-  const [lastVisit, activePrescriptionCount, nextVaccination] =
-    await Promise.all([
-      Visit.findOne({ patient_id: patient._id, status: "signed-off" })
-        .sort({ visit_date: -1 })
-        .select(
-          "visit_date weight_kg temperature_c heart_rate_bpm respiratory_rate",
-        ),
-      Prescription.countDocuments({
-        patient_id: patient._id,
-        status: "active",
-      }),
-      Vaccination.findOne({
-        patient_id: patient._id,
-        due_date: { $gt: new Date() },
-      })
-        .sort({ due_date: 1 })
-        .select("vaccine_name due_date"),
-    ]);
+  // Health summary stats
+  const now = new Date();
+  const in30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+
+  const [
+    nextAppointment,
+    overdueVaccinations,
+    upcomingVaccinations,
+    expiredPrescriptions,
+    expiringSoonPrescriptions,
+  ] = await Promise.all([
+    // Next future appointment that hasn't been cancelled or missed
+    Appointment.findOne({
+      patient_id: patient._id,
+      scheduled_at: { $gt: now },
+      status: { $in: ["scheduled", "confirmed", "checked-in", "in-progress"] },
+    })
+      .sort({ scheduled_at: 1 })
+      .populate("location_id", "name city")
+      .select("scheduled_at appointment_type status location_id"),
+
+    // Overdue vaccinations: due_date in the past, not flagged hidden
+    Vaccination.find({
+      patient_id: patient._id,
+      status: "recorded",
+      due_date: { $exists: true, $ne: null, $lt: todayStart },
+      hidden_from_overdue: { $ne: true },
+    })
+      .sort({ due_date: 1 })
+      .select("vaccine_name due_date"),
+
+    // Upcoming vaccinations: due within 30 days
+    Vaccination.find({
+      patient_id: patient._id,
+      status: "recorded",
+      due_date: { $gte: todayStart, $lte: in30 },
+    })
+      .sort({ due_date: 1 })
+      .select("vaccine_name due_date"),
+
+    // Expired active prescriptions: end_date in the past
+    Prescription.find({
+      patient_id: patient._id,
+      status: "active",
+      end_date: { $exists: true, $ne: null, $lt: now },
+    })
+      .sort({ end_date: 1 })
+      .select("medication_name end_date"),
+
+    // Prescriptions expiring within 30 days
+    Prescription.find({
+      patient_id: patient._id,
+      status: "active",
+      end_date: { $gte: now, $lte: in30 },
+    })
+      .sort({ end_date: 1 })
+      .select("medication_name end_date"),
+  ]);
 
   res.json({
     ...patient.toObject(),
     health_summary: {
-      last_visit_date: lastVisit?.visit_date ?? null,
-      last_vitals: lastVisit
+      next_appointment: nextAppointment
         ? {
-            weight_kg: lastVisit.weight_kg ?? null,
-            temperature_c: lastVisit.temperature_c ?? null,
-            heart_rate_bpm: lastVisit.heart_rate_bpm ?? null,
-            respiratory_rate: lastVisit.respiratory_rate ?? null,
+            scheduled_at: nextAppointment.scheduled_at,
+            appointment_type: nextAppointment.appointment_type,
+            status: nextAppointment.status,
+            location: nextAppointment.location_id
+              ? {
+                  name: nextAppointment.location_id.name,
+                  city: nextAppointment.location_id.city,
+                }
+              : null,
           }
         : null,
-      active_prescription_count: activePrescriptionCount,
-      next_vaccination_due: nextVaccination
-        ? {
-            vaccine_name: nextVaccination.vaccine_name,
-            due_date: nextVaccination.due_date,
-          }
-        : null,
+      overdue_vaccinations: overdueVaccinations.map((v) => ({
+        vaccine_name: v.vaccine_name,
+        due_date: v.due_date,
+      })),
+      upcoming_vaccinations: upcomingVaccinations.map((v) => ({
+        vaccine_name: v.vaccine_name,
+        due_date: v.due_date,
+      })),
+      expired_prescriptions: expiredPrescriptions.map((p) => ({
+        medication_name: p.medication_name,
+        end_date: p.end_date,
+      })),
+      expiring_soon_prescriptions: expiringSoonPrescriptions.map((p) => ({
+        medication_name: p.medication_name,
+        end_date: p.end_date,
+      })),
     },
   });
 });
