@@ -14,9 +14,18 @@ const ProtectedRoute = ({ children, roles }) => {
 
   if (loading) return <LoadingSpinner />;
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    // Preserve the correct login page based on the current path
+    const loginPath = window.location.pathname.startsWith("/portal")
+      ? "/portal/login"
+      : "/login";
+    return <Navigate to={loginPath} replace />;
+  }
 
-  if (roles && !roles.some((r) => r === user.app_role || r === user.staff_role)) {
+  if (
+    roles &&
+    !roles.some((r) => r === user.app_role || r === user.staff_role)
+  ) {
     // Send pet owners to the portal; everyone else to admin
     return (
       <Navigate

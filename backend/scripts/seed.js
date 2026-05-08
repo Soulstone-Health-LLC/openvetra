@@ -89,7 +89,17 @@ async function upsertUser(
     app_role,
   });
   user._changedBy = changedById ?? null;
-  await user.save();
+  try {
+    await user.save();
+  } catch (err) {
+    // E11000 — bootstrapAdmin beat the seed to creating this user (race on startup)
+    if (err.code === 11000) {
+      const found = await User.findOne({ email });
+      console.log(`  – user  ${email}  [already bootstrapped, skipped]`);
+      return found;
+    }
+    throw err;
+  }
   await Person.create({
     user_id: user._id,
     first_name: firstName,

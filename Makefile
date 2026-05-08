@@ -1,7 +1,7 @@
 # Makefile
 .PHONY: build run up stop clean logs start api restart seed seed-demo demo \
         prod-up prod-start prod-stop prod-logs prod-seed \
-				restart-demo restart-seed
+        restart-demo restart-seed wait-backend
 
 # Docker-related variables
 DOCKER_COMPOSE = docker compose
@@ -51,14 +51,28 @@ seed-demo:
 demo: api
 	$(DOCKER_COMPOSE) exec backend npm run seed
 
+# Wait for the backend Node.js process to be accepting connections
+wait-backend:
+	@printf 'Waiting for backend to be ready'
+	@until docker compose exec -T backend \
+	  node --input-type=module -e \
+	  "import http from 'http'; \
+	   const req = http.get('http://localhost:3001/api/v1/practice-settings/public', \
+	     r => process.exit(r.statusCode < 500 ? 0 : 1)); \
+	   req.on('error', () => process.exit(1));" \
+	  2>/dev/null; do \
+	  printf '.'; sleep 2; \
+	done
+	@echo ' ready'
+
 # Quick restart
 restart: stop build up
 
 # Restart with seed data
-restart-demo: stop clean build up seed-demo
+restart-demo: stop clean build up wait-backend seed-demo
 
 # Restart with demo data
-restart-seed: stop clean build up seed
+restart-seed: stop clean build up wait-backend seed
 
 # ── Production (Caddy + TLS) ──────────────────────────────────────────────────
 

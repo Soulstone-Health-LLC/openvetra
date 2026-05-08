@@ -5,6 +5,13 @@ import Appointment from "../models/appointmentModel.js";
 import Vaccination from "../models/vaccinationModel.js";
 import Visit from "../models/visitModel.js";
 import Prescription from "../models/prescriptionModel.js";
+import LabOrder from "../models/labOrderModel.js";
+import ServiceItem from "../models/serviceItemModel.js";
+import Diagnosis from "../models/diagnosisModel.js";
+import Charge from "../models/chargeModel.js";
+import Payment from "../models/paymentModel.js";
+import PaymentAllocation from "../models/paymentAllocationModel.js";
+import { getVisitSummaryPDF } from "./visitControllers.js";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -185,6 +192,176 @@ const getPortalPrescriptions = asyncHandler(async (req, res) => {
   res.json(prescriptions);
 });
 
+// ─── GET OWN PET LAB ORDERS ───────────────────────────────────────────────────
+// @desc    List lab orders for a pet (excludes records marked "in error")
+// @route   GET /api/v1/portal/patients/:id/lab-orders
+// @access  Pet Owner
+const getPortalLabOrders = asyncHandler(async (req, res) => {
+  const patient = await getOwnPatient(req.user._id, req.params.id);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found or access denied");
+  }
+
+  const labOrders = await LabOrder.find({
+    patient_id: patient._id,
+    status: { $ne: "in error" },
+  }).sort({ resulted_at: -1, createdAt: -1 });
+
+  res.json(labOrders);
+});
+
+// ─── GET OWN PET SERVICES ─────────────────────────────────────────────────────
+// @desc    List service items rendered for a pet (excludes "in error" records)
+// @route   GET /api/v1/portal/patients/:id/services
+// @access  Pet Owner
+const getPortalServiceItems = asyncHandler(async (req, res) => {
+  const patient = await getOwnPatient(req.user._id, req.params.id);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found or access denied");
+  }
+
+  const serviceItems = await ServiceItem.find({
+    patient_id: patient._id,
+    status: { $ne: "in error" },
+  }).sort({ createdAt: -1 });
+
+  res.json(serviceItems);
+});
+
+// ─── GET OWN PET DIAGNOSES ───────────────────────────────────────────────────
+// @desc    List diagnoses for a pet (excludes "in error" records)
+// @route   GET /api/v1/portal/patients/:id/diagnoses
+// @access  Pet Owner
+const getPortalDiagnoses = asyncHandler(async (req, res) => {
+  const patient = await getOwnPatient(req.user._id, req.params.id);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found or access denied");
+  }
+
+  const diagnoses = await Diagnosis.find({
+    patient_id: patient._id,
+    status: { $ne: "in error" },
+  })
+    .populate("diagnosed_by", "email")
+    .sort({ diagnosed_at: -1 });
+
+  res.json(diagnoses);
+});
+
+// ─── GET OWN VISIT SUMMARY PDF ────────────────────────────────────────────────
+// @desc    Stream the Clinical Visit Summary PDF for a visit the portal user owns
+// @route   GET /api/v1/portal/patients/:patientId/visits/:visitId/pdf
+// @access  Pet Owner
+const getPortalVisitSummaryPDF = asyncHandler(async (req, res, next) => {
+  const patient = await getOwnPatient(req.user._id, req.params.patientId);
+  if (!patient) {
+    res.status(404);
+    throw new Error("Patient not found or access denied");
+  }
+
+  const visit = await Visit.findOne({
+    _id: req.params.visitId,
+    patient_id: patient._id,
+  });
+  if (!visit) {
+    res.status(404);
+    throw new Error("Visit not found or access denied");
+  }
+
+  // Reuse the existing PDF generator — just alias the visit id param
+  req.params.id = req.params.visitId;
+  return getVisitSummaryPDF(req, res, next);
+});
+
+// ─── GET OWN BILLING STATEMENT ────────────────────────────────────────────────
+// @desc    Return posted charges, recorded payments, and balance for the portal
+//          client. Supports optional ?date_from and ?date_to filters.
+// @route   GET /api/v1/portal/statement
+// @access  Pet Owner
+const getPortalStatement = asyncHandler(async (req, res) => {
+  const client = await getPortalClient(req.user._id);
+  if (!client) {
+    res.status(403);
+    throw new Error("No portal account linked to this user");
+  }
+
+  const { date_from, date_to } = req.query;
+
+  const chargeFilter = { client_id: client._id, status: "posted" };
+  const paymentFilter = { client_id: client._id, status: "recorded" };
+
+  if (date_from || date_to) {
+    chargeFilter.posted_at = {};
+    paymentFilter.payment_date = {};
+    if (date_from) {
+      chargeFilter.posted_at.$gte = new Date(date_from);
+      paymentFilter.payment_date.$gte = new Date(date_from);
+    }
+    if (date_to) {
+      const end = new Date(date_to);
+      end.setHours(23, 59, 59, 999);
+      chargeFilter.posted_at.$lte = end;
+      paymentFilter.payment_date.$lte = end;
+    }
+  }
+
+  const [charges, payments] = await Promise.all([
+    Charge.find(chargeFilter)
+      .sort({ posted_at: -1 })
+      .populate("patient_id", "name"),
+    Payment.find(paymentFilter).sort({ payment_date: -1 }),
+  ]);
+
+  // Compute remaining balance per charge via allocation aggregation
+  const chargeIds = charges.map((c) => c._id);
+  const allocationTotals = await PaymentAllocation.aggregate([
+    { $match: { charge_id: { $in: chargeIds } } },
+    { $group: { _id: "$charge_id", total_allocated: { $sum: "$amount" } } },
+  ]);
+
+  const allocMap = {};
+  for (const a of allocationTotals) {
+    allocMap[String(a._id)] = a.total_allocated;
+  }
+
+  const annotatedCharges = charges.map((c) => {
+    const obj = c.toObject();
+    const allocated = allocMap[String(c._id)] ?? 0;
+    obj.remaining_balance = Math.max(0, obj.total_amount - allocated);
+    return obj;
+  });
+
+  const total_charges = charges.reduce(
+    (sum, c) => sum + (c.total_amount ?? 0),
+    0,
+  );
+  const total_payments = payments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+  const total_allocated = Object.values(allocMap).reduce(
+    (sum, v) => sum + v,
+    0,
+  );
+  const balance_due = Math.max(0, total_charges - total_allocated);
+
+  res.json({
+    client: {
+      _id: client._id,
+      first_name: client.first_name,
+      last_name: client.last_name,
+      email: client.email,
+    },
+    charges: annotatedCharges,
+    payments,
+    summary: {
+      total_charges,
+      total_payments,
+      balance_due,
+    },
+  });
+});
+
 export {
   getPortalPatients,
   getPortalPatientById,
@@ -192,4 +369,9 @@ export {
   getPortalVaccinations,
   getPortalVisits,
   getPortalPrescriptions,
+  getPortalLabOrders,
+  getPortalServiceItems,
+  getPortalDiagnoses,
+  getPortalVisitSummaryPDF,
+  getPortalStatement,
 };

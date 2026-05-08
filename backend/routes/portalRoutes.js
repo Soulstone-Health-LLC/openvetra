@@ -8,6 +8,11 @@ import {
   getPortalVaccinations,
   getPortalVisits,
   getPortalPrescriptions,
+  getPortalLabOrders,
+  getPortalServiceItems,
+  getPortalDiagnoses,
+  getPortalVisitSummaryPDF,
+  getPortalStatement,
 } from "../controllers/portalControllers.js";
 
 const router = express.Router();
@@ -19,7 +24,17 @@ router.use(protect, requireRole("pet_owner"));
 router.get("/patients/:id/appointments", getPortalAppointments);
 router.get("/patients/:id/vaccinations", getPortalVaccinations);
 router.get("/patients/:id/visits", getPortalVisits);
+router.get(
+  "/patients/:patientId/visits/:visitId/pdf",
+  getPortalVisitSummaryPDF,
+);
 router.get("/patients/:id/prescriptions", getPortalPrescriptions);
+router.get("/patients/:id/lab-orders", getPortalLabOrders);
+router.get("/patients/:id/services", getPortalServiceItems);
+router.get("/patients/:id/diagnoses", getPortalDiagnoses);
+
+// ─── BILLING STATEMENT ────────────────────────────────────────────────────────
+router.get("/statement", getPortalStatement);
 
 // ─── RESOURCE ROUTES ──────────────────────────────────────────────────────────
 router.get("/patients/:id", getPortalPatientById);

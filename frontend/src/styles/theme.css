@@ -106,6 +106,19 @@
   --bs-navbar-toggler-border-color: #ffffff;
 }
 
+/* ── Top navbar — active & hover link indicator ─────────────────────────── */
+.navbar .nav-link.active,
+.navbar .nav-link.active:focus {
+  border-left: none;           /* override sidebar rule */
+  padding-left: 0.5rem;        /* restore trimmed sidebar px */
+  color: #ffffff;
+  opacity: 1;
+  border-bottom: 2px solid #a89df5;
+}
+.navbar .nav-link:hover:not(.active) {
+  color: rgba(255, 255, 255, 0.9);
+}
+
 /* ── Cards ───────────────────────────────────────────────────────────────── */
 .card {
   --bs-card-bg:           rgba(255, 255, 255, 0.05);
@@ -239,6 +252,7 @@
 
 /* ── Focus rings on dark backgrounds (WCAG 2.4.7) ────────────────────────── */
 /* Bootstrap's default focus ring is a dark shadow — invisible on dark navbars */
+.navbar .nav-link:focus-visible,
 .navbar .btn-link:focus-visible,
 .navbar .navbar-brand:focus-visible,
 .navbar .navbar-toggler:focus-visible {

@@ -7,11 +7,15 @@ import {
   updatePracticeSettings,
   updateLogo,
   clearLogo,
+  getPublicBranding,
 } from "../controllers/practiceSettingsControllers.js";
 
 const router = express.Router();
 
 const adminOnly = requireRole("admin");
+
+// GET /public must come before all protected routes (no auth required)
+router.get("/public", getPublicBranding);
 
 // POST /logo must be registered before PUT/GET on "/" to avoid route shadowing
 router.post("/logo", protect, adminOnly, uploadLogo, updateLogo);

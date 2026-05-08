@@ -6,14 +6,16 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-// Redirect to login on 401 (expired or missing session)
+// Redirect to the appropriate login page on 401 (expired or missing session)
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
       localStorage.removeItem("user");
-      if (window.location.pathname !== "/login") {
-        window.location.href = "/login";
+      const isPortal = window.location.pathname.startsWith("/portal");
+      const loginPath = isPortal ? "/portal/login" : "/login";
+      if (window.location.pathname !== loginPath) {
+        window.location.href = loginPath;
       }
     }
     return Promise.reject(err);

@@ -11,6 +11,7 @@ import PortalLayout from "./components/layout/PortalLayout.jsx";
 
 // Auth
 import LoginPage from "./pages/auth/LoginPage.jsx";
+import PortalLoginPage from "./pages/auth/PortalLoginPage.jsx";
 
 // Admin — general
 import DashboardPage from "./pages/admin/DashboardPage.jsx";
@@ -49,10 +50,7 @@ import PracticeSettingsPage from "./pages/admin/settings/PracticeSettingsPage.js
 // Pet owner portal
 import MyPetsPage from "./pages/portal/MyPetsPage.jsx";
 import PetHealthSummaryPage from "./pages/portal/PetHealthSummaryPage.jsx";
-import AppointmentHistoryPage from "./pages/portal/AppointmentHistoryPage.jsx";
-import VaccinationHistoryPage from "./pages/portal/VaccinationHistoryPage.jsx";
-import VisitSummariesPage from "./pages/portal/VisitSummariesPage.jsx";
-import ActivePrescriptionsPage from "./pages/portal/ActivePrescriptionsPage.jsx";
+import BillingPage from "./pages/portal/BillingPage.jsx";
 
 // Misc
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -73,6 +71,7 @@ function App() {
           {/* ── Authentication ── */}
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/portal/login" element={<PortalLoginPage />} />
           </Route>
 
           {/* ── Admin interface ── */}
@@ -147,10 +146,7 @@ function App() {
             <Route index element={<Navigate to="/portal/pets" replace />} />
             <Route path="pets" element={<MyPetsPage />} />
             <Route path="pets/:id" element={<PetHealthSummaryPage />} />
-            <Route path="appointments" element={<AppointmentHistoryPage />} />
-            <Route path="vaccinations" element={<VaccinationHistoryPage />} />
-            <Route path="visits" element={<VisitSummariesPage />} />
-            <Route path="prescriptions" element={<ActivePrescriptionsPage />} />
+            <Route path="billing" element={<BillingPage />} />
           </Route>
 
           {/* 404 */}

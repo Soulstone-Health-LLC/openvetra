@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 
-const PORTAL_ROLE = "pet_owner";
-
 const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -18,10 +16,9 @@ const LoginPage = () => {
     setIsSubmitting(true);
     try {
       const user = await login(form.email, form.password);
-      navigate(
-        user.app_role === PORTAL_ROLE ? "/portal" : "/admin/dashboard",
-        { replace: true },
-      );
+      navigate(user.app_role === "pet_owner" ? "/portal" : "/admin/dashboard", {
+        replace: true,
+      });
     } catch (err) {
       setError(
         err?.response?.data?.message ||

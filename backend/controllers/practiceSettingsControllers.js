@@ -85,4 +85,22 @@ const clearLogo = asyncHandler(async (req, res) => {
   res.json(settings);
 });
 
-export { getPracticeSettings, updatePracticeSettings, updateLogo, clearLogo };
+// ─── GET PUBLIC BRANDING ─────────────────────────────────────────────────────
+// @desc    Return practice name and logo URL for the login page
+// @route   GET /api/v1/practice-settings/public
+// @access  Public (no authentication required)
+const getPublicBranding = asyncHandler(async (_req, res) => {
+  const settings = await getOrCreate();
+  res.json({
+    practice_name: settings.practice_name,
+    logo_url: settings.logo_url,
+  });
+});
+
+export {
+  getPracticeSettings,
+  updatePracticeSettings,
+  updateLogo,
+  clearLogo,
+  getPublicBranding,
+};
