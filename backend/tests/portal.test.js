@@ -160,6 +160,85 @@ describe("GET /api/v1/portal", () => {
     });
   });
 
+  // ─── GET /portal/client ───────────────────────────────────────────────────
+
+  describe("GET /portal/client", () => {
+    test("pet owner can view own client profile", async () => {
+      const res = await request(app)
+        .get(`${BASE}/client`)
+        .set("Authorization", `Bearer ${petOwnerToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty("first_name", "Portal");
+      expect(res.body).toHaveProperty("last_name", "Owner");
+      expect(res.body).toHaveProperty("email", "portal.owner@test.com");
+    });
+
+    test("admin cannot access portal/client", async () => {
+      const res = await request(app)
+        .get(`${BASE}/client`)
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(res.status).toBe(403);
+    });
+
+    test("pet owner with no linked client gets 403", async () => {
+      const res = await request(app)
+        .get(`${BASE}/client`)
+        .set("Authorization", `Bearer ${otherPetOwnerToken}`);
+      expect(res.status).toBe(403);
+    });
+  });
+
+  // ─── PATCH /portal/client ─────────────────────────────────────────────────
+
+  describe("PATCH /portal/client", () => {
+    test("pet owner can update own profile fields", async () => {
+      const res = await request(app)
+        .patch(`${BASE}/client`)
+        .set("Authorization", `Bearer ${petOwnerToken}`)
+        .send({
+          first_name: "Updated",
+          last_name: "Name",
+          phone: "5550300099",
+          address_line1: "123 New St",
+          city: "Austin",
+          state: "TX",
+          zip_code: "78701",
+        });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty("first_name", "Updated");
+      expect(res.body).toHaveProperty("last_name", "Name");
+      expect(res.body).toHaveProperty("phone", "5550300099");
+      expect(res.body).toHaveProperty("city", "Austin");
+    });
+
+    test("partial update only changes supplied fields", async () => {
+      const res = await request(app)
+        .patch(`${BASE}/client`)
+        .set("Authorization", `Bearer ${petOwnerToken}`)
+        .send({ city: "Houston" });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty("city", "Houston");
+      expect(res.body).toHaveProperty("last_name", "Owner");
+    });
+
+    test("email cannot be updated via PATCH /portal/client", async () => {
+      const res = await request(app)
+        .patch(`${BASE}/client`)
+        .set("Authorization", `Bearer ${petOwnerToken}`)
+        .send({ email: "hacked@test.com" });
+      expect(res.status).toBe(200);
+      expect(res.body.email).toBe("portal.owner@test.com");
+    });
+
+    test("admin cannot access PATCH /portal/client", async () => {
+      const res = await request(app)
+        .patch(`${BASE}/client`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ first_name: "Admin" });
+      expect(res.status).toBe(403);
+    });
+  });
+
   // ─── GET /portal/patients ─────────────────────────────────────────────────
 
   describe("GET /portal/patients", () => {
@@ -199,11 +278,12 @@ describe("GET /api/v1/portal", () => {
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty("name", "PortalPet");
       expect(res.body).toHaveProperty("health_summary");
-      expect(res.body.health_summary).toHaveProperty("last_visit_date");
-      expect(res.body.health_summary).toHaveProperty(
-        "active_prescription_count",
-      );
-      expect(res.body.health_summary).toHaveProperty("next_vaccination_due");
+      const hs = res.body.health_summary;
+      expect(hs).toHaveProperty("next_appointment");
+      expect(Array.isArray(hs.overdue_vaccinations)).toBe(true);
+      expect(Array.isArray(hs.upcoming_vaccinations)).toBe(true);
+      expect(Array.isArray(hs.expired_prescriptions)).toBe(true);
+      expect(Array.isArray(hs.expiring_soon_prescriptions)).toBe(true);
     });
 
     test("pet owner cannot view another client's pet", async () => {
@@ -214,21 +294,24 @@ describe("GET /api/v1/portal", () => {
       expect(res.status).toBe(403);
     });
 
-    test("health summary reflects actual clinical data", async () => {
-      // Add a completed visit and an active prescription
+    test("health summary reflects overdue vaccinations and expiring prescriptions", async () => {
+      // Add a vaccination with a past due_date (overdue)
       await request(app)
-        .post(VISITS)
+        .post(VACCINATIONS)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({
           patient_id: patientId,
           location_id: locationId,
-          appointment_id: appointmentId,
-          visit_date: new Date().toISOString(),
-          weight_kg: 4.5,
-          status: "signed-off",
-          assessment: "Healthy cat",
+          vaccine_name: "FVRCP",
+          administered_at: new Date(
+            Date.now() - 400 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+          due_date: new Date(
+            Date.now() - 10 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
         });
 
+      // Add an active prescription expiring within 30 days
       await request(app)
         .post(PRESCRIPTIONS)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -240,14 +323,28 @@ describe("GET /api/v1/portal", () => {
           frequency: "twice daily",
           quantity: "14 tablets",
           start_date: new Date().toISOString(),
+          end_date: new Date(
+            Date.now() + 14 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+          status: "active",
         });
 
       const res = await request(app)
         .get(`${BASE}/patients/${patientId}`)
         .set("Authorization", `Bearer ${petOwnerToken}`);
-      expect(res.body.health_summary.last_visit_date).not.toBeNull();
-      expect(res.body.health_summary.last_vitals.weight_kg).toBeCloseTo(4.5, 1);
-      expect(res.body.health_summary.active_prescription_count).toBe(1);
+      const hs = res.body.health_summary;
+      expect(hs.overdue_vaccinations.length).toBeGreaterThan(0);
+      expect(hs.overdue_vaccinations[0]).toHaveProperty(
+        "vaccine_name",
+        "FVRCP",
+      );
+      expect(hs.overdue_vaccinations[0]).toHaveProperty("due_date");
+      expect(hs.expiring_soon_prescriptions.length).toBeGreaterThan(0);
+      expect(hs.expiring_soon_prescriptions[0]).toHaveProperty(
+        "medication_name",
+        "Amoxicillin",
+      );
+      expect(hs.expiring_soon_prescriptions[0]).toHaveProperty("end_date");
     });
   });
 
@@ -452,13 +549,17 @@ describe("GET /api/v1/portal", () => {
       expect(Array.isArray(res.body)).toBe(true);
     });
 
-    test("only active prescriptions are returned", async () => {
+    test("returns active and discontinued prescriptions (not in-error)", async () => {
       const res = await request(app)
         .get(`${BASE}/patients/${patientId}/prescriptions`)
         .set("Authorization", `Bearer ${petOwnerToken}`);
-      expect(res.body.length).toBe(1);
-      expect(res.body[0].medication_name).toBe("Amoxicillin");
-      res.body.forEach((p) => expect(p.status).toBe("active"));
+      expect(res.body.length).toBe(2);
+      const names = res.body.map((p) => p.medication_name);
+      expect(names).toContain("Amoxicillin");
+      expect(names).toContain("Prednisolone");
+      res.body.forEach((p) =>
+        expect(["active", "completed", "discontinued"]).toContain(p.status),
+      );
     });
 
     test("pet owner cannot list another client's pet prescriptions", async () => {
