@@ -11,6 +11,7 @@ import Diagnosis from "../models/diagnosisModel.js";
 import Charge from "../models/chargeModel.js";
 import Payment from "../models/paymentModel.js";
 import PaymentAllocation from "../models/paymentAllocationModel.js";
+import Person from "../models/personModel.js";
 import { getVisitSummaryPDF } from "./visitControllers.js";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
@@ -124,9 +125,36 @@ const getPortalAppointments = asyncHandler(async (req, res) => {
   const appointments = await Appointment.find({ patient_id: patient._id })
     .sort({ scheduled_at: -1 })
     .populate("location_id", "name address_line1 city state")
-    .populate("provider_id", "email");
+    .populate("provider_id", "_id");
 
-  res.json(appointments);
+  // Resolve provider full names via Person records
+  const providerIds = [
+    ...new Set(
+      appointments.map((a) => a.provider_id?._id?.toString()).filter(Boolean),
+    ),
+  ];
+  const persons = await Person.find(
+    { user_id: { $in: providerIds } },
+    "user_id first_name last_name suffix",
+  );
+  const personByUserId = Object.fromEntries(
+    persons.map((p) => [p.user_id.toString(), p]),
+  );
+
+  const result = appointments.map((appt) => {
+    const apptObj = appt.toObject();
+    const person = apptObj.provider_id?._id
+      ? personByUserId[apptObj.provider_id._id.toString()]
+      : null;
+    apptObj.provider_name = person
+      ? [person.first_name, person.last_name, person.suffix]
+          .filter(Boolean)
+          .join(" ")
+      : null;
+    return apptObj;
+  });
+
+  res.json(result);
 });
 
 // ─── GET OWN PET VACCINATIONS ─────────────────────────────────────────────────
@@ -184,12 +212,41 @@ const getPortalPrescriptions = asyncHandler(async (req, res) => {
 
   const prescriptions = await Prescription.find({
     patient_id: patient._id,
-    status: "active",
+    status: { $in: ["active", "completed", "discontinued"] },
   })
     .sort({ start_date: -1 })
-    .populate("prescribed_by", "email");
+    .populate("prescribed_by", "_id");
 
-  res.json(prescriptions);
+  // Resolve prescriber full names via Person records
+  const prescriberIds = [
+    ...new Set(
+      prescriptions
+        .map((p) => p.prescribed_by?._id?.toString())
+        .filter(Boolean),
+    ),
+  ];
+  const persons = await Person.find(
+    { user_id: { $in: prescriberIds } },
+    "user_id first_name last_name suffix",
+  );
+  const personByUserId = Object.fromEntries(
+    persons.map((p) => [p.user_id.toString(), p]),
+  );
+
+  const result = prescriptions.map((rx) => {
+    const rxObj = rx.toObject();
+    const person = rxObj.prescribed_by?._id
+      ? personByUserId[rxObj.prescribed_by._id.toString()]
+      : null;
+    rxObj.prescribed_by_name = person
+      ? [person.first_name, person.last_name, person.suffix]
+          .filter(Boolean)
+          .join(" ")
+      : null;
+    return rxObj;
+  });
+
+  res.json(result);
 });
 
 // ─── GET OWN PET LAB ORDERS ───────────────────────────────────────────────────
@@ -245,10 +302,37 @@ const getPortalDiagnoses = asyncHandler(async (req, res) => {
     patient_id: patient._id,
     status: { $ne: "in error" },
   })
-    .populate("diagnosed_by", "email")
+    .populate("diagnosed_by", "_id")
     .sort({ diagnosed_at: -1 });
 
-  res.json(diagnoses);
+  // Resolve diagnoser full names via Person records
+  const diagnoserIds = [
+    ...new Set(
+      diagnoses.map((d) => d.diagnosed_by?._id?.toString()).filter(Boolean),
+    ),
+  ];
+  const persons = await Person.find(
+    { user_id: { $in: diagnoserIds } },
+    "user_id first_name last_name suffix",
+  );
+  const personByUserId = Object.fromEntries(
+    persons.map((p) => [p.user_id.toString(), p]),
+  );
+
+  const result = diagnoses.map((dx) => {
+    const dxObj = dx.toObject();
+    const person = dxObj.diagnosed_by?._id
+      ? personByUserId[dxObj.diagnosed_by._id.toString()]
+      : null;
+    dxObj.diagnosed_by_name = person
+      ? [person.first_name, person.last_name, person.suffix]
+          .filter(Boolean)
+          .join(" ")
+      : null;
+    return dxObj;
+  });
+
+  res.json(result);
 });
 
 // ─── GET OWN VISIT SUMMARY PDF ────────────────────────────────────────────────

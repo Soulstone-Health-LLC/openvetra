@@ -104,7 +104,7 @@ const AppointmentsTab = ({ petId }) => {
                     )}
                   </td>
                   <td>
-                    {appt.provider_id?.email ?? (
+                    {appt.provider_name ?? (
                       <span className="text-muted">—</span>
                     )}
                   </td>
@@ -385,7 +385,7 @@ const PrescriptionsTab = ({ petId }) => {
           <tbody>
             {pageData.map((rx) => (
               <tr key={rx._id}>
-                <td className="fw-semibold">{rx.medication_name}</td>
+                <td>{rx.medication_name}</td>
                 <td>{rx.dosage}</td>
                 <td>{rx.frequency}</td>
                 <td>{capitalize(rx.route ?? "")}</td>
@@ -394,7 +394,7 @@ const PrescriptionsTab = ({ petId }) => {
                 <td>{formatDate(rx.start_date)}</td>
                 <td>{formatDate(rx.end_date)}</td>
                 <td>
-                  {rx.prescribed_by?.email ?? (
+                  {rx.prescribed_by_name ?? (
                     <span className="text-muted">—</span>
                   )}
                 </td>
@@ -469,7 +469,7 @@ const LabOrdersTab = ({ petId }) => {
               const statusLabel = statusLabels[order.status] ?? order.status;
               return (
                 <tr key={order._id}>
-                  <td className="fw-semibold">{order.test_name}</td>
+                  <td>{order.test_name}</td>
                   <td>{statusLabel}</td>
                   <td>{formatDate(order.collected_at)}</td>
                   <td>{formatDate(order.resulted_at)}</td>
@@ -554,14 +554,14 @@ const DiagnosesTab = ({ petId }) => {
           <tbody>
             {pageData.map((dx) => (
               <tr key={dx._id}>
-                <td className="fw-semibold">{dx.description}</td>
+                <td>{dx.description}</td>
                 <td>{dx.code ?? <span className="text-muted">—</span>}</td>
                 <td>{capitalize(dx.nature ?? "")}</td>
                 <td>{capitalize(dx.status ?? "")}</td>
                 <td>{formatDate(dx.diagnosed_at)}</td>
                 <td>{formatDate(dx.resolved_at)}</td>
                 <td>
-                  {dx.diagnosed_by?.email ?? (
+                  {dx.diagnosed_by_name ?? (
                     <span className="text-muted">—</span>
                   )}
                 </td>
@@ -624,19 +624,17 @@ const ServicesTab = ({ petId }) => {
               <th scope="col">Unit Price</th>
               <th scope="col">Total</th>
               <th scope="col">Status</th>
-              <th scope="col">Notes</th>
             </tr>
           </thead>
           <tbody>
             {pageData.map((svc) => (
               <tr key={svc._id}>
-                <td className="fw-semibold">{svc.service_name}</td>
+                <td>{svc.service_name}</td>
                 <td>{formatDate(svc.createdAt)}</td>
                 <td>{svc.quantity}</td>
                 <td>{fmt$.format(svc.unit_price ?? 0)}</td>
                 <td>{fmt$.format(svc.total_amount ?? 0)}</td>
                 <td>{svc.is_posted ? "Billed" : "Pending"}</td>
-                <td>{svc.notes ?? <span className="text-muted">—</span>}</td>
               </tr>
             ))}
           </tbody>
