@@ -30,11 +30,12 @@ OpenVetra is a free, self-hosted electronic health record (EHR) and practice man
 | **Patient & Client Records** | Species, breed, microchip, full medical history; linked owner profiles and contact details    |
 | **Appointment Scheduling**   | Calendar-based scheduling with status tracking and multi-location support                     |
 | **Clinical Documentation**   | SOAP notes, vitals, visit summaries, diagnoses, and vaccination records                       |
-| **Diagnostics & Orders**     | Lab orders with result tracking; diagnosis coding (SNOMED, CPT, and custom catalogs)          |
+| **Diagnoses**                | Diagnosis coding (SNOMED, CPT, and custom catalogs)                                           |
+| **Lab Orders & Results**     | Lab order management with result tracking                                                     |
+| **Vaccinations**             | Vaccination records, due date tracking, and reminders                                         |
 | **Prescriptions**            | Medication records, dosing details, and renewal tracking                                      |
 | **Billing & Charges**        | Service charge posting, configurable service items, and procedure code catalogs               |
 | **Payments & Invoices**      | Payment recording, allocation to charges, and PDF invoice generation                          |
-| **Document Management**      | Secure file uploads (medical records, consent forms, lab reports)                             |
 | **Client Portal**            | Pet owner authentication portal for self-service access to records                            |
 | **Practice Administration**  | Multi-location support, user roles & permissions (RBAC), practice branding, and audit logging |
 | **Reporting & Dashboard**    | Practice-wide analytics and financial reporting                                               |
