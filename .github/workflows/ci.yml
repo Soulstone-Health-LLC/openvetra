@@ -16,16 +16,15 @@ jobs:
       matrix:
         include:
           - name: Backend Tests
-            working-directory: backend
-            cache-dependency-path: backend/package-lock.json
-            validate-commands: npm test
+            working_directory: backend
+            cache_dependency_path: backend/package-lock.json
+            test_command: npm test
           - name: Frontend Tests & Lint
-            working-directory: frontend
-            cache-dependency-path: frontend/package-lock.json
-            validate-commands: |
-              npm run lint
-              npm run test:coverage
-              npm run build
+            working_directory: frontend
+            cache_dependency_path: frontend/package-lock.json
+            lint_command: npm run lint
+            test_command: npm run test:coverage
+            build_command: npm run build
 
     steps:
       - name: Checkout code
@@ -36,13 +35,22 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: ${{ matrix.cache-dependency-path }}
+          cache-dependency-path: ${{ matrix.cache_dependency_path }}
 
       - name: Install dependencies
-        working-directory: ${{ matrix.working-directory }}
+        working-directory: ${{ matrix.working_directory }}
         run: npm ci
 
-      - name: Validate project
-        working-directory: ${{ matrix.working-directory }}
-        run: |
-          ${{ matrix.validate-commands }}
+      - name: Run lint
+        if: ${{ matrix.lint_command }}
+        working-directory: ${{ matrix.working_directory }}
+        run: ${{ matrix.lint_command }}
+
+      - name: Run tests
+        working-directory: ${{ matrix.working_directory }}
+        run: ${{ matrix.test_command }}
+
+      - name: Build
+        if: ${{ matrix.build_command }}
+        working-directory: ${{ matrix.working_directory }}
+        run: ${{ matrix.build_command }}
