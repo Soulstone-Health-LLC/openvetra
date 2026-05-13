@@ -19,7 +19,59 @@ OpenVetra is a free, self-hosted electronic health record (EHR) and practice man
 
 ## Screenshots
 
-> Screenshots coming soon. Run the app locally with `make demo` to explore the UI, or contribute screenshots to `docs/screenshots/` — contributions are welcome!
+### Login
+
+![Login Screen](docs/screenshots/login.png)
+
+### Dashboard
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Patient Record
+
+![Patient Record](docs/screenshots/patient.png)
+
+### Appointment Scheduling
+
+![Appointment Scheduling](docs/screenshots/appointments.png)
+
+### Visits & Clinical Documentation
+
+![Visits & Clinical Documentation](docs/screenshots/visit.png)
+
+### Ledger & Billing
+
+![Ledger & Billing](docs/screenshots/ledger.png)
+
+![Charges](docs/screenshots/charges.png)
+
+![Payments](docs/screenshots/payments.png)
+
+### Clients
+
+![Clients](docs/screenshots/client.png)
+
+![Statements](docs/screenshots/statement.png)
+
+### Settings & Administration
+
+![User Management](docs/screenshots/users.png)
+
+![Location Settings](docs/screenshots/locations.png)
+
+![Code Catalog](docs/screenshots/codecatalog.png)
+
+### Reports & Analytics
+
+![Reports](docs/screenshots/reports.png)
+
+![Audit Log](docs/screenshots/auditlog.png)
+
+### Client Portal
+
+![Pet Information](docs/screenshots/petownerportal-patient.png)
+
+![Billing Information](docs/screenshots/petownerportal-billing.png)
 
 ---
 
