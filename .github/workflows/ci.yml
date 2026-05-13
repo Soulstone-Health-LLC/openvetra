@@ -1,15 +1,31 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
 jobs:
-  backend-test:
-    name: Backend Tests
+  test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: Backend Tests
+            working-directory: backend
+            cache-dependency-path: backend/package-lock.json
+            validate-commands: npm test
+          - name: Frontend Tests & Lint
+            working-directory: frontend
+            cache-dependency-path: frontend/package-lock.json
+            validate-commands: |
+              npm run lint
+              npm run test:coverage
+              npm run build
 
     steps:
       - name: Checkout code
@@ -20,43 +36,13 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: ${{ matrix.cache-dependency-path }}
 
       - name: Install dependencies
-        working-directory: backend
+        working-directory: ${{ matrix.working-directory }}
         run: npm ci
 
-      - name: Run tests
-        working-directory: backend
-        run: npm test
-
-  frontend-test:
-    name: Frontend Tests & Lint
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Lint
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Run tests
-        working-directory: frontend
-        run: npm run test:coverage
-
-      - name: Build
-        working-directory: frontend
-        run: npm run build
+      - name: Validate project
+        working-directory: ${{ matrix.working-directory }}
+        run: |
+          ${{ matrix.validate-commands }}
