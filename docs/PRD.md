@@ -407,14 +407,14 @@ with an appointment.
 > actually rendered care — which may differ if a provider change occurs after the
 > visit is opened. It is pre-populated from the appointment's `provider_id` on visit
 > creation and can be updated while the visit is `in-progress`.
-
+>
 > **Sign-off workflow:** When a visit is complete, the rendering provider signs off
 > on the encounter, changing its status from `in-progress` to `signed-off`. Only the
 > rendering provider (`rendering_provider_id`) or an administrator may sign off.
 > A signed-off encounter is read-only. Any clinical staff member with visit-edit
 > access may reopen a signed-off encounter (setting it back to `in-progress`), which
 > requires a confirmation prompt.
-
+>
 > The SOAP fields (`subjective`, `objective`, `assessment`, `plan`) are all optional
 > strings. `additional_notes` captures free-form clinical observations that do not fit
 > within the SOAP structure. Both are stored as plain text to preserve flexibility.
@@ -849,7 +849,7 @@ The plugin is applied to the following schemas:
 - `VaccinationRecord`
 - `Prescription`
 - `Diagnosis`
-- `LabOrder.
+- `LabOrder`
 - `ServiceItem`
 - `CodeCatalog`
 - `Payment`
@@ -1305,6 +1305,8 @@ date; default: today; pass `all` to skip the date filter).
 
 ---
 
+## 7. Practice Admin Interface
+
 The admin interface is a React single-page application served at the application root
 and protected by authentication. It uses Bootstrap 5 for layout and components. Access
 to pages and actions is gated by the authenticated user's role.
@@ -1534,7 +1536,7 @@ linked client.
 
 ### Portal Pages
 
-#### My Profile
+#### My Client Profile
 
 - View and update own client profile information (name, phone, address)
 - Accessible from the portal navigation
@@ -1578,7 +1580,7 @@ linked client.
   veterinarian
 - No ability to request refills (out of scope for initial release)
 
-#### Lab Orders
+#### Lab Order Results
 
 - List of all lab order results in reverse chronological order
 - Each row shows test name, result value, units, reference range, status, and collected/resulted dates
